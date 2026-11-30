@@ -3125,29 +3125,6 @@ document.addEventListener('DOMContentLoaded',()=>{const m=$('financeMonth'),g=$(
 #studentPortal .student-dashboard-stats .stat{min-width:0}
 @media(max-width:650px){#studentPortal .student-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script>
-(function(){
-const old=renderStudentVocabularyLessons;
-let unit='';
-renderStudentVocabularyLessons=function(){
- old();
- const host=document.getElementById('studentVocabLessonList');
- if(!host)return;
- const cards=[...host.querySelectorAll('.student-vocab-lesson')];
- if(!cards.length)return;
- const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
- const units=[...new Set(lessons.map(l=>l.unit||'').filter(Boolean))];
- const select=document.createElement('select');select.className='student-vocab-search';
- select.setAttribute('aria-label','تصفية حسب الوحدة');
- [['','كل الوحدات'],...units.map(u=>[u,u])].forEach(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;select.appendChild(o)});
- select.value=unit;
- const search=document.getElementById('studentVocabSearch');
- if(search)search.before(select);
- const apply=()=>{unit=select.value;let q=(search?.value||'').trim().toLowerCase();cards.forEach((c,i)=>{const l=lessons.slice().reverse()[i];c.style.display=(!unit||(l?.unit||'')===unit)&&(!q||(c.dataset.vocabSearch||'').includes(q))?'':'none'});};
- select.addEventListener('change',apply);if(search){search.placeholder='🔎 ابحث باسم الدرس أو الكلمة أو معناها';search.addEventListener('input',apply);}apply();
-};
-})();
-</script>
 </body></html>`)}
 
 function financeSelectedMonth(){const el=$('financeMonth');if(!el)return localMonthISO();if(!el.value)el.value=localMonthISO();return el.value;}
@@ -4625,8 +4602,25 @@ function showStudentSection(section){
 let studentGroupRanking=[], studentRankingError=null;
 function showStudentRanking(){showStudentSection('ranking');renderStudentRanking();}
 function hideStudentRanking(){showStudentSection('profile');}
-function renderStudentRanking(){const host=$('studentRankingContent');if(!host)return;if(!studentPortalGroupId){host.innerHTML='<p class="empty">لم يتم ربط حسابك بمجموعة بعد.</p>';return;}if(studentRankingError){host.innerHTML='<p class="empty">تعذر تحميل ترتيب المجموعة بسبب صلاحيات الوصول إلى البيانات. يمكنك استخدام باقي صفحات الطالب بشكل طبيعي.</p>';return;}if(!studentGroupRanking.length){host.innerHTML='<div class="student-ranking-hero"><h3>🏆 المنافسة لسه بتبدأ!</h3><p>أول تقييمات مجموعتك هتظهر هنا، شد حيلك وكن من الأوائل.</p></div><p class="empty">لا توجد درجات تقييم مسجلة لطلاب مجموعتك حتى الآن.</p>';return;}const medals=['🥇','🥈','🥉'];const meId=studentPortalStudentId;const me=studentGroupRanking.find(x=>x.studentId===meId);const podium=studentGroupRanking.slice(0,3);const podiumDisplay=podium.length===3?[podium[1],podium[0],podium[2]]:podium;const groupName=db.groups.find(g=>g.id===studentPortalGroupId)?.name||'مجموعتي';const nextHigher=me?studentGroupRanking.find(x=>x.rank<me.rank):null;const gap=nextHigher?Math.max(0,nextHigher.total-me.total):0;host.innerHTML=`<div class="student-ranking-hero"><h3>🏆 أبطال ${esc(groupName)}</h3><p>كل تقييم يقربك من القمة — استمر في التميز!</p></div><div class="student-ranking-stats"><div class="student-ranking-stat"><b>${studentGroupRanking.length}</b><span>طالب منافس</span></div><div class="student-ranking-stat"><b>${studentGroupRanking[0].total}</b><span>أعلى نقاط</span></div><div class="student-ranking-stat"><b>${me?`#${me.rank}`:'—'}</b><span>ترتيبك الحالي</span></div></div>${me?`<div class="panel" style="border:1px solid #bde4ce;background:linear-gradient(135deg,#f0fbf5,#e3f6eb);padding:14px"><b>✨ ${me.rank===1?'أنت في القمة! استمر يا بطل!':`ترتيبك الحالي: المركز ${me.rank}`}</b><p style="margin:7px 0 0">رصيدك <strong>${me.total} نقطة</strong>${nextHigher?` — تحتاج ${gap} نقطة لتصل لمركز أعلى.`:' — أنت متصدر المجموعة!'}</p></div>`:''}${podium.length?`<div class="student-ranking-podium grand-podium">${podiumDisplay.map(x=>`<div class="podium ${x.rank===1?'first':x.rank===2?'second':'third'}"><div class="podium-crown">${x.rank===1?'👑':''}</div><div class="podium-medal">${medals[x.rank-1]||'🏅'}</div><small>المركز ${x.rank===1?'الأول':x.rank===2?'الثاني':'الثالث'}</small><b>${esc(x.name)}</b><span class="podium-points">${x.total} نقطة</span><div class="podium-base"><span>${x.rank}</span></div></div>`).join('')}</div>`:''}<h3 style="margin:18px 0 8px">📋 ترتيب المجموعة</h3><div class="student-ranking-list">${studentGroupRanking.map(x=>`<div class="student-ranking-row ${x.studentId===meId?'me':''}"><div class="student-ranking-position">${x.rank===1?'🥇':x.rank===2?'🥈':x.rank===3?'🥉':x.rank}</div><div class="student-ranking-name">${esc(x.name)}${x.studentId===meId?' (أنت)':''}</div><div class="student-ranking-score">${x.total} نقطة</div></div>`).join('')}</div>`;}
-async function loadStudentGroupRanking(groupId,studentId){studentGroupRanking=[];studentRankingError=null;if(!isValidUuid(groupId))return;const {data:members,error:membersError}=await supabaseClient.from('students').select('id,name').eq('group_id',groupId);if(membersError)throw membersError;const ids=(members||[]).map(x=>x.id);if(!ids.length)return;const {data:evaluations,error:evalError}=await supabaseClient.from('evaluations').select('student_id,total').in('student_id',ids);if(evalError)throw evalError;const sums=new Map(ids.map(id=>[id,0]));(evaluations||[]).forEach(e=>sums.set(e.student_id,(sums.get(e.student_id)||0)+(Number(e.total)||0)));studentGroupRanking=(members||[]).map(m=>({studentId:m.id,name:m.name,total:Math.round((sums.get(m.id)||0)*100)/100})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ar')).map((x,i,a)=>({...x,rank:i===0?1:(x.total===a[i-1].total?a[i-1].rank:i+1)}));studentPortalStudentId=studentId;renderStudentRanking();}
+function renderStudentRanking(){
+ const host=$('studentRankingContent');if(!host)return;
+ if(studentRankingError){host.textContent='تعذر تحميل الترتيب. حاول مرة أخرى.';return;}
+ const me=studentGroupRanking[0];
+ if(!me){host.textContent='لا يوجد تقييم مسجل حتى الآن.';return;}
+ host.innerHTML=`<div class="student-ranking-hero"><h3>🏆 ترتيبك في المجموعة</h3><p>حسب آخر تقييم مسجل</p></div>
+ <div class="student-ranking-stats"><div class="student-ranking-stat"><b>#${me.rank}</b><span>ترتيبك</span></div>
+ <div class="student-ranking-stat"><b>${me.total}</b><span>درجة التقييم</span></div></div>`;
+}
+async function loadStudentGroupRanking(groupId,studentId){
+ studentGroupRanking=[];studentRankingError=null;
+ if(!isValidUuid(groupId))return;
+ const {data,error}=await supabaseClient.rpc('get_my_evaluation_rank');
+ if(error)throw error;
+ if(data&&data.student_id===studentId&&Number.isFinite(Number(data.rank))){
+ studentGroupRanking=[{studentId,name:'أنت',total:Number(data.total),rank:Number(data.rank)}];
+ }
+ renderStudentRanking();
+}
 let studentVocabActive={lessonId:null,index:0,mode:'learn',score:0,answered:0};
 let studentVocabCardRevealed=false;
 function showStudentVocabulary(){showStudentSection('vocabulary');renderStudentVocabularyLessons();}
@@ -6127,29 +6121,6 @@ body.cloud-authenticated .admin-home-photo.hidden{display:none!important}
 }
 </style>
 
-<script>
-(function(){
-const old=renderStudentVocabularyLessons;
-let unit='';
-renderStudentVocabularyLessons=function(){
- old();
- const host=document.getElementById('studentVocabLessonList');
- if(!host)return;
- const cards=[...host.querySelectorAll('.student-vocab-lesson')];
- if(!cards.length)return;
- const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
- const units=[...new Set(lessons.map(l=>l.unit||'').filter(Boolean))];
- const select=document.createElement('select');select.className='student-vocab-search';
- select.setAttribute('aria-label','تصفية حسب الوحدة');
- [['','كل الوحدات'],...units.map(u=>[u,u])].forEach(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;select.appendChild(o)});
- select.value=unit;
- const search=document.getElementById('studentVocabSearch');
- if(search)search.before(select);
- const apply=()=>{unit=select.value;let q=(search?.value||'').trim().toLowerCase();cards.forEach((c,i)=>{const l=lessons.slice().reverse()[i];c.style.display=(!unit||(l?.unit||'')===unit)&&(!q||(c.dataset.vocabSearch||'').includes(q))?'':'none'});};
- select.addEventListener('change',apply);if(search){search.placeholder='🔎 ابحث باسم الدرس أو الكلمة أو معناها';search.addEventListener('input',apply);}apply();
-};
-})();
-</script>
 </body>
 </html>
 <style id="finance-qr-button-right-v1">
