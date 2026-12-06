@@ -2549,7 +2549,45 @@ async function save(){
   }
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function isSafeRasterImage(file){return !!file && ['image/jpeg','image/png','image/webp','image/gif'].includes(String(file.type||'').toLowerCase());}
+function isSafeRasterImage(file){
+  if(!file)return false;
+  const type=String(file.type||'').toLowerCase();
+  if(['image/jpeg','image/jpg','image/png','image/webp','image/gif','image/heic','image/heif','image/avif','image/bmp'].includes(type))return true;
+  const name=String(file.name||'').toLowerCase();
+  return /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(name) || type.startsWith('image/');
+}
+// تجهيز صور الواجبات بصيغة JPEG موحدة لتقليل الحجم وتحسين التوافق مع هواتف Android.
+async function prepareHomeworkUploadImage(file){
+  if(!isSafeRasterImage(file))throw new Error('الملف المحدد ليس صورة مدعومة. اختر صورة من معرض الهاتف.');
+  if(file.size>35*1024*1024)throw new Error('حجم الصورة الأصلي كبير جدًا (أكثر من 35 ميجابايت). اختر صورة أصغر.');
+  let bitmap=null,sourceUrl=null,image=null;
+  try{
+    if(typeof createImageBitmap==='function'){
+      try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});}catch(_){bitmap=null;}
+    }
+    let width=bitmap?.width||0,height=bitmap?.height||0;
+    if(!bitmap){
+      sourceUrl=URL.createObjectURL(file);
+      image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('تعذر فتح الصورة على هذا الهاتف. إذا كانت بصيغة HEIC/HEIF، حوّلها إلى JPG ثم أعد اختيارها.'));img.src=sourceUrl;});
+      width=image.naturalWidth||image.width;height=image.naturalHeight||image.height;
+    }
+    if(!width||!height)throw new Error('تعذر قراءة أبعاد الصورة. جرّب اختيار الصورة مرة أخرى.');
+    const maxSide=1920,scale=Math.min(1,maxSide/Math.max(width,height));
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('المتصفح لا يستطيع تجهيز الصورة. حدّث التطبيق أو جرّب صورة أخرى.');
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap||image,0,0,canvas.width,canvas.height);
+    const toBlob=quality=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+    let blob=await toBlob(.84);
+    if(!blob)throw new Error('تعذر ضغط الصورة على الهاتف.');
+    if(blob.size>8*1024*1024)blob=await toBlob(.72);
+    if(!blob||blob.size>10*1024*1024)throw new Error('تعذر تقليل حجم الصورة إلى أقل من 10 ميجابايت. اختر صورة أصغر.');
+    return blob;
+  }finally{
+    if(bitmap)bitmap.close();
+    if(sourceUrl)URL.revokeObjectURL(sourceUrl);
+  }
+}
 function options(id,items,placeholder){$(id).innerHTML=(placeholder?'<option value="">'+placeholder+'</option>':'')+items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
 function addGroup(){
   if(!requireRole(['admin']))return;
@@ -4151,10 +4189,16 @@ const HOMEWORK_BUCKET='homework-files';
 function homeworkSubmissionPaths(value){if(!value)return [];try{const parsed=JSON.parse(value);return Array.isArray(parsed)?parsed.filter(Boolean):[value];}catch(_){return [value];}}
 async function uploadHomeworkFile(file,path){
   if(!supabaseClient || !currentSession) throw new Error('يجب تسجيل الدخول إلى السحابة أولاً.');
-  if(!file || !isSafeRasterImage(file)) throw new Error('اختر صورة صحيحة.');
-  if(file.size>10*1024*1024) throw new Error('حجم الصورة يجب ألا يتجاوز 10 ميجابايت.');
-  const {error}=await supabaseClient.storage.from(HOMEWORK_BUCKET).upload(path,file,{upsert:true,contentType:file.type});
-  if(error) throw error; return path;
+  const imageBlob=await prepareHomeworkUploadImage(file);
+  const uploadPath=String(path).replace(/\.[^./]+$/,'')+'.jpg';
+  const {error}=await supabaseClient.storage.from(HOMEWORK_BUCKET).upload(uploadPath,imageBlob,{upsert:true,contentType:'image/jpeg',cacheControl:'3600'});
+  if(error){
+    const message=error.message||error.error||'تعذر حفظ الصورة في التخزين السحابي.';
+    if(error.statusCode==='401'||error.statusCode==='403'||/permission|policy|unauthorized|not allowed/i.test(message))throw new Error('تم تجهيز الصورة، لكن صلاحية رفع الملفات مرفوضة من التخزين السحابي. راجع صلاحيات Storage الخاصة بمجلد homework-files.');
+    if(error.statusCode==='413'||/too large|payload|size limit/i.test(message))throw new Error('التخزين السحابي رفض حجم الصورة بعد الضغط. جرّب صورة أصغر.');
+    throw new Error('فشل حفظ الصورة في التخزين السحابي: '+message);
+  }
+  return uploadPath;
 }
 function closeHomeworkImageViewer(){const viewer=document.getElementById('homeworkImageViewer');if(viewer)viewer.remove();document.removeEventListener('keydown',homeworkImageViewerKeydown);}
 function homeworkImageViewerKeydown(ev){if(ev.key==='Escape')closeHomeworkImageViewer();}
@@ -4181,7 +4225,7 @@ async function submitHomeworkPhoto(homeworkId,input){
     if(existingError)throw existingError;
     if(existing && existing.grade !== null && existing.grade !== undefined)throw new Error('تم تصحيح هذا الواجب ولا يمكن إضافة صور جديدة بعد التصحيح.');
     const previousPaths=homeworkSubmissionPaths(existing?.submission_image_path),newPaths=[];
-    for(const file of files){const path=`homework/${homeworkId}/submissions/${studentId}/${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;await uploadHomeworkFile(file,path);newPaths.push(path);}
+    for(const file of files){const path=`homework/${homeworkId}/submissions/${studentId}/${Date.now()}-${Math.random().toString(36).slice(2)}-${String(file.name||'photo').replace(/[^a-zA-Z0-9._-]/g,'_')}`;const uploadedPath=await uploadHomeworkFile(file,path);newPaths.push(uploadedPath);}
     const allPaths=[...previousPaths,...newPaths];
     const row={id:existing?.id||stableId(homeworkId+':'+studentId),homework_id:homeworkId,student_id:studentId,submitted:true,submitted_at:existing?.submitted_at||new Date().toISOString(),submission_image_path:JSON.stringify(allPaths)};
     const {error}=await supabaseClient.from('homework_submissions').upsert(row,{onConflict:'id'});if(error)throw error;
@@ -4232,9 +4276,9 @@ async function publishHomeworkSolution(homeworkId,input){
     const previousPaths=homeworkSubmissionPaths(homework.solutionImagePath||homework.solution_image_path);
     const uploadedPaths=[];
     for(const file of files){
-      const path=`homework/${homeworkId}/solution/${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;
-      await uploadHomeworkFile(file,path);
-      uploadedPaths.push(path);
+      const path=`homework/${homeworkId}/solution/${Date.now()}-${Math.random().toString(36).slice(2)}-${String(file.name||'photo').replace(/[^a-zA-Z0-9._-]/g,'_')}`;
+      const uploadedPath=await uploadHomeworkFile(file,path);
+      uploadedPaths.push(uploadedPath);
     }
     const allPaths=[...previousPaths,...uploadedPaths];
     const storedValue=JSON.stringify(allPaths);
