@@ -3941,7 +3941,7 @@ function applyRememberLoginChoice(checked){
   if (student) student.checked = checked;
 }
 try {
-  const savedRememberChoice = localStorage.getItem(REMEMBER_LOGIN_KEY) === 'true';
+  const savedRememberChoice = localStorage.getItem(REMEMBER_LOGIN_KEY) !== 'false'; // تفعيل حفظ الدخول تلقائياً افتراضياً لتسهيل دخول الطلاب
   applyRememberLoginChoice(savedRememberChoice);
 } catch (_) {}
 ['rememberLoginTeacher','rememberLoginStudent'].forEach(id=>{
