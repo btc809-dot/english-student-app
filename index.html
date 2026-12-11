@@ -2156,7 +2156,7 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
         <div id="studentProfilePanel" class="panel student-section"><div id="studentProfileInfo"></div></div>
         <div id="studentAttendancePanel" class="panel student-section hidden"><div class="student-attendance-heading"><div><h2>📅 الحضور والانصراف</h2><p>تابع التزامك وحضورك خلال الشهور</p></div><div class="student-attendance-month-controls"><button type="button" class="secondary" onclick="changeStudentAttendanceMonth(-1)" aria-label="الشهر السابق">‹</button><input id="studentAttendanceMonth" type="month" onchange="renderStudentAttendance()"><button type="button" class="secondary" onclick="changeStudentAttendanceMonth(1)" aria-label="الشهر التالي">›</button></div></div><div id="studentAttendanceSummary" class="student-attendance-stats"></div><div class="student-attendance-log-head"><h3>📋 سجل الشهر</h3><span id="studentAttendanceMonthLabel"></span></div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اليوم</th><th>الحالة</th><th>النوع</th></tr></thead><tbody id="studentAttendanceRows"></tbody></table></div></div>
         <div id="studentHomeworkPanel" class="panel student-section hidden"><h2>📝 الواجبات وتسليم الحل</h2><div id="studentHomeworkRows"></div></div>
-        <div id="studentExamsPanel" class="panel student-section hidden"><h2>📋 الامتحانات والنتائج</h2><div class="table-wrap"><table><thead><tr><th>الامتحان</th><th>الدرجة</th></tr></thead><tbody id="studentExamRows"></tbody></table></div></div>
+        <div id="studentExamsPanel" class="panel student-section hidden"><h2>📋 الامتحانات الأونلاين والنتائج</h2><p class="hint">ابدأ الامتحان المتاح لمجموعتك، وأجب عن كل الأسئلة، وستظهر نتيجتك فور التسليم.</p><div id="studentExamList"></div></div>
         <div id="studentEvaluationsPanel" class="panel student-section hidden"><h2>⭐ التقييمات ومستواك</h2><div id="studentEvaluationSummary" class="evaluation-summary-grid"></div><div id="studentEvaluationBreakdown" class="evaluation-breakdown"></div><h3>📚 سجل التقييمات</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الواجب</th><th>حفظ الكلمات</th><th>المشاركة</th><th>السلوك</th><th>الحضور</th><th>الإجمالي</th></tr></thead><tbody id="studentEvaluationRows"></tbody></table></div></div>
         <div id="studentRankingPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🏆 الأوائل في مجموعتي</h2><p class="hint">الترتيب حسب مجموع درجات التقييمات المسجلة.</p></div></div><div id="studentRankingContent"></div></div>
         <div id="studentReadingPanel" class="panel student-section hidden">
@@ -2363,7 +2363,7 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
   </div>
 </div>
 </div>
-<div id="exams" class="page hidden"><div class="panel"><h2>الامتحانات الإلكترونية</h2><div class="formgrid"><label>اسم الامتحان<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>المجموعة<select id="examGroup"></select></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label><label>السؤال الأول<input id="examQ" placeholder="اكتب السؤال"></label><label>الإجابة الصحيحة<input id="examA" placeholder="الإجابة"></label></div><button onclick="addExam()">إنشاء امتحان</button><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>تجربة</th></tr></thead><tbody id="examRows"></tbody></table></div><p class="hint">نموذج تجريبي محلي؛ مشاركة الاختبار وتصحيح إجابات الطلاب عن بُعد تتطلب النسخة السحابية.</p></div></div>
+<div id="exams" class="page hidden"><div class="panel"><h2>📋 الامتحانات الأونلاين</h2><p class="hint">أنشئ امتحانًا بأسئلة اختيار من متعدد، وسيظهر لطلاب المجموعة في حساباتهم ويُصحح تلقائيًا فور التسليم.</p><div class="formgrid" style="margin:12px 0"><label>📚 امتحان جاهز من الكتاب<select id="bookExamTemplate"><option value="0">3 Prep - Vocabulary - Lesson 5&amp;6 (19 سؤالًا)</option><option value="1">3 Prep - Practice &amp; Reading - Lesson 5&amp;6 (13 سؤالًا)</option></select></label></div><button type="button" class="green" onclick="loadBookExamTemplate()">📥 تحميل أسئلة الكتاب</button><p class="hint">بعد التحميل اختر المجموعة ثم اضغط «إنشاء الامتحان ونشره للمجموعة».</p><div class="formgrid"><label>اسم الامتحان<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>المجموعة<select id="examGroup"></select></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><h3 style="margin:18px 0 8px">➕ إضافة سؤال</h3><div class="formgrid"><label>نص السؤال<input id="examQ" placeholder="اكتب السؤال"></label><label>الاختيار الأول<input id="examOpt0" placeholder="A"></label><label>الاختيار الثاني<input id="examOpt1" placeholder="B"></label><label>الاختيار الثالث<input id="examOpt2" placeholder="C"></label><label>الاختيار الرابع<input id="examOpt3" placeholder="D"></label><label>الإجابة الصحيحة<select id="examCorrect"><option value="0">الاختيار الأول</option><option value="1">الاختيار الثاني</option><option value="2">الاختيار الثالث</option><option value="3">الاختيار الرابع</option></select></label></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="secondary" onclick="addPendingExamQuestion()">➕ إضافة السؤال للامتحان</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعة</button></div><div class="panel" style="margin-top:14px;padding:12px"><h3 style="margin:0 0 8px">📥 استيراد أسئلة جاهزة مرة واحدة</h3><p class="hint">بدل كتابة سؤال سؤال: اختر ملف الأسئلة الجاهز اللي هجهزهولك من الكتاب، وكل الأسئلة هتتضاف للامتحان مرة واحدة. بعدها اختر المجموعة ودوس إنشاء الامتحان.</p><label>ملف الأسئلة<input id="examImportFile" type="file" accept=".json,application/json" onchange="importExamQuestionsFile(this)"></label><p class="hint" style="margin-top:10px">أو الصق محتوى الملف هنا:</p><textarea id="examImportText" rows="4" style="width:100%" placeholder="الصق الأسئلة الجاهزة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تضف أسئلة بعد.</p></div><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>الأسئلة</th><th>التسليمات</th><th>إجراء</th></tr></thead><tbody id="examRows"></tbody></table></div><p class="hint">تُحسب درجة الطالب تلقائيًا من عدد الإجابات الصحيحة وتُحوّل إلى الدرجة النهائية للامتحان. لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p></div></div>
 <div id="vocabulary" class="page hidden">
 <div class="panel">
   <div class="toolbar"><div><h2>🔤 الكلمات</h2><p class="hint">ارفع PDF أو صور صفحات الكتاب، راجع الكلمات ومعانيها، ثم أنشئ تدريبات للحفظ.</p></div></div>
@@ -3103,8 +3103,59 @@ async function showHomework(id){
   if(supabaseClient&&currentSession)await renderHomeworkSubmissions(id);
 }
 function toggleHomework(hid,sid){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===hid);h.done||=[];h.done.includes(sid)?h.done=h.done.filter(x=>x!==sid):h.done.push(sid);save();showHomework(hid)}
-function addExam(){if(!requireRole(['admin']))return;let title=$('examTitle').value.trim(),q=$('examQ').value.trim(),a=$('examA').value.trim();if(!title)return alert('اكتب اسم الامتحان');db.exams.push({id:crypto.randomUUID(),title,groupId:$('examGroup').value,max:Number($('examMax').value)||20,questions:q&&a?[{q,a}]:[]});$('examTitle').value='';$('examQ').value='';$('examA').value='';save()}
-function runExam(id){let e=db.exams.find(x=>x.id===id);if(!e.questions.length)return alert('أضف سؤالاً وإجابة صحيحة أولاً');let score=0;e.questions.forEach((q,i)=>{let answer=prompt((i+1)+'. '+q.q);if(answer!==null&&answer.trim().toLowerCase()===q.a.toLowerCase())score++});let result=Math.round(score/e.questions.length*e.max);alert('نتيجتك التجريبية: '+result+' من '+e.max)}
+const BOOK_EXAM_TEMPLATES=[{"title": "3 Prep - Vocabulary (Lesson 5&6)", "questions": [{"q": "The dog will ................ its tail when it is happy.", "options": ["bite", "wag", "drop", "bark"], "correct": 1}, {"q": "Omar walked ................ after winning the first place in the race.", "options": ["sadly", "proudly", "quickly", "quietly"], "correct": 1}, {"q": "The soup was so ................ that everyone wanted another bowl.", "options": ["tasty", "small", "busy", "loud"], "correct": 0}, {"q": "Aya had a long ................ with her best friend about school life.", "options": ["song", "conversation", "picture", "letter"], "correct": 1}, {"q": "My grandfather loves telling us about his life ................ from when he was young.", "options": ["dreams", "experiences", "plans", "lessons"], "correct": 1}, {"q": "Stories help us see the world from various points of view. \"Various\" can be replaced by ...... .", "options": ["different", "similar", "same", "equal"], "correct": 0}, {"q": "Our teacher reminds us that even fun or fictional stories can carry deep ................ .", "options": ["boxes", "messages", "powers", "stories"], "correct": 1}, {"q": "Sarah's teacher said stories help us see the world from various ................ of view.", "options": ["points", "places", "books", "stories"], "correct": 0}, {"q": "Omar reads stories that often teach a ................ or a life lesson.", "options": ["problem", "conflict", "character", "moral"], "correct": 3}, {"q": "The dog ................ loudly to frighten his reflection in the water.", "options": ["whispered", "barked", "meowed", "sang"], "correct": 1}, {"q": "The sky is ................ today; there are no clouds at all.", "options": ["dark", "foggy", "clear", "rainy"], "correct": 2}, {"q": "After the storm, the sky became ................ and the sun came out again.", "options": ["dark", "foggy", "clear", "rainy"], "correct": 2}, {"q": "If someone asks you a question, it's polite to ................ quickly.", "options": ["run", "respond", "close", "write"], "correct": 1}, {"q": "Stories help us see the world from ................ points of view.", "options": ["one", "similar", "various", "the same"], "correct": 2}, {"q": "\"Fictional\" and \"imaginary\" are ................ .", "options": ["nouns", "synonyms", "antonyms", "opposites"], "correct": 1}, {"q": "The synonym of \"greedy\" is \" ................ \".", "options": ["tasteless", "selfish", "generous", "yummy"], "correct": 1}, {"q": "\"Tasty\" and \"horrible\" are ................ .", "options": ["antonyms", "synonyms", "prepositions", "nouns"], "correct": 0}, {"q": "To turn the word \"wood\" into an adjective, we add the suffix \" ................ \".", "options": ["-en", "-al", "-ity", "-ing"], "correct": 0}, {"q": "To get the adjective from the noun \"greed\", we add \" ................ \".", "options": ["-ly", "-y", "-al", "-tion"], "correct": 1}]}, {"title": "3 Prep - Practice & Reading (Lesson 5&6)", "questions": [{"q": "He was very hungry, so he was happy to find a ................ meal.", "options": ["greedy", "tasty", "calm", "proud"], "correct": 1}, {"q": "A ................ person always wants more than they need.", "options": ["proud", "calm", "hungry", "greedy"], "correct": 3}, {"q": "I called her name, but she didn't ................ because she was listening to music.", "options": ["respond", "bark", "carry", "sparkle"], "correct": 0}, {"q": "In this competition, students have to answer ................ without writing anything down.", "options": ["orally", "slowly", "secretly", "quickly"], "correct": 0}, {"q": "Complete the text: I enjoy reading stories so much. Reading stories helps us (1) ................ the world from various points of view.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 5}, {"q": "Complete the text: Reading stories helps us see the world from various points of (2) ................ .", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 3}, {"q": "Complete the text: Stories teach us a (3) ................ or a life lesson.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 4}, {"q": "Complete the text: Stories also let us (4) ................ someone else's point of view, even if we've never lived like they have.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 2}, {"q": "Read the story, then answer: One hot summer day, a farmer was taking his donkey to the market. The donkey was carrying two heavy baskets, one on each side. As they walked along the road, the donkey began to complain. \"It's too heavy! I'm tired!\" When they reached a small hill, the donkey stopped. He refused to move. The farmer took one basket off the donkey's back. He carried it himself while the donkey carried the other. Soon, the donkey realized his mistake. The basket he carried now felt heavier than before, because the farmer had put some extra goods in it to balance the weight. The donkey learned that refusing to do your fair share might make your work even harder.\n\nThe best moral of this story is ................ .", "options": ["hard work", "patience", "honesty", "kindness"], "correct": 0}, {"q": "In the story, the pronoun \"He\" in \"He refused to move\" refers to ................ .", "options": ["basket", "donkey", "market", "hill"], "correct": 1}, {"q": "The word \"goods\" in the story means ................ .", "options": ["animals", "things", "clothes", "food"], "correct": 1}, {"q": "How many baskets was the donkey carrying at first?", "options": ["One basket", "Two baskets", "Three baskets", "Four baskets"], "correct": 1}, {"q": "Why did the donkey stop walking?", "options": ["The baskets were heavy and he was tired.", "He wanted to go to the market alone.", "The farmer told him to stop.", "He saw another donkey on the hill."], "correct": 0}]}];
+function loadBookExamTemplate(){if(!requireRole(['admin']))return;const template=BOOK_EXAM_TEMPLATES[Number($('bookExamTemplate').value)||0];if(!template)return;pendingExamQuestions=template.questions.map(item=>({id:crypto.randomUUID(),q:item.q,options:item.options.slice(),correct:item.correct,a:item.options[item.correct]}));$('examTitle').value=template.title;$('examMax').value=template.questions.length;renderPendingExamQuestions();alert('تم تحميل '+template.questions.length+' سؤالًا من الكتاب. اختر المجموعة ثم أنشئ الامتحان.')}
+let pendingExamQuestions=[];
+function encodeExamQuestion(q,order){if(Array.isArray(q.options)&&q.options.length)return JSON.stringify({v:1,answer:q.a||q.options[q.correct]||'',options:q.options,correct:Number(q.correct)||0,order:Number(order)||0});return q.a||''}
+function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&Array.isArray(parsed.options))return{id:row.id,q:row.question,a:parsed.answer||parsed.options[parsed.correct]||'',options:parsed.options,correct:Number(parsed.correct)||0,order:Number(parsed.order)||0};return{id:row.id,q:row.question,a:row.correct_answer||''}}
+function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.q)}</b><p class="hint">الإجابة الصحيحة: ${esc(q.a)}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`).join(''):'<p class="hint">لم تضف أسئلة بعد.</p>'}
+function addPendingExamQuestion(){if(!requireRole(['admin']))return false;const q=$('examQ').value.trim();const options=[0,1,2,3].map(i=>$('examOpt'+i).value.trim());const correct=Number($('examCorrect').value)||0;if(!q){alert('اكتب نص السؤال');return false}if(options.some(x=>!x)){alert('اكتب الاختيارات الأربعة');return false}pendingExamQuestions.push({id:crypto.randomUUID(),q,options,correct,a:options[correct]});$('examQ').value='';[0,1,2,3].forEach(i=>$('examOpt'+i).value='');$('examCorrect').value='0';renderPendingExamQuestions();return true}
+function removePendingExamQuestion(index){pendingExamQuestions.splice(index,1);renderPendingExamQuestions()}
+/* Bulk exam import: accepts the JSON prepared from a book PDF, so questions are not typed one by one. */
+function normalizeImportedExamQuestions(data){
+  const list=Array.isArray(data)?data:(Array.isArray(data?.questions)?data.questions:null);
+  if(!list)throw new Error('الملف لا يحتوي على قائمة أسئلة');
+  const questions=[];let skipped=0;
+  for(const item of list){
+    const q=String(item?.q??item?.question??item?.text??'').trim();
+    const rawOptions=item?.options??item?.choices??[];
+    const options=Array.isArray(rawOptions)?rawOptions.map(x=>String(x??'').trim()).filter(Boolean):[];
+    let correct=item?.correct??item?.correctIndex??item?.answerIndex;
+    if(typeof correct==='string'&&/^[A-Da-d]$/.test(correct.trim()))correct=correct.trim().toUpperCase().charCodeAt(0)-65;
+    else if(correct===undefined||correct===null||correct===''){
+      const answer=String(item?.a??item?.answer??'').trim();
+      correct=options.findIndex(x=>x.toLowerCase()===answer.toLowerCase());
+    }
+    correct=Number(correct);
+    if(!q||options.length<2||!Number.isInteger(correct)||correct<0||correct>=options.length){skipped++;continue}
+    questions.push({id:crypto.randomUUID(),q,options,correct,a:options[correct]});
+  }
+  return{questions,skipped,title:!Array.isArray(data)&&data?.title?String(data.title).trim():'',max:!Array.isArray(data)?Number(data?.max):NaN};
+}
+function applyImportedExamQuestions(data){
+  if(!requireRole(['admin']))return;
+  let result;
+  try{result=normalizeImportedExamQuestions(data)}catch(err){return alert('تعذر قراءة ملف الأسئلة: '+(err.message||err))}
+  if(!result.questions.length)return alert('لم أجد أسئلة صالحة في الملف');
+  pendingExamQuestions.push(...result.questions);
+  if(result.title&&!$('examTitle').value.trim())$('examTitle').value=result.title;
+  if(Number.isFinite(result.max)&&result.max>0)$('examMax').value=result.max;
+  renderPendingExamQuestions();
+  alert('تم استيراد '+result.questions.length+' سؤال مرة واحدة'+(result.skipped?'، وتم تخطي '+result.skipped+' سؤال غير مكتمل':'')+'. اختر المجموعة ثم أنشئ الامتحان.');
+}
+function importExamQuestionsText(){
+  const text=$('examImportText').value.trim();
+  if(!text)return alert('الصق محتوى ملف الأسئلة أولاً');
+  try{applyImportedExamQuestions(JSON.parse(text))}catch(_){alert('المحتوى الملصق ليس ملف أسئلة صالحاً')}
+}
+async function importExamQuestionsFile(input){
+  const file=input.files?.[0];if(!file)return;
+  try{applyImportedExamQuestions(JSON.parse(await file.text()))}
+  catch(_){alert('تعذر قراءة هذا الملف. اختر ملف الأسئلة الجاهز بصيغة JSON.')}
+  input.value='';
+}
+function addExam(){if(!requireRole(['admin']))return;let title=$('examTitle').value.trim();if(!title)return alert('اكتب اسم الامتحان');if(!$('examGroup').value)return alert('اختر المجموعة أولاً');if($('examQ').value.trim()&&!addPendingExamQuestion())return;if(!pendingExamQuestions.length)return alert('أضف سؤالاً واحداً على الأقل');const maxScore=Number($('examMax').value);if(!Number.isFinite(maxScore)||maxScore<=0)return alert('اكتب درجة نهائية صحيحة أكبر من صفر');db.exams.push({id:crypto.randomUUID(),title,groupId:$('examGroup').value,max:maxScore,questions:pendingExamQuestions.slice()});pendingExamQuestions=[];$('examTitle').value='';renderPendingExamQuestions();save()}
+function runExam(id){let e=db.exams.find(x=>x.id===id);if(!e?.questions?.length)return alert('لا توجد أسئلة في هذا الامتحان');let score=0;e.questions.forEach((q,i)=>{if(Array.isArray(q.options)&&q.options.length){let answer=prompt((i+1)+'. '+q.q+'\n'+q.options.map((o,j)=>(j+1)+') '+o).join('\n')+'\nاكتب رقم الإجابة');if(Number(answer)-1===Number(q.correct))score++}else{let answer=prompt((i+1)+'. '+q.q);if(answer!==null&&answer.trim().toLowerCase()===String(q.a||'').toLowerCase())score++}});let result=Math.round(score/e.questions.length*e.max);alert('نتيجتك التجريبية: '+result+' من '+e.max)}
 function addNote(){if(!requireRole(['admin','assistant']))return;let studentId=$('noteStudent').value,text=$('noteText').value.trim();if(!studentId||!text)return alert('اختر الطالب واكتب الملاحظة');db.notes.push({id:crypto.randomUUID(),studentId,type:$('noteType').value,text,date:localDateISO()});$('noteText').value='';save()}
 function editNote(id){if(!requireRole(['admin','assistant']))return;let n=db.notes.find(x=>x.id===id);if(!n)return;let type=prompt('نوع الملاحظة:',n.type||'');if(type===null)return;let text=prompt('نص الملاحظة:',n.text||'');if(text===null)return;if(!text.trim())return alert('نص الملاحظة مطلوب');n.type=type.trim();n.text=text.trim();save()}
 function addReminder(){if(!requireRole(['admin','assistant']))return;if(!$('remTime').value)return alert('حدد موعد الحصة');db.reminders.push({id:crypto.randomUUID(),groupId:$('remGroup').value,time:$('remTime').value,text:$('remText').value,notified:false});$('remText').value='';save()}
@@ -3339,7 +3390,7 @@ $('followPaymentList').innerHTML=renderFollowup(unpaidStudentList,student=>{cons
 $('followHomeworkList').innerHTML=renderFollowup(overdueHomeworkItems,item=>`<div class="followup-item">${esc(item.student.name)} <span class="hint">— ${esc(item.homework.title)}</span></div>`);
 $('quickSummary').textContent=`لديك ${db.students.length} طالباً في ${db.groups.length} مجموعات. تم تحصيل ${db.payments.reduce((sum,p)=>sum+(Number(p.amount)||0),0).toLocaleString('ar-EG')} جنيه، والمستحقات الحالية ${due.toLocaleString('ar-EG')} جنيه.`;
 renderHomeworkManager();
-$('examRows').innerHTML=db.exams.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(db.groups.find(g=>g.id===e.groupId)?.name||'—')}</td><td>${e.max}</td><td><button onclick="runExam('${e.id}')">تجربة</button>${!isAssistant()?` <button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد امتحانات</td></tr>';
+$('examRows').innerHTML=db.exams.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(db.groups.find(g=>g.id===e.groupId)?.name||'—')}</td><td>${e.max}</td><td>${(e.questions||[]).length}</td><td>${(db.examResults||[]).filter(r=>r.examId===e.id).length}</td><td><button onclick="runExam('${e.id}')">معاينة</button>${!isAssistant()?` <button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">لا توجد امتحانات</td></tr>';
 let ranked=db.students.map(s=>{let es=db.evaluations.filter(e=>e.studentId===s.id);return {s,avg:es.length?es.reduce((a,e)=>a+e.total,0)/es.length:0}}).sort((a,b)=>b.avg-a.avg);
 renderLeaderboard();
 $('noteRows').innerHTML=db.notes.slice().reverse().map(n=>`<tr><td>${n.date}</td><td>${esc(db.students.find(s=>s.id===n.studentId)?.name||'—')}</td><td>${esc(n.type)}</td><td>${esc(n.text)}</td><td>${isAssistant()?`<button class="secondary" onclick="editNote('${n.id}')">تعديل</button> <button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`:`<button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا توجد ملاحظات</td></tr>';
@@ -4873,6 +4924,49 @@ async function submitStudentHomeworkAnswers(homeworkId){
   for(const q of qs){if(q.question_type==='mcq'){const selected=document.querySelector(`input[name="studentHw_${q.id}"]:checked`);if(!selected)return alert('أجب عن جميع أسئلة الاختيار من متعدد قبل الإرسال.');answers.push({questionId:q.id,answerIndex:Number(selected.value)});}else{const value=$('studentHw_'+q.id)?.value?.trim()||'';if(!value)return alert('أجب عن جميع الأسئلة المقالية قبل الإرسال.');answers.push({questionId:q.id,answerText:value});}}
   try{const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers,submitted_at:new Date().toISOString()};const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];await openStudentPortal({student_id:studentPortalStudentId,must_change_password:false},'homework');alert('تم إرسال إجاباتك بنجاح.');}catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
 }
+function renderStudentExams(){
+  const host=$('studentExamList');if(!host)return;
+  const exams=window.__studentExams||[],results=window.__studentExamResults||[],questions=window.__studentExamQuestions||[];
+  const resultMap=new Map(results.map(x=>[x.exam_id,x.score]));
+  host.innerHTML=exams.length?exams.map(exam=>{
+    const qs=questions.filter(q=>q.examId===exam.id).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+    if(resultMap.has(exam.id))return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p><b>⭐ نتيجتك: ${esc(resultMap.get(exam.id))} / ${esc(exam.max_score)}</b></p><p class="hint">تم تسليم هذا الامتحان وتصحيحه تلقائيًا.</p></article>`;
+    if(!qs.length)return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p class="hint">أسئلة هذا الامتحان غير متاحة بعد.</p></article>`;
+    return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(exam.max_score)} · التصحيح فوري بعد التسليم</p><button type="button" class="green" onclick="startStudentExam('${exam.id}')">▶️ بدء الامتحان</button><div id="studentExamBody_${exam.id}" class="hidden" style="margin-top:12px">${qs.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.q)}</b>${Array.isArray(q.options)&&q.options.length?q.options.map((o,j)=>`<label style="display:block;margin:8px"><input type="radio" name="studentExam_${exam.id}_${i}" value="${j}"> ${esc(o)}</label>`).join(''):`<input id="studentExam_${exam.id}_${i}" placeholder="اكتب إجابتك" style="width:100%;margin-top:8px">`}</div>`).join('')}<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان وعرض النتيجة</button></div></article>`;
+  }).join(''):'<p class="hint">لا توجد امتحانات متاحة لمجموعتك حاليًا.</p>';
+}
+function startStudentExam(examId){const body=$('studentExamBody_'+examId);if(body)body.classList.remove('hidden')}
+let studentExamSubmitting=false;
+async function submitStudentExam(examId){
+  if(studentExamSubmitting)return;
+  const exam=(window.__studentExams||[]).find(x=>x.id===examId);
+  const qs=(window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  if(!exam||!qs.length)return;
+  if((window.__studentExamResults||[]).some(x=>x.exam_id===examId))return alert('تم تسليم هذا الامتحان بالفعل.');
+  let correctCount=0;
+  for(let i=0;i<qs.length;i++){
+    const q=qs[i];
+    if(Array.isArray(q.options)&&q.options.length){
+      const selected=document.querySelector(`input[name="studentExam_${examId}_${i}"]:checked`);
+      if(!selected)return alert('أجب عن جميع الأسئلة قبل التسليم.');
+      if(Number(selected.value)===Number(q.correct))correctCount++;
+    }else{
+      const value=$('studentExam_'+examId+'_'+i)?.value?.trim()||'';
+      if(!value)return alert('أجب عن جميع الأسئلة قبل التسليم.');
+      if(value.toLowerCase()===String(q.a||'').trim().toLowerCase())correctCount++;
+    }
+  }
+  const score=Math.round(correctCount/qs.length*(Number(exam.max_score)||20));
+  studentExamSubmitting=true;
+  try{
+    const row={id:stableId(examId+':'+studentPortalStudentId+':exam-result'),exam_id:examId,student_id:studentPortalStudentId,score};
+    const {error}=await supabaseClient.from('exam_results').insert(row);
+    if(error)throw error;
+    window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score}];
+    renderStudentExams();
+    alert(`تم التسليم والتصحيح تلقائيًا. نتيجتك: ${score} من ${exam.max_score}`);
+  }catch(err){alert('تعذر تسليم الامتحان: '+(err.message||err))}finally{studentExamSubmitting=false}
+}
 async function openStudentPortal(access, preferredSection='home'){
   if(!isValidUuid(access?.student_id))
     throw new Error('معرّف الطالب غير صالح؛ تم إيقاف طلب قاعدة البيانات لتجنب خطأ UUID.');
@@ -4935,6 +5029,15 @@ async function openStudentPortal(access, preferredSection='home'){
     studentHomeworkQuestions=qResult.data||[];studentHomeworkAnswers=aResult.data||[];
   }
   window.__studentHomeworkQuestions=studentHomeworkQuestions;window.__studentHomeworkAnswers=studentHomeworkAnswers;
+  window.__studentExams=exams.data||[];window.__studentExamResults=results.data||[];window.__studentExamQuestions=[];
+  const examIds=(exams.data||[]).map(x=>x.id);
+  if(examIds.length){
+    try{
+      const examQuestionsResult=await supabaseClient.from('exam_questions').select('id,exam_id,question,correct_answer').in('exam_id',examIds);
+      if(examQuestionsResult.error)throw examQuestionsResult.error;
+      window.__studentExamQuestions=(examQuestionsResult.data||[]).map(row=>({...decodeExamQuestion(row),examId:row.exam_id}));
+    }catch(examQuestionsError){console.warn('Online exam questions could not load:',examQuestionsError);}
+  }
   try{await loadStudentGroupRanking(student.group_id,student.id);}catch(rankError){console.warn('Student ranking could not load:',rankError);studentRankingError=true;}
   $('studentRankingPanel').classList.add('hidden');
   $('studentVocabularyPanel').classList.add('hidden');
@@ -4985,8 +5088,7 @@ ${renderStudentHomeworkQuiz(x.id)}
       ${corrected&&homeworkSubmissionPaths(x.solution_image_path).length?`<div style="margin-top:8px"><b>📘 الحل النموذجي</b>${homeworkSubmissionPaths(x.solution_image_path).map((path,i)=>`<p><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">مشاهدة صورة الحل ${i+1}</a></p>`).join('')}</div>`:(!corrected&&homeworkSubmissionPaths(x.solution_image_path).length?'<p class="hint" style="margin-top:8px">🔒 الحل النموذجي سيظهر بعد أن يقيّم المعلم الواجب.</p>':'')}
     </article>`;
   }).join(''):'<div class="student-homework-empty">🎉 لا توجد واجبات مسجلة لمجموعتك حاليًا.</div>';
-  const examMap = new Map((results.data||[]).map(x=>[x.exam_id,x.score]));
-  $('studentExamRows').innerHTML = (exams.data||[]).map(x=>`<tr><td>${esc(x.title)}</td><td>${examMap.has(x.id)?esc(examMap.get(x.id))+' / '+esc(x.max_score):'لم تُعلن النتيجة'}</td></tr>`).join('') || '<tr><td colspan="2" class="empty">لا توجد امتحانات</td></tr>';
+  renderStudentExams();
   const studentEvals=evaluations.data||[],latestEval=studentEvals[0],avgEval=studentEvals.length?Math.round(studentEvals.reduce((sum,x)=>sum+(Number(x.total)||0),0)/studentEvals.length):0;
   $('studentEvaluationSummary').innerHTML=studentEvals.length?`<div class="evaluation-stat"><span>🎯 آخر تقييم</span><b>${Number(latestEval.total)||0}<em>/50</em></b><small>${esc(latestEval.evaluation_date||'—')}</small></div><div class="evaluation-stat"><span>📈 متوسطك</span><b>${avgEval}<em>/50</em></b><small>${studentEvals.length} تقييمات مسجلة</small></div><div class="evaluation-stat"><span>💬 مستواك</span><b class="evaluation-level">${avgEval>=45?'ممتاز 🌟':avgEval>=40?'جيد جداً 👏':avgEval>=30?'جيد 👍':'استمر في المحاولة 💪'}</b><small>كل تقدم يستحق التقدير</small></div>`:'<div class="evaluation-stat evaluation-empty-stat">لم يتم تسجيل تقييمات لك حتى الآن 🌱</div>';
   const parts=[['الواجبات',latestEval?.homework_score,10,'📝'],['حفظ الكلمات',latestEval?.exam_score,10,'📘'],['المشاركة',latestEval?.participation_score,10,'🙋'],['السلوك',latestEval?.behavior_score,10,'🤝'],['الحضور',latestEval?.attendance_score,10,'✅']];
@@ -5043,7 +5145,7 @@ function rowsToDb(remote){
     })),
     exams: (remote.exams || []).map(x=>({
       id:x.id,groupId:x.group_id,title:x.title,max:Number(x.max_score)||20,
-      questions:(remote.exam_questions || []).filter(q=>q.exam_id===x.id).map(q=>({q:q.question,a:q.correct_answer}))
+      questions:(remote.exam_questions || []).filter(q=>q.exam_id===x.id).map(q=>decodeExamQuestion(q)).sort((a,b)=>(a.order||0)-(b.order||0))
     })),
     examResults: (remote.exam_results || []).map(x=>({id:x.id,examId:x.exam_id,studentId:x.student_id,score:Number(x.score)||0})),
     notes: (remote.notes || []).map(x=>({id:x.id,studentId:x.student_id,type:x.note_type,text:x.content,date:x.note_date})),
@@ -5235,7 +5337,7 @@ async function syncDatabase(){
   const homework = db.homework.map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null}));
   const submissions = db.homework.flatMap(h=>(h.done||[]).map(studentId=>({id:stableId(h.id+':'+studentId),homework_id:h.id,student_id:studentId,submitted:true,submitted_at:new Date().toISOString()})));
   const exams = db.exams.map(e=>({id:e.id,group_id:e.groupId||null,title:e.title,max_score:Number(e.max)||20}));
-  const questions = db.exams.flatMap(e=>(e.questions||[]).map(q=>({id:stableId(e.id+':'+q.q),exam_id:e.id,question:q.q,correct_answer:q.a})));
+  const questions = db.exams.flatMap(e=>(e.questions||[]).map((q,index)=>({id:q.id||stableId(e.id+':'+q.q),exam_id:e.id,question:q.q,correct_answer:encodeExamQuestion(q,index)})));
   const results = (db.examResults||[]).map(r=>({id:r.id,exam_id:r.examId,student_id:r.studentId,score:r.score}));
   const notes = db.notes.map(n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date}));
   const reminders = db.reminders.map(r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}));
