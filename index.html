@@ -5008,7 +5008,12 @@ async function submitStudentHomeworkAnswers(homeworkId){
   try{const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers,submitted_at:new Date().toISOString()};const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];await openStudentPortal({student_id:studentPortalStudentId,must_change_password:false},'homework');alert('تم إرسال إجاباتك بنجاح.');}catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
 }
 const SEXAM_STYLE=`<style>
-.seexam-card{max-width:760px;margin:10px auto;padding:16px;box-sizing:border-box;overflow:hidden}
+.seexam-card{max-width:560px;width:100%;margin:10px auto;padding:16px;box-sizing:border-box;overflow:hidden}
+.seexam-card,.seexam-card *{box-sizing:border-box}
+.seexam-card button{font-size:15px}
+.seexam-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.seexam-exit{background:#fff5f5!important;color:#a11d1d!important;border:1.5px solid #f0a3a3!important;border-radius:10px;padding:7px 12px;font-weight:bold;cursor:pointer;min-height:0!important}
+.seexam-review{max-width:560px;width:100%;margin:0 auto}
 .seexam-progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .seexam-progress>div{height:100%;background:var(--blue);border-radius:99px;transition:width .25s}
 .seexam-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
@@ -5024,7 +5029,7 @@ const SEXAM_STYLE=`<style>
 .seexam-option input[type=radio]{width:18px!important;height:18px!important;min-width:18px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none;accent-color:var(--blue)}
 .seexam-letter{flex:none;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink);font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center}
 .seexam-option.selected .seexam-letter{background:var(--blue);color:#fff}
-.seexam-fill{width:100%;max-width:420px;padding:10px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box}
+.seexam-fill{width:100%;max-width:100%;padding:10px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box}
 .seexam-essay{width:100%;padding:10px 12px;font-size:16px;line-height:1.6;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box}
 .seexam-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
 .seexam-nav button{min-width:120px;flex:1 1 120px}
@@ -5058,12 +5063,55 @@ const SEXAM_STYLE=`<style>
 .seexam-review-blank{margin:4px 0;font-size:15px;line-height:1.7}
 </style>`;
 function studentExamQuestionsFor(examId){return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0))}
+function studentExamProgressKey(examId){return 'seexam-progress-'+(studentPortalStudentId||'student')+'-'+examId}
+function loadStudentExamProgress(examId){
+  try{
+    const raw=localStorage.getItem(studentExamProgressKey(examId));
+    if(!raw)return null;
+    const data=JSON.parse(raw);
+    if(!data||typeof data!=='object'||!data.answers||typeof data.answers!=='object')return null;
+    return data;
+  }catch(_){return null}
+}
+function saveStudentExamProgress(examId){
+  try{
+    const st=(window.__studentExamState||{})[examId];
+    if(!st)return;
+    localStorage.setItem(studentExamProgressKey(examId),JSON.stringify({index:st.index||0,answers:st.answers||{},highlights:st.highlights||{},highlightText:st.highlightText||{}}));
+  }catch(_){}
+}
+function clearStudentExamProgress(examId){
+  try{localStorage.removeItem(studentExamProgressKey(examId))}catch(_){}
+}
 function studentExamState(examId){
   window.__studentExamState=window.__studentExamState||{};
-  if(!window.__studentExamState[examId])window.__studentExamState[examId]={index:0,answers:{},started:false,showPassage:true,highlights:{},highlightText:{},wordboxSelected:{}};
+  const existing=window.__studentExamState[examId];
+  if(existing&&existing.ownerId&&studentPortalStudentId&&existing.ownerId!==studentPortalStudentId)delete window.__studentExamState[examId];
+  if(!window.__studentExamState[examId]){
+    const saved=loadStudentExamProgress(examId);
+    window.__studentExamState[examId]={
+      index:saved&&Number.isFinite(Number(saved.index))?Number(saved.index):0,
+      answers:saved?saved.answers:{},
+      started:false,showPassage:true,
+      highlights:saved&&saved.highlights&&typeof saved.highlights==='object'?saved.highlights:{},
+      highlightText:saved&&saved.highlightText&&typeof saved.highlightText==='object'?saved.highlightText:{},
+      wordboxSelected:{},
+      ownerId:studentPortalStudentId||null
+    };
+  }
   const st=window.__studentExamState[examId];
+  if(!st.ownerId&&studentPortalStudentId)st.ownerId=studentPortalStudentId;
   st.highlights=st.highlights||{};st.highlightText=st.highlightText||{};st.wordboxSelected=st.wordboxSelected||{};
   return st;
+}
+function exitStudentExam(examId){
+  captureCurrentStudentExamAnswer(examId);
+  if(!confirm('تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
+  const st=studentExamState(examId);
+  st.started=false;
+  saveStudentExamProgress(examId);
+  renderStudentExams();
+  return true;
 }
 function isStudentExamAnswered(q,v){
   const type=examQuestionType(q);
@@ -5181,8 +5229,9 @@ function saveStudentExamMcq(examId,index,optionIndex){
     const meta=$('studentExamAnswered_'+examId);
     if(meta)meta.textContent='أجبت عن '+studentExamAnsweredCount(examId,studentExamQuestionsFor(examId))+' من '+studentExamQuestionsFor(examId).length;
   }
+  saveStudentExamProgress(examId);
 }
-function saveStudentExamText(examId,index,value){studentExamState(examId).answers[index]=String(value??'')}
+function saveStudentExamText(examId,index,value){studentExamState(examId).answers[index]=String(value??'');saveStudentExamProgress(examId)}
 function toggleStudentExamPassage(examId){
   captureCurrentStudentExamAnswer(examId);
   const st=studentExamState(examId);
@@ -5242,7 +5291,7 @@ function renderStudentExamPlayer(examId){
   }
   const isLast=i===qs.length-1;
   body.innerHTML=`
-    <div class="seexam-meta"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div>
+    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من الامتحان</button></div>
     <div class="seexam-progress"><div style="width:${pct}%"></div></div>
     ${passageHtml}
     <p class="seexam-q" dir="auto">${i+1}. ${esc(q.q)}</p>
@@ -5252,6 +5301,7 @@ function renderStudentExamPlayer(examId){
       <button type="button" class="secondary" ${i===0?'disabled':''} onclick="goStudentExamQuestion('${exam.id}',${i-1})">⬅️ السابق</button>
       ${isLast?`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`:`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
     </div>`;
+  saveStudentExamProgress(examId);
 }
 
 function toggleStudentExamReview(examId){
@@ -5306,7 +5356,7 @@ function studentExamReviewHtml(exam,result,qs){
     }
     return `<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${i+1}. ${esc(q.q)}</p><p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
   }).join('');
-  return `<div class="seexam-review-summary"><span>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</span><span>✅ صح: ${correctCount}</span><span>❌ خطأ: ${wrongCount}</span>${essayCount?`<span>📝 مقالي في انتظار المدرس: ${essayCount}</span>`:''}</div>${items}`;
+  return `<div class="seexam-review"><div class="seexam-review-summary"><span>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</span><span>✅ صح: ${correctCount}</span><span>❌ خطأ: ${wrongCount}</span>${essayCount?`<span>📝 مقالي في انتظار المدرس: ${essayCount}</span>`:''}</div>${items}</div>`;
 }
 function renderStudentExams(){
   const host=$('studentExamList');if(!host)return;
@@ -5315,16 +5365,19 @@ function renderStudentExams(){
   host.innerHTML=SEXAM_STYLE+(exams.length?exams.map(exam=>{
     const qs=questions.filter(q=>q.examId===exam.id).slice().sort((a,b)=>(a.order||0)-(b.order||0));
     if(resultMap.has(exam.id)){
+      clearStudentExamProgress(exam.id);
+      if(window.__studentExamState)delete window.__studentExamState[exam.id];
       const result=resultMap.get(exam.id);
       const hasReview=Array.isArray(result.answers)&&result.answers.length&&qs.length;
       const reviewOpen=!!(window.__studentExamReviewOpen||{})[exam.id];
       return `<article class="panel sexam-card"><h3>📋 ${esc(exam.title)}</h3><p><b>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</b></p><p class="hint">تم تسليم هذا الامتحان. راجع إجاباتك عشان تعرف الصح والغلط.</p>${hasReview?`<button type="button" class="secondary" onclick="toggleStudentExamReview('${exam.id}')">${reviewOpen?'🙈 إخفاء المراجعة':'🔍 راجع إجاباتك'}</button>${reviewOpen?studentExamReviewHtml(exam,result,qs):''}`:'<p class="hint">مراجعة الإجابات غير متاحة لهذا التسليم.</p>'}</article>`;
     }
-    if(!qs.length)return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p class="hint">أسئلة هذا الامتحان غير متاحة بعد.</p></article>`;
+    if(!qs.length)return `<article class="panel sexam-card"><h3>📋 ${esc(exam.title)}</h3><p class="hint">أسئلة هذا الامتحان غير متاحة بعد.</p></article>`;
     const hasEssay=qs.some(q=>examQuestionType(q)==='essay');
-    const st=(window.__studentExamState||{})[exam.id]||{answers:{},started:false};
-    const hasAnswers=Object.keys(st.answers).length>0;
-    return `<article class="panel sexam-card"><h3>📋 ${esc(exam.title)}</h3><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(exam.max_score)} · ${hasEssay?'الاختياري وأكمل الفراغ يُصححان فورًا، والأسئلة المكتوبة يصححها المدرس':'التصحيح فوري بعد التسليم'}</p><button type="button" class="green" onclick="startStudentExam('${exam.id}')">${hasAnswers?'▶️ أكمل الامتحان':'▶️ بدء الامتحان'}</button><div id="studentExamBody_${exam.id}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></article>`;
+    const st=studentExamState(exam.id);
+    const answeredCount=studentExamAnsweredCount(exam.id,qs);
+    const hasAnswers=answeredCount>0;
+    return `<article class="panel sexam-card"><h3>📋 ${esc(exam.title)}</h3><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(exam.max_score)} · ${hasEssay?'الاختياري وأكمل الفراغ يُصححان فورًا، والأسئلة المكتوبة يصححها المدرس':'التصحيح فوري بعد التسليم'}</p><button type="button" class="green" onclick="startStudentExam('${exam.id}')">${hasAnswers?'▶️ أكمل الامتحان (أجبت عن '+answeredCount+' من '+qs.length+')':'▶️ بدء الامتحان'}</button><div id="studentExamBody_${exam.id}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></article>`;
   }).join(''):'<p class="hint">لا توجد امتحانات متاحة لمجموعتك حاليًا.</p>');
   exams.forEach(exam=>{if((window.__studentExamState||{})[exam.id]?.started)renderStudentExamPlayer(exam.id)});
 }
@@ -5341,7 +5394,7 @@ async function submitStudentExam(examId){
   const exam=(window.__studentExams||[]).find(x=>x.id===examId);
   const qs=studentExamQuestionsFor(examId);
   if(!exam||!qs.length)return;
-  if((window.__studentExamResults||[]).some(x=>x.exam_id===examId))return alert('تم تسليم هذا الامتحان بالفعل.');
+  if((window.__studentExamResults||[]).some(x=>x.exam_id===examId)){clearStudentExamProgress(examId);if(window.__studentExamState)delete window.__studentExamState[examId];return alert('تم تسليم هذا الامتحان بالفعل.');}
   captureCurrentStudentExamAnswer(examId);
   const st=studentExamState(examId);
   const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
@@ -5387,6 +5440,7 @@ async function submitStudentExam(examId){
     window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];
     window.__studentExamReviewOpen=window.__studentExamReviewOpen||{};window.__studentExamReviewOpen[examId]=true;
     if(window.__studentExamState)delete window.__studentExamState[examId];
+    clearStudentExamProgress(examId);
     renderStudentExams();
     alert(essayCount?`تم التسليم. نتيجتك الحالية من الجزء المصحح تلقائيًا: ${score} من ${exam.max_score}. إجاباتك المكتوبة في انتظار تصحيح المدرس، وقد تتغير الدرجة النهائية بعد التصحيح.`:`تم التسليم والتصحيح تلقائيًا. نتيجتك: ${score} من ${exam.max_score}`);
   }catch(err){alert('تعذر تسليم الامتحان: '+(err.message||err))}finally{studentExamSubmitting=false}
