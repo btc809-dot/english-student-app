@@ -3114,9 +3114,9 @@ function wordboxCorrectCount(q,placed){const answers=Array.isArray(q?.answers)?q
 function splitPassageSentences(passage){const protectedText=String(passage||'').replace(/\b(Dr|Mr|Mrs|Ms|St)\./g,'$1');const parts=protectedText.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g)||[];return parts.map(x=>x.replace(//g,'.').trim()).filter(Boolean)}
 function normalizeFillAnswer(value){return String(value??'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,!?]+$/,'').trim()}
 function isFillAnswerCorrect(q,value){const normalized=normalizeFillAnswer(value);if(!normalized)return false;const accepted=[q?.answer??q?.a,...(Array.isArray(q?.alternatives)?q.alternatives:[])];return accepted.some(x=>normalizeFillAnswer(x)===normalized)}
-function encodeExamQuestion(q,order){const type=examQuestionType(q);const payload={v:2,type,points:examQuestionPoints(q),order:Number(order)||0};if(q?.passage)payload.passage=String(q.passage);if(type==='mcq'){payload.options=Array.isArray(q.options)?q.options:[];payload.correct=Number(q.correct)||0;payload.answer=q.a||payload.options[payload.correct]||''}else if(type==='fill'){payload.answer=String(q.answer??q.a??'');if(Array.isArray(q.alternatives)&&q.alternatives.length)payload.alternatives=q.alternatives.map(String)}else if(type==='wordbox'){payload.text=String(q.text||q.passage||'');payload.words=Array.isArray(q.words)?q.words.map(String):[];payload.answers=Array.isArray(q.answers)?q.answers.map(String):[]}return JSON.stringify(payload)}
-function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&typeof parsed==='object'&&(parsed.v===2||Array.isArray(parsed.options))){const type=['mcq','fill','essay','wordbox'].includes(parsed.type)?parsed.type:(Array.isArray(parsed.options)?'mcq':'fill');const base={id:row.id,q:row.question,type,points:Number(parsed.points)>0?Number(parsed.points):1,order:Number(parsed.order)||0,...(parsed.passage?{passage:String(parsed.passage)}:{})};if(type==='mcq')return{...base,options:Array.isArray(parsed.options)?parsed.options:[],correct:Number(parsed.correct)||0,a:parsed.answer||(Array.isArray(parsed.options)?parsed.options[parsed.correct]:'')||''};if(type==='fill')return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??''),alternatives:Array.isArray(parsed.alternatives)?parsed.alternatives.map(String):[]};if(type==='wordbox'){const answers=Array.isArray(parsed.answers)?parsed.answers.map(String):[];return{...base,text:String(parsed.text||''),words:Array.isArray(parsed.words)?parsed.words.map(String):[],answers,a:answers.join(' / ')}}return{...base,a:''}}return{id:row.id,q:row.question,type:'fill',answer:row.correct_answer||'',a:row.correct_answer||'',alternatives:[],points:1,order:0}}
-function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?'📝 مقالي — يصححه المدرس':type==='wordbox'?'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '))+(q.text?'\n'+esc(q.text):''):'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p><p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>'}
+function encodeExamQuestion(q,order){const type=examQuestionType(q);const payload={v:2,type,points:examQuestionPoints(q),order:Number(order)||0};if(q?.passage)payload.passage=String(q.passage);if(type==='mcq'){payload.options=Array.isArray(q.options)?q.options:[];payload.correct=Number(q.correct)||0;payload.answer=q.a||payload.options[payload.correct]||''}else if(type==='fill'){payload.answer=String(q.answer??q.a??'');if(Array.isArray(q.alternatives)&&q.alternatives.length)payload.alternatives=q.alternatives.map(String)}else if(type==='wordbox'){payload.text=String(q.text||q.passage||'');payload.words=Array.isArray(q.words)?q.words.map(String):[];payload.answers=Array.isArray(q.answers)?q.answers.map(String):[]}else if(type==='essay'){const model=String(q.answer??q.a??'').trim();if(model)payload.answer=model}return JSON.stringify(payload)}
+function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&typeof parsed==='object'&&(parsed.v===2||Array.isArray(parsed.options))){const type=['mcq','fill','essay','wordbox'].includes(parsed.type)?parsed.type:(Array.isArray(parsed.options)?'mcq':'fill');const base={id:row.id,q:row.question,type,points:Number(parsed.points)>0?Number(parsed.points):1,order:Number(parsed.order)||0,...(parsed.passage?{passage:String(parsed.passage)}:{})};if(type==='mcq')return{...base,options:Array.isArray(parsed.options)?parsed.options:[],correct:Number(parsed.correct)||0,a:parsed.answer||(Array.isArray(parsed.options)?parsed.options[parsed.correct]:'')||''};if(type==='fill')return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??''),alternatives:Array.isArray(parsed.alternatives)?parsed.alternatives.map(String):[]};if(type==='wordbox'){const answers=Array.isArray(parsed.answers)?parsed.answers.map(String):[];return{...base,text:String(parsed.text||''),words:Array.isArray(parsed.words)?parsed.words.map(String):[],answers,a:answers.join(' / ')}}return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??'')}}return{id:row.id,q:row.question,type:'fill',answer:row.correct_answer||'',a:row.correct_answer||'',alternatives:[],points:1,order:0}}
+function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?('📝 مقالي — يصححه المدرس'+((q.answer??q.a)?'\nنموذج الإجابة: '+esc(q.answer??q.a):'')):type==='wordbox'?'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '))+(q.text?'\n'+esc(q.text):''):'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p><p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>'}
 function addPendingExamQuestion(){if(!requireRole(['admin']))return false;const q=$('examQ').value.trim();const options=[0,1,2,3].map(i=>$('examOpt'+i).value.trim());const correct=Number($('examCorrect').value)||0;if(!q){alert('اكتب نص السؤال');return false}if(options.some(x=>!x)){alert('اكتب الاختيارات الأربعة');return false}pendingExamQuestions.push({id:crypto.randomUUID(),q,type:'mcq',options,correct,a:options[correct],points:1});$('examQ').value='';[0,1,2,3].forEach(i=>$('examOpt'+i).value='');$('examCorrect').value='0';renderPendingExamQuestions();return true}
 function removePendingExamQuestion(index){pendingExamQuestions.splice(index,1);renderPendingExamQuestions()}
 /* Exams wizard: 3 steps (1 choose source, 2 review, 3 publish). Reuses the existing exam functions; no exam logic changed. */
@@ -3160,7 +3160,7 @@ function normalizeImportedExamQuestions(data){
     const points=Number(item?.points)>0?Number(item.points):1;
     const passage=item?.passage?String(item.passage).trim():'';
     const extra={...(passage?{passage}:{}),points};
-    if(type==='essay'){questions.push({id:crypto.randomUUID(),q,type,a:'',...extra});continue}
+    if(type==='essay'){const model=String(item?.answer??item?.a??'').trim();questions.push({id:crypto.randomUUID(),q,type,answer:model,a:model,...extra});continue}
     if(type==='fill'){
       const answer=String(item?.answer??item?.a??'').trim();
       if(!answer){skipped++;continue}
@@ -5042,6 +5042,20 @@ const SEXAM_STYLE=`<style>
 .seexam-sentence{cursor:pointer;border-radius:5px;padding:1px 2px}
 .seexam-sentence:hover{background:#eaf2fc}
 .seexam-sentence.selected{background:#fff0a6;box-shadow:inset 0 0 0 1px #e3c94f}
+.seexam-review-summary{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:14px;font-weight:bold}
+.seexam-review-summary span{padding:6px 12px;border-radius:99px;background:#f0f4f8}
+.seexam-review-item{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+.seexam-review-item.correct{border-color:#8fd0a8;background:#f2fbf5}
+.seexam-review-item.wrong{border-color:#f0a3a3;background:#fff5f5}
+.seexam-review-item.essay{border-color:#ecd28a;background:#fffaf0}
+.seexam-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:bold;margin:4px 0}
+.seexam-badge.correct{background:#d9f2e6;color:#0f6b45}
+.seexam-badge.wrong{background:#fde3e3;color:#a11d1d}
+.seexam-badge.essay{background:#fff0c2;color:#7a5b00}
+.seexam-review-line{margin:6px 0;font-size:15px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.seexam-review-line .seexam-correct-answer{font-weight:bold;color:#0f6b45}
+.seexam-review-line .seexam-wrong-answer{font-weight:bold;color:#a11d1d}
+.seexam-review-blank{margin:4px 0;font-size:15px;line-height:1.7}
 </style>`;
 function studentExamQuestionsFor(examId){return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0))}
 function studentExamState(examId){
@@ -5239,13 +5253,73 @@ function renderStudentExamPlayer(examId){
       ${isLast?`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`:`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
     </div>`;
 }
+
+function toggleStudentExamReview(examId){
+  window.__studentExamReviewOpen=window.__studentExamReviewOpen||{};
+  window.__studentExamReviewOpen[examId]=!window.__studentExamReviewOpen[examId];
+  renderStudentExams();
+}
+async function fetchStudentExamResults(studentId){
+  const withAnswers=await supabaseClient.from('exam_results').select('exam_id,score,answers').eq('student_id',studentId);
+  if(!withAnswers.error)return withAnswers;
+  // answers column may not exist yet; fall back so the portal still loads.
+  return supabaseClient.from('exam_results').select('exam_id,score').eq('student_id',studentId);
+}
+function studentExamReviewHtml(exam,result,qs){
+  const stored=Array.isArray(result?.answers)?result.answers:null;
+  if(!stored||!stored.length||!qs.length)return '<p class="hint">مراجعة الإجابات غير متاحة لهذا التسليم.</p>';
+  const byId=new Map(stored.filter(a=>a&&a.questionId).map(a=>[a.questionId,a]));
+  let correctCount=0,wrongCount=0,essayCount=0;
+  const items=qs.map((q,i)=>{
+    const entry=byId.get(q.id)||stored[i]||{};
+    const type=examQuestionType(q);
+    let status='',badge='',detail='';
+    if(type==='essay'){
+      essayCount++;status='essay';badge='📝 مقالي في انتظار تصحيح المدرس';
+      const model=String(q.answer??q.a??'').trim();
+      detail=`<p class="seexam-review-line" dir="auto"><b>إجابتك:</b> ${esc(entry.answer||'—')}</p><p class="seexam-review-line">المدرس هيصحح السؤال ده، وقارن إجابتك بنموذج الإجابة لو موجود.</p>${model?`<p class="seexam-review-line" dir="auto"><b>نموذج إجابة:</b> ${esc(model)}</p>`:''}`;
+    }else if(type==='wordbox'){
+      const blanks=Array.isArray(entry.blanks)?entry.blanks:String(entry.answer||'').split(' / ');
+      const correctAnswers=Array.isArray(q.answers)?q.answers:[];
+      const correctBlanks=wordboxCorrectCount(q,blanks);
+      const allCorrect=correctAnswers.length>0&&correctBlanks===correctAnswers.length;
+      if(allCorrect)correctCount++;else wrongCount++;
+      status=allCorrect?'correct':'wrong';
+      badge=allCorrect?'✅ صح':'❌ خطأ — '+correctBlanks+' من '+correctAnswers.length+' فراغات صح';
+      detail=correctAnswers.map((correctWord,j)=>{
+        const studentWord=String(blanks[j]??'').trim();
+        const ok=normalizeFillAnswer(studentWord)&&normalizeFillAnswer(studentWord)===normalizeFillAnswer(correctWord);
+        return `<p class="seexam-review-blank" dir="auto">(${j+1}) ${ok?'✅':'❌'} إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(studentWord||'—')}</span>${ok?'':` · الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctWord)}</span>`}</p>`;
+      }).join('');
+    }else if(type==='mcq'){
+      const correctText=(q.options||[])[Number(q.correct)]??q.a??'';
+      const ok=String(entry.answer??'')===String(correctText);
+      if(ok)correctCount++;else wrongCount++;
+      status=ok?'correct':'wrong';badge=ok?'✅ صح':'❌ خطأ';
+      detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${ok?'':`<p class="seexam-review-line" dir="auto">الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
+    }else{
+      const correctText=String(q.answer??q.a??'');
+      const ok=isFillAnswerCorrect(q,entry.answer||'');
+      if(ok)correctCount++;else wrongCount++;
+      status=ok?'correct':'wrong';badge=ok?'✅ صح':'❌ خطأ';
+      detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${ok?'':`<p class="seexam-review-line" dir="auto">الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
+    }
+    return `<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${i+1}. ${esc(q.q)}</p><p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
+  }).join('');
+  return `<div class="seexam-review-summary"><span>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</span><span>✅ صح: ${correctCount}</span><span>❌ خطأ: ${wrongCount}</span>${essayCount?`<span>📝 مقالي في انتظار المدرس: ${essayCount}</span>`:''}</div>${items}`;
+}
 function renderStudentExams(){
   const host=$('studentExamList');if(!host)return;
   const exams=window.__studentExams||[],results=window.__studentExamResults||[],questions=window.__studentExamQuestions||[];
-  const resultMap=new Map(results.map(x=>[x.exam_id,x.score]));
+  const resultMap=new Map(results.map(x=>[x.exam_id,x]));
   host.innerHTML=SEXAM_STYLE+(exams.length?exams.map(exam=>{
     const qs=questions.filter(q=>q.examId===exam.id).slice().sort((a,b)=>(a.order||0)-(b.order||0));
-    if(resultMap.has(exam.id))return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p><b>⭐ نتيجتك: ${esc(resultMap.get(exam.id))} / ${esc(exam.max_score)}</b></p><p class="hint">تم تسليم هذا الامتحان وتصحيحه تلقائيًا.</p></article>`;
+    if(resultMap.has(exam.id)){
+      const result=resultMap.get(exam.id);
+      const hasReview=Array.isArray(result.answers)&&result.answers.length&&qs.length;
+      const reviewOpen=!!(window.__studentExamReviewOpen||{})[exam.id];
+      return `<article class="panel sexam-card"><h3>📋 ${esc(exam.title)}</h3><p><b>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</b></p><p class="hint">تم تسليم هذا الامتحان. راجع إجاباتك عشان تعرف الصح والغلط.</p>${hasReview?`<button type="button" class="secondary" onclick="toggleStudentExamReview('${exam.id}')">${reviewOpen?'🙈 إخفاء المراجعة':'🔍 راجع إجاباتك'}</button>${reviewOpen?studentExamReviewHtml(exam,result,qs):''}`:'<p class="hint">مراجعة الإجابات غير متاحة لهذا التسليم.</p>'}</article>`;
+    }
     if(!qs.length)return `<article class="panel" style="padding:14px;margin:10px 0"><h3>📋 ${esc(exam.title)}</h3><p class="hint">أسئلة هذا الامتحان غير متاحة بعد.</p></article>`;
     const hasEssay=qs.some(q=>examQuestionType(q)==='essay');
     const st=(window.__studentExamState||{})[exam.id]||{answers:{},started:false};
@@ -5293,7 +5367,7 @@ async function submitStudentExam(examId){
       const totalBlanks=Array.isArray(q.answers)?q.answers.length:0;
       const correctBlanks=wordboxCorrectCount(q,placed);
       if(totalBlanks)earned+=points*correctBlanks/totalBlanks;
-      answers.push({questionId:q.id,q:q.q,type,answer:placed.map(w=>w||'').join(' / '),correct:totalBlanks>0&&correctBlanks===totalBlanks});
+      answers.push({questionId:q.id,q:q.q,type,answer:placed.map(w=>w||'').join(' / '),blanks:placed.map(w=>w||''),correct:totalBlanks>0&&correctBlanks===totalBlanks});
     }else{
       const value=String(st.answers[i]||'').trim();
       if(type==='essay'){essayCount++;answers.push({questionId:q.id,q:q.q,type,answer:value,correct:null})}
@@ -5310,7 +5384,8 @@ async function submitStudentExam(examId){
       const retry=await supabaseClient.from('exam_results').insert(row);
       if(retry.error)throw retry.error;
     }
-    window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score}];
+    window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];
+    window.__studentExamReviewOpen=window.__studentExamReviewOpen||{};window.__studentExamReviewOpen[examId]=true;
     if(window.__studentExamState)delete window.__studentExamState[examId];
     renderStudentExams();
     alert(essayCount?`تم التسليم. نتيجتك الحالية من الجزء المصحح تلقائيًا: ${score} من ${exam.max_score}. إجاباتك المكتوبة في انتظار تصحيح المدرس، وقد تتغير الدرجة النهائية بعد التصحيح.`:`تم التسليم والتصحيح تلقائيًا. نتيجتك: ${score} من ${exam.max_score}`);
@@ -5362,7 +5437,7 @@ async function openStudentPortal(access, preferredSection='home'){
     hasValidGroup ? supabaseClient.from('homework').select('id,title,due_date,group_id,solution_image_path,page_number,page_image_path').eq('group_id',student.group_id) : Promise.resolve(emptyRows),
     supabaseClient.from('homework_submissions').select('homework_id,submitted,submission_image_path,grade,teacher_note,corrected_at').eq('student_id',student.id),
     hasValidGroup ? supabaseClient.from('exams').select('id,title,max_score').eq('group_id',student.group_id) : Promise.resolve(emptyRows),
-    supabaseClient.from('exam_results').select('exam_id,score').eq('student_id',student.id),
+    fetchStudentExamResults(student.id),
     supabaseClient.from('evaluations').select('homework_score,exam_score,participation_score,behavior_score,attendance_score,total,evaluation_date').eq('student_id',student.id).order('evaluation_date',{ascending:false}),
     hasValidGroup ? supabaseClient.from('groups').select('id,name').eq('id',student.group_id).maybeSingle() : Promise.resolve(emptyGroup)
   ]);
