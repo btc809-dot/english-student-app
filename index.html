@@ -3104,17 +3104,19 @@ async function showHomework(id){
 }
 function toggleHomework(hid,sid){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===hid);h.done||=[];h.done.includes(sid)?h.done=h.done.filter(x=>x!==sid):h.done.push(sid);save();showHomework(hid)}
 const BOOK_EXAM_TEMPLATES=[{"title": "3 Prep - Vocabulary (Lesson 5&6)", "questions": [{"q": "The dog will ................ its tail when it is happy.", "options": ["bite", "wag", "drop", "bark"], "correct": 1}, {"q": "Omar walked ................ after winning the first place in the race.", "options": ["sadly", "proudly", "quickly", "quietly"], "correct": 1}, {"q": "The soup was so ................ that everyone wanted another bowl.", "options": ["tasty", "small", "busy", "loud"], "correct": 0}, {"q": "Aya had a long ................ with her best friend about school life.", "options": ["song", "conversation", "picture", "letter"], "correct": 1}, {"q": "My grandfather loves telling us about his life ................ from when he was young.", "options": ["dreams", "experiences", "plans", "lessons"], "correct": 1}, {"q": "Stories help us see the world from various points of view. \"Various\" can be replaced by ...... .", "options": ["different", "similar", "same", "equal"], "correct": 0}, {"q": "Our teacher reminds us that even fun or fictional stories can carry deep ................ .", "options": ["boxes", "messages", "powers", "stories"], "correct": 1}, {"q": "Sarah's teacher said stories help us see the world from various ................ of view.", "options": ["points", "places", "books", "stories"], "correct": 0}, {"q": "Omar reads stories that often teach a ................ or a life lesson.", "options": ["problem", "conflict", "character", "moral"], "correct": 3}, {"q": "The dog ................ loudly to frighten his reflection in the water.", "options": ["whispered", "barked", "meowed", "sang"], "correct": 1}, {"q": "The sky is ................ today; there are no clouds at all.", "options": ["dark", "foggy", "clear", "rainy"], "correct": 2}, {"q": "After the storm, the sky became ................ and the sun came out again.", "options": ["dark", "foggy", "clear", "rainy"], "correct": 2}, {"q": "If someone asks you a question, it's polite to ................ quickly.", "options": ["run", "respond", "close", "write"], "correct": 1}, {"q": "Stories help us see the world from ................ points of view.", "options": ["one", "similar", "various", "the same"], "correct": 2}, {"q": "\"Fictional\" and \"imaginary\" are ................ .", "options": ["nouns", "synonyms", "antonyms", "opposites"], "correct": 1}, {"q": "The synonym of \"greedy\" is \" ................ \".", "options": ["tasteless", "selfish", "generous", "yummy"], "correct": 1}, {"q": "\"Tasty\" and \"horrible\" are ................ .", "options": ["antonyms", "synonyms", "prepositions", "nouns"], "correct": 0}, {"q": "To turn the word \"wood\" into an adjective, we add the suffix \" ................ \".", "options": ["-en", "-al", "-ity", "-ing"], "correct": 0}, {"q": "To get the adjective from the noun \"greed\", we add \" ................ \".", "options": ["-ly", "-y", "-al", "-tion"], "correct": 1}]}, {"title": "3 Prep - Practice & Reading (Lesson 5&6)", "questions": [{"q": "He was very hungry, so he was happy to find a ................ meal.", "options": ["greedy", "tasty", "calm", "proud"], "correct": 1}, {"q": "A ................ person always wants more than they need.", "options": ["proud", "calm", "hungry", "greedy"], "correct": 3}, {"q": "I called her name, but she didn't ................ because she was listening to music.", "options": ["respond", "bark", "carry", "sparkle"], "correct": 0}, {"q": "In this competition, students have to answer ................ without writing anything down.", "options": ["orally", "slowly", "secretly", "quickly"], "correct": 0}, {"q": "Complete the text: I enjoy reading stories so much. Reading stories helps us (1) ................ the world from various points of view.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 5}, {"q": "Complete the text: Reading stories helps us see the world from various points of (2) ................ .", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 3}, {"q": "Complete the text: Stories teach us a (3) ................ or a life lesson.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 4}, {"q": "Complete the text: Stories also let us (4) ................ someone else's point of view, even if we've never lived like they have.", "options": ["seeing", "opinion", "understand", "view", "moral", "see"], "correct": 2}, {"q": "Read the story, then answer: One hot summer day, a farmer was taking his donkey to the market. The donkey was carrying two heavy baskets, one on each side. As they walked along the road, the donkey began to complain. \"It's too heavy! I'm tired!\" When they reached a small hill, the donkey stopped. He refused to move. The farmer took one basket off the donkey's back. He carried it himself while the donkey carried the other. Soon, the donkey realized his mistake. The basket he carried now felt heavier than before, because the farmer had put some extra goods in it to balance the weight. The donkey learned that refusing to do your fair share might make your work even harder.\n\nThe best moral of this story is ................ .", "options": ["hard work", "patience", "honesty", "kindness"], "correct": 0}, {"q": "In the story, the pronoun \"He\" in \"He refused to move\" refers to ................ .", "options": ["basket", "donkey", "market", "hill"], "correct": 1}, {"q": "The word \"goods\" in the story means ................ .", "options": ["animals", "things", "clothes", "food"], "correct": 1}, {"q": "How many baskets was the donkey carrying at first?", "options": ["One basket", "Two baskets", "Three baskets", "Four baskets"], "correct": 1}, {"q": "Why did the donkey stop walking?", "options": ["The baskets were heavy and he was tired.", "He wanted to go to the market alone.", "The farmer told him to stop.", "He saw another donkey on the hill."], "correct": 0}]}];
-function loadBookExamTemplate(){if(!requireRole(['admin']))return;const template=BOOK_EXAM_TEMPLATES[Number($('bookExamTemplate').value)||0];if(!template)return;pendingExamQuestions=template.questions.map(item=>{const options=Array.isArray(item.options)?item.options.slice():undefined;const answer=item.answer??item.a??(options?options[item.correct]:'');return{id:crypto.randomUUID(),q:item.q,type:item.type||'mcq',...(options?{options,correct:item.correct}:{}),a:answer,answer,...(item.passage?{passage:item.passage}:{}),...(Array.isArray(item.alternatives)?{alternatives:item.alternatives.slice()}:{}),points:Number(item.points)>0?Number(item.points):1}});$('examTitle').value=template.title;$('examMax').value=template.questions.length;renderPendingExamQuestions();alert('تم تحميل '+template.questions.length+' سؤالًا من الكتاب. راجع الأسئلة في الخطوة 2 ثم انشر الامتحان من الخطوة 3.')}
+function loadBookExamTemplate(){if(!requireRole(['admin']))return;const template=BOOK_EXAM_TEMPLATES[Number($('bookExamTemplate').value)||0];if(!template)return;pendingExamQuestions=template.questions.map(item=>{const options=Array.isArray(item.options)?item.options.slice():undefined;const answer=item.answer??item.a??(options?options[item.correct]:'');return{id:crypto.randomUUID(),q:item.q,type:item.type||'mcq',...(options?{options,correct:item.correct}:{}),a:answer,answer,...(item.passage?{passage:item.passage}:{}),...(Array.isArray(item.alternatives)?{alternatives:item.alternatives.slice()}:{}),...(item.text?{text:item.text}:{}),...(Array.isArray(item.words)?{words:item.words.slice()}:{}),...(Array.isArray(item.answers)?{answers:item.answers.slice()}:{}),points:Number(item.points)>0?Number(item.points):(Array.isArray(item.answers)&&item.answers.length?item.answers.length:1)}});$('examTitle').value=template.title;$('examMax').value=template.questions.length;renderPendingExamQuestions();alert('تم تحميل '+template.questions.length+' سؤالًا من الكتاب. راجع الأسئلة في الخطوة 2 ثم انشر الامتحان من الخطوة 3.')}
 let pendingExamQuestions=[];
 /* Interactive exam question types: mcq (tap a choice), fill (write in the blank, auto-graded), essay (write, teacher reviews). */
-function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq','fill','essay'].includes(t))return t;return Array.isArray(q?.options)&&q.options.length?'mcq':'fill'}
-function examQuestionPoints(q){const p=Number(q?.points);return Number.isFinite(p)&&p>0?p:1}
-function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',fill:'أكمل الفراغ',essay:'مقالي'}[examQuestionType(q)]}
+function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq','fill','essay','wordbox'].includes(t))return t;return Array.isArray(q?.options)&&q.options.length?'mcq':'fill'}
+function examQuestionPoints(q){const p=Number(q?.points);if(Number.isFinite(p)&&p>0)return p;if(examQuestionType(q)==='wordbox'&&Array.isArray(q?.answers)&&q.answers.length)return q.answers.length;return 1}
+function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',fill:'أكمل الفراغ',essay:'مقالي',wordbox:'أكمل من صندوق الكلمات'}[examQuestionType(q)]}
+function wordboxCorrectCount(q,placed){const answers=Array.isArray(q?.answers)?q.answers:[];if(!Array.isArray(placed))return 0;return answers.reduce((n,answer,i)=>n+(normalizeFillAnswer(placed[i])&&normalizeFillAnswer(placed[i])===normalizeFillAnswer(answer)?1:0),0)}
+function splitPassageSentences(passage){const protectedText=String(passage||'').replace(/\b(Dr|Mr|Mrs|Ms|St)\./g,'$1');const parts=protectedText.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g)||[];return parts.map(x=>x.replace(//g,'.').trim()).filter(Boolean)}
 function normalizeFillAnswer(value){return String(value??'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,!?]+$/,'').trim()}
 function isFillAnswerCorrect(q,value){const normalized=normalizeFillAnswer(value);if(!normalized)return false;const accepted=[q?.answer??q?.a,...(Array.isArray(q?.alternatives)?q.alternatives:[])];return accepted.some(x=>normalizeFillAnswer(x)===normalized)}
-function encodeExamQuestion(q,order){const type=examQuestionType(q);const payload={v:2,type,points:examQuestionPoints(q),order:Number(order)||0};if(q?.passage)payload.passage=String(q.passage);if(type==='mcq'){payload.options=Array.isArray(q.options)?q.options:[];payload.correct=Number(q.correct)||0;payload.answer=q.a||payload.options[payload.correct]||''}else if(type==='fill'){payload.answer=String(q.answer??q.a??'');if(Array.isArray(q.alternatives)&&q.alternatives.length)payload.alternatives=q.alternatives.map(String)}return JSON.stringify(payload)}
-function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&typeof parsed==='object'&&(parsed.v===2||Array.isArray(parsed.options))){const type=['mcq','fill','essay'].includes(parsed.type)?parsed.type:(Array.isArray(parsed.options)?'mcq':'fill');const base={id:row.id,q:row.question,type,points:Number(parsed.points)>0?Number(parsed.points):1,order:Number(parsed.order)||0,...(parsed.passage?{passage:String(parsed.passage)}:{})};if(type==='mcq')return{...base,options:Array.isArray(parsed.options)?parsed.options:[],correct:Number(parsed.correct)||0,a:parsed.answer||(Array.isArray(parsed.options)?parsed.options[parsed.correct]:'')||''};if(type==='fill')return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??''),alternatives:Array.isArray(parsed.alternatives)?parsed.alternatives.map(String):[]};return{...base,a:''}}return{id:row.id,q:row.question,type:'fill',answer:row.correct_answer||'',a:row.correct_answer||'',alternatives:[],points:1,order:0}}
-function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?'📝 مقالي — يصححه المدرس':'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p><p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>'}
+function encodeExamQuestion(q,order){const type=examQuestionType(q);const payload={v:2,type,points:examQuestionPoints(q),order:Number(order)||0};if(q?.passage)payload.passage=String(q.passage);if(type==='mcq'){payload.options=Array.isArray(q.options)?q.options:[];payload.correct=Number(q.correct)||0;payload.answer=q.a||payload.options[payload.correct]||''}else if(type==='fill'){payload.answer=String(q.answer??q.a??'');if(Array.isArray(q.alternatives)&&q.alternatives.length)payload.alternatives=q.alternatives.map(String)}else if(type==='wordbox'){payload.text=String(q.text||q.passage||'');payload.words=Array.isArray(q.words)?q.words.map(String):[];payload.answers=Array.isArray(q.answers)?q.answers.map(String):[]}return JSON.stringify(payload)}
+function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&typeof parsed==='object'&&(parsed.v===2||Array.isArray(parsed.options))){const type=['mcq','fill','essay','wordbox'].includes(parsed.type)?parsed.type:(Array.isArray(parsed.options)?'mcq':'fill');const base={id:row.id,q:row.question,type,points:Number(parsed.points)>0?Number(parsed.points):1,order:Number(parsed.order)||0,...(parsed.passage?{passage:String(parsed.passage)}:{})};if(type==='mcq')return{...base,options:Array.isArray(parsed.options)?parsed.options:[],correct:Number(parsed.correct)||0,a:parsed.answer||(Array.isArray(parsed.options)?parsed.options[parsed.correct]:'')||''};if(type==='fill')return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??''),alternatives:Array.isArray(parsed.alternatives)?parsed.alternatives.map(String):[]};if(type==='wordbox'){const answers=Array.isArray(parsed.answers)?parsed.answers.map(String):[];return{...base,text:String(parsed.text||''),words:Array.isArray(parsed.words)?parsed.words.map(String):[],answers,a:answers.join(' / ')}}return{...base,a:''}}return{id:row.id,q:row.question,type:'fill',answer:row.correct_answer||'',a:row.correct_answer||'',alternatives:[],points:1,order:0}}
+function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?'📝 مقالي — يصححه المدرس':type==='wordbox'?'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '))+(q.text?'\n'+esc(q.text):''):'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p><p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>'}
 function addPendingExamQuestion(){if(!requireRole(['admin']))return false;const q=$('examQ').value.trim();const options=[0,1,2,3].map(i=>$('examOpt'+i).value.trim());const correct=Number($('examCorrect').value)||0;if(!q){alert('اكتب نص السؤال');return false}if(options.some(x=>!x)){alert('اكتب الاختيارات الأربعة');return false}pendingExamQuestions.push({id:crypto.randomUUID(),q,type:'mcq',options,correct,a:options[correct],points:1});$('examQ').value='';[0,1,2,3].forEach(i=>$('examOpt'+i).value='');$('examCorrect').value='0';renderPendingExamQuestions();return true}
 function removePendingExamQuestion(index){pendingExamQuestions.splice(index,1);renderPendingExamQuestions()}
 /* Exams wizard: 3 steps (1 choose source, 2 review, 3 publish). Reuses the existing exam functions; no exam logic changed. */
@@ -3141,8 +3143,19 @@ function normalizeImportedExamQuestions(data){
   if(!list)throw new Error('الملف لا يحتوي على قائمة أسئلة');
   const questions=[];let skipped=0;
   for(const item of list){
-    const q=String(item?.q??item?.question??item?.text??'').trim();
+    const q=String(item?.q??item?.question??'').trim();
     const type=String(item?.type??'mcq').trim().toLowerCase()||'mcq';
+    if(type==='wordbox'){
+      const text=String(item?.text??item?.passage??'').trim();
+      const words=Array.isArray(item?.words)?item.words.map(x=>String(x??'').trim()).filter(Boolean):[];
+      const answers=Array.isArray(item?.answers)?item.answers.map(x=>String(x??'').trim()).filter(Boolean):[];
+      const placeholders=[...text.matchAll(/\{\{(\d+)\}\}/g)].map(m=>Number(m[1]));
+      const placeholdersOk=placeholders.length===answers.length&&placeholders.every((n,i)=>n===i+1);
+      if((!q&&!text)||!text||!answers.length||words.length<answers.length||!placeholdersOk){skipped++;continue}
+      const wbPoints=Number(item?.points)>0?Number(item.points):answers.length;
+      questions.push({id:crypto.randomUUID(),q:q||'Read and complete the text with the words in the box:',type,text,words,answers,a:answers.join(' / '),points:wbPoints});
+      continue;
+    }
     if(!q||!['mcq','fill','essay'].includes(type)){skipped++;continue}
     const points=Number(item?.points)>0?Number(item.points):1;
     const passage=item?.passage?String(item.passage).trim():'';
@@ -3193,7 +3206,7 @@ async function importExamQuestionsFile(input){
   input.value='';
 }
 function addExam(){if(!requireRole(['admin']))return;let title=$('examTitle').value.trim();if(!title)return alert('اكتب اسم الامتحان');if(!$('examGroup').value)return alert('اختر المجموعة أولاً');if($('examQ').value.trim()&&!addPendingExamQuestion())return;if(!pendingExamQuestions.length)return alert('أضف سؤالاً واحداً على الأقل');const maxScore=Number($('examMax').value);if(!Number.isFinite(maxScore)||maxScore<=0)return alert('اكتب درجة نهائية صحيحة أكبر من صفر');db.exams.push({id:crypto.randomUUID(),title,groupId:$('examGroup').value,max:maxScore,questions:pendingExamQuestions.slice()});pendingExamQuestions=[];$('examTitle').value='';renderPendingExamQuestions();save();goExamStep(1)}
-function runExam(id){let e=db.exams.find(x=>x.id===id);if(!e?.questions?.length)return alert('لا توجد أسئلة في هذا الامتحان');let earned=0,totalPoints=0,essayCount=0;e.questions.forEach((q,i)=>{const type=examQuestionType(q),points=examQuestionPoints(q);totalPoints+=points;const head=(q.passage?q.passage+'\n\n':'')+(i+1)+'. '+q.q;if(type==='mcq'){let answer=prompt(head+'\n'+(q.options||[]).map((o,j)=>(j+1)+') '+o).join('\n')+'\nاكتب رقم الإجابة');if(Number(answer)-1===Number(q.correct))earned+=points}else if(type==='fill'){let answer=prompt(head+'\nاكتب الكلمة في الفراغ');if(answer!==null&&isFillAnswerCorrect(q,answer))earned+=points}else{essayCount++;prompt(head+'\nاكتب إجابتك (سؤال مقالي يصححه المدرس)')}});let result=totalPoints?Math.round(earned/totalPoints*e.max):0;alert('نتيجتك التجريبية: '+result+' من '+e.max+(essayCount?'\nفيه '+essayCount+' سؤال مقالي مش محسوب في الدرجة التلقائية ومحتاج تصحيح المدرس.':''))}
+function runExam(id){let e=db.exams.find(x=>x.id===id);if(!e?.questions?.length)return alert('لا توجد أسئلة في هذا الامتحان');let earned=0,totalPoints=0,essayCount=0;e.questions.forEach((q,i)=>{const type=examQuestionType(q),points=examQuestionPoints(q);totalPoints+=points;const head=(q.passage?q.passage+'\n\n':'')+(i+1)+'. '+q.q;if(type==='mcq'){let answer=prompt(head+'\n'+(q.options||[]).map((o,j)=>(j+1)+') '+o).join('\n')+'\nاكتب رقم الإجابة');if(Number(answer)-1===Number(q.correct))earned+=points}else if(type==='fill'){let answer=prompt(head+'\nاكتب الكلمة في الفراغ');if(answer!==null&&isFillAnswerCorrect(q,answer))earned+=points}else if(type==='wordbox'){const answers=Array.isArray(q.answers)?q.answers:[];let correctBlanks=0;answers.forEach((answer,blank)=>{let value=prompt(head+'\n'+(q.text||'')+'\nصندوق الكلمات: '+(q.words||[]).join(' - ')+'\nاكتب كلمة الفراغ '+(blank+1));if(value!==null&&normalizeFillAnswer(value)===normalizeFillAnswer(answer))correctBlanks++});if(answers.length)earned+=points*correctBlanks/answers.length}else{essayCount++;prompt(head+'\nاكتب إجابتك (سؤال مقالي يصححه المدرس)')}});let result=totalPoints?Math.round(earned/totalPoints*e.max):0;alert('نتيجتك التجريبية: '+result+' من '+e.max+(essayCount?'\nفيه '+essayCount+' سؤال مقالي مش محسوب في الدرجة التلقائية ومحتاج تصحيح المدرس.':''))}
 function showExamAnswers(examId){
   if(!requireRole(['admin','assistant']))return;
   const host=$('examAnswersPanel');if(!host)return;
@@ -5016,16 +5029,121 @@ const SEXAM_STYLE=`<style>
 .seexam-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
 .seexam-nav button{min-width:120px;flex:1 1 120px}
 .seexam-nav button:disabled{opacity:.45;cursor:not-allowed}
+.seexam-bank{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:#f7fbf8}
+.seexam-chip{padding:7px 14px;border:1.5px solid var(--blue);border-radius:99px;background:#fff;font-size:15px;font-weight:bold;cursor:grab;min-height:0!important}
+.seexam-chip.selected{background:var(--blue);color:#fff}
+.seexam-chip.used{opacity:.35;cursor:default;text-decoration:line-through}
+.seexam-wordbox-text{font-size:16px;line-height:2.1;margin:12px 0}
+.seexam-blank{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:92px;min-height:34px;padding:2px 10px;margin:0 3px;border:2px dashed #9db8d2;border-radius:10px;background:#f4f8fc;vertical-align:middle;cursor:pointer;font-weight:bold;color:var(--muted)}
+.seexam-blank.filled{border-style:solid;border-color:var(--blue);background:#eaf2fc;color:var(--ink)}
+.seexam-blank .seexam-blank-no{font-size:11px;background:var(--line);border-radius:50%;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.seexam-hint{font-size:13px;color:var(--muted);margin:8px 0}
+.seexam-passage-text{white-space:pre-line;margin:8px 0 0;font-size:15px;line-height:1.8;max-height:260px;overflow:auto;user-select:text;-webkit-user-select:text}
+.seexam-sentence{cursor:pointer;border-radius:5px;padding:1px 2px}
+.seexam-sentence:hover{background:#eaf2fc}
+.seexam-sentence.selected{background:#fff0a6;box-shadow:inset 0 0 0 1px #e3c94f}
 </style>`;
 function studentExamQuestionsFor(examId){return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0))}
 function studentExamState(examId){
   window.__studentExamState=window.__studentExamState||{};
-  if(!window.__studentExamState[examId])window.__studentExamState[examId]={index:0,answers:{},started:false,showPassage:true};
-  return window.__studentExamState[examId];
+  if(!window.__studentExamState[examId])window.__studentExamState[examId]={index:0,answers:{},started:false,showPassage:true,highlights:{},highlightText:{},wordboxSelected:{}};
+  const st=window.__studentExamState[examId];
+  st.highlights=st.highlights||{};st.highlightText=st.highlightText||{};st.wordboxSelected=st.wordboxSelected||{};
+  return st;
+}
+function isStudentExamAnswered(q,v){
+  const type=examQuestionType(q);
+  if(type==='mcq')return typeof v==='number';
+  if(type==='wordbox')return Array.isArray(v)&&Array.isArray(q.answers)&&v.length===q.answers.length&&v.every(x=>typeof x==='string'&&x.trim()!=='');
+  return typeof v==='string'&&v.trim()!=='';
 }
 function studentExamAnsweredCount(examId,qs){
   const st=studentExamState(examId);
-  return qs.filter((q,i)=>{const v=st.answers[i];return examQuestionType(q)==='mcq'?typeof v==='number':typeof v==='string'&&v.trim()!==''}).length;
+  return qs.filter((q,i)=>isStudentExamAnswered(q,st.answers[i])).length;
+}
+function wordboxPlaced(examId,index){
+  const st=studentExamState(examId),q=studentExamQuestionsFor(examId)[index];
+  const total=Array.isArray(q?.answers)?q.answers.length:0;
+  if(!Array.isArray(st.answers[index]))st.answers[index]=Array(total).fill(null);
+  while(st.answers[index].length<total)st.answers[index].push(null);
+  return st.answers[index];
+}
+function placeWordboxWord(examId,index,blank,word){
+  const placed=wordboxPlaced(examId,index);
+  if(!word||blank<0||blank>=placed.length)return false;
+  const other=placed.indexOf(word);
+  if(other!==-1&&other!==blank)placed[other]=null;
+  placed[blank]=word;
+  studentExamState(examId).wordboxSelected[index]=null;
+  return true;
+}
+function removeWordboxWord(examId,index,blank){
+  const placed=wordboxPlaced(examId,index);
+  if(blank<0||blank>=placed.length||!placed[blank])return false;
+  placed[blank]=null;
+  return true;
+}
+function selectWordboxWord(examId,index,wordIndex){
+  const st=studentExamState(examId),q=studentExamQuestionsFor(examId)[index];
+  const word=(q?.words||[])[wordIndex];
+  if(!word)return;
+  st.wordboxSelected[index]=st.wordboxSelected[index]===word?null:word;
+  renderStudentExamPlayer(examId);
+}
+function tapWordboxBlank(examId,index,blank){
+  const st=studentExamState(examId);
+  const selected=st.wordboxSelected[index];
+  if(selected)placeWordboxWord(examId,index,blank,selected);
+  else removeWordboxWord(examId,index,blank);
+  renderStudentExamPlayer(examId);
+}
+function dragWordboxWord(event,examId,index,wordIndex){
+  const q=studentExamQuestionsFor(examId)[index],word=(q?.words||[])[wordIndex];
+  if(!word)return;
+  studentExamState(examId).wordboxSelected[index]=word;
+  if(event?.dataTransfer){event.dataTransfer.setData('text/plain',String(wordIndex));event.dataTransfer.effectAllowed='move'}
+}
+function allowWordboxDrop(event){if(event?.preventDefault)event.preventDefault()}
+function dropWordboxBlank(event,examId,index,blank){
+  if(event?.preventDefault)event.preventDefault();
+  const q=studentExamQuestionsFor(examId)[index];
+  let word=null;
+  const raw=event?.dataTransfer?.getData?event.dataTransfer.getData('text/plain'):'';
+  if(raw!==''&&raw!==null&&raw!==undefined&&(q?.words||[])[Number(raw)])word=q.words[Number(raw)];
+  if(!word)word=studentExamState(examId).wordboxSelected[index];
+  if(word)placeWordboxWord(examId,index,blank,word);
+  renderStudentExamPlayer(examId);
+}
+function insertPassageTextIntoAnswer(examId,index,text){
+  const st=studentExamState(examId);
+  const input=$('studentExam_'+examId+'_'+index);
+  const current=input?String(input.value||''):String(st.answers[index]||'');
+  const lastInserted=String(st.highlightText[index]||'');
+  const clean=String(text||'').trim();
+  if(!clean)return '';
+  const next=(!current.trim()||current.trim()===lastInserted.trim())?clean:current.replace(/\s+$/,'')+' '+clean;
+  st.answers[index]=next;
+  st.highlightText[index]=clean;
+  if(input)input.value=next;
+  return next;
+}
+function pickPassageSentence(examId,index,sentenceIndex){
+  const st=studentExamState(examId),q=studentExamQuestionsFor(examId)[index];
+  const sentence=splitPassageSentences(q?.passage||'')[sentenceIndex];
+  if(!sentence)return;
+  insertPassageTextIntoAnswer(examId,index,sentence);
+  st.highlights[index]=sentence;
+  renderStudentExamPlayer(examId);
+}
+function usePassageSelection(examId,index){
+  const passageEl=$('studentExamPassage_'+examId);
+  const selection=window.getSelection?window.getSelection():null;
+  const text=selection?String(selection.toString()||'').trim():'';
+  const inside=!!(passageEl&&selection?.anchorNode&&passageEl.contains&&passageEl.contains(selection.anchorNode));
+  if(!text||!inside)return alert('ظلل جزء من القطعة الأول، أو دوس على الجملة اللي فيها الإجابة.');
+  insertPassageTextIntoAnswer(examId,index,text);
+  studentExamState(examId).highlights[index]=text;
+  renderStudentExamPlayer(examId);
 }
 function captureCurrentStudentExamAnswer(examId){
   const st=studentExamState(examId),qs=studentExamQuestionsFor(examId),q=qs[st.index];
@@ -5033,6 +5151,8 @@ function captureCurrentStudentExamAnswer(examId){
   if(examQuestionType(q)==='mcq'){
     const selected=document.querySelector(`input[name="studentExam_${examId}_${st.index}"]:checked`);
     if(selected)st.answers[st.index]=Number(selected.value);
+  }else if(examQuestionType(q)==='wordbox'){
+    wordboxPlaced(examId,st.index);
   }else{
     const input=$('studentExam_'+examId+'_'+st.index);
     if(input)st.answers[st.index]=input.value;
@@ -5073,10 +5193,34 @@ function renderStudentExamPlayer(examId){
   const i=st.index,q=qs[i],type=examQuestionType(q);
   const answered=studentExamAnsweredCount(examId,qs);
   const pct=Math.round((i+1)/qs.length*100);
-  const passageHtml=q.passage?`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p dir="auto">${esc(q.passage)}</p>`:''}</div>`:'';
+  let passageHtml='';
+  if(q.passage&&type==='essay'){
+    const sentences=splitPassageSentences(q.passage);
+    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p class="seexam-hint">دوس على الجملة اللي فيها الإجابة في القطعة، أو ظلل جزء منها، وهتظهر في مكان الإجابة وتقدر تعدلها.</p><div id="studentExamPassage_${exam.id}" class="seexam-passage-text" dir="auto">${sentences.map((sentence,j)=>`<span class="seexam-sentence${st.highlights[i]===sentence?' selected':''}" onclick="pickPassageSentence('${exam.id}',${i},${j})">${esc(sentence)}</span>`).join(' ')}</div><button type="button" class="secondary" style="margin-top:8px" onclick="usePassageSelection('${exam.id}',${i})">✏️ حط اللي ظللته في الإجابة</button>`:''}</div>`;
+  }else if(q.passage){
+    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p dir="auto">${esc(q.passage)}</p>`:''}</div>`;
+  }
   let answerHtml='';
   if(type==='mcq'){
     answerHtml=`<div class="seexam-options" dir="ltr">${(q.options||[]).map((o,j)=>`<label class="seexam-option${st.answers[i]===j?' selected':''}"><input type="radio" name="studentExam_${exam.id}_${i}" value="${j}"${st.answers[i]===j?' checked':''} onchange="saveStudentExamMcq('${exam.id}',${i},${j})"><span class="seexam-letter">${'ABCD'[j]||j+1}</span><span dir="auto">${esc(o)}</span></label>`).join('')}</div>`;
+  }else if(type==='wordbox'){
+    const placed=wordboxPlaced(exam.id,i);
+    const usedCounts={};placed.forEach(w=>{if(w)usedCounts[w]=(usedCounts[w]||0)+1});
+    const seenCounts={};
+    const chips=(q.words||[]).map((word,j)=>{
+      seenCounts[word]=(seenCounts[word]||0)+1;
+      const used=seenCounts[word]<=(usedCounts[word]||0);
+      const selected=st.wordboxSelected[i]===word&&!used;
+      return `<button type="button" class="seexam-chip${selected?' selected':''}${used?' used':''}" ${used?'disabled':`draggable="true" ondragstart="dragWordboxWord(event,'${exam.id}',${i},${j})" onclick="selectWordboxWord('${exam.id}',${i},${j})"`}>${esc(word)}</button>`;
+    }).join('');
+    const parts=String(q.text||'').split(/\{\{(\d+)\}\}/g);
+    let textHtml='';
+    for(let k=0;k<parts.length;k++){
+      if(k%2===0){textHtml+=esc(parts[k]);continue}
+      const blank=Number(parts[k])-1,word=placed[blank];
+      textHtml+=`<span class="seexam-blank${word?' filled':''}" role="button" tabindex="0" ondragover="allowWordboxDrop(event)" ondrop="dropWordboxBlank(event,'${exam.id}',${i},${blank})" onclick="tapWordboxBlank('${exam.id}',${i},${blank})"><span class="seexam-blank-no">${blank+1}</span>${word?esc(word):'........'}</span>`;
+    }
+    answerHtml=`<p class="seexam-hint">اسحب الكلمة وحطها في الفراغ، أو دوس على الكلمة وبعدين دوس على الفراغ. دوس على فراغ مليان عشان ترجع الكلمة.</p><div class="seexam-bank" dir="ltr">${chips}</div><div class="seexam-wordbox-text" dir="ltr">${textHtml}</div>`;
   }else if(type==='fill'){
     answerHtml=`<input id="studentExam_${exam.id}_${i}" class="seexam-fill" placeholder="اكتب الكلمة في الفراغ" dir="auto" value="${esc(st.answers[i]||'')}" oninput="saveStudentExamText('${exam.id}',${i},this.value)">`;
   }else{
@@ -5126,7 +5270,7 @@ async function submitStudentExam(examId){
   if((window.__studentExamResults||[]).some(x=>x.exam_id===examId))return alert('تم تسليم هذا الامتحان بالفعل.');
   captureCurrentStudentExamAnswer(examId);
   const st=studentExamState(examId);
-  const firstMissing=qs.findIndex((q,i)=>{const v=st.answers[i];return examQuestionType(q)==='mcq'?typeof v!=='number':typeof v!=='string'||v.trim()===''});
+  const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
   if(firstMissing!==-1){
     st.index=firstMissing;st.showPassage=true;st.started=true;
     const body=$('studentExamBody_'+examId);
@@ -5144,6 +5288,12 @@ async function submitStudentExam(examId){
       const correct=Number(selectedIndex)===Number(q.correct);
       if(correct)earned+=points;
       answers.push({questionId:q.id,q:q.q,type,answer:(q.options||[])[Number(selectedIndex)]??'',correct});
+    }else if(type==='wordbox'){
+      const placed=Array.isArray(st.answers[i])?st.answers[i]:[];
+      const totalBlanks=Array.isArray(q.answers)?q.answers.length:0;
+      const correctBlanks=wordboxCorrectCount(q,placed);
+      if(totalBlanks)earned+=points*correctBlanks/totalBlanks;
+      answers.push({questionId:q.id,q:q.q,type,answer:placed.map(w=>w||'').join(' / '),correct:totalBlanks>0&&correctBlanks===totalBlanks});
     }else{
       const value=String(st.answers[i]||'').trim();
       if(type==='essay'){essayCount++;answers.push({questionId:q.id,q:q.q,type,answer:value,correct:null})}
