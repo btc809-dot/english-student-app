@@ -4995,7 +4995,7 @@ async function submitStudentHomeworkAnswers(homeworkId){
   try{const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers,submitted_at:new Date().toISOString()};const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];await openStudentPortal({student_id:studentPortalStudentId,must_change_password:false},'homework');alert('تم إرسال إجاباتك بنجاح.');}catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
 }
 const SEXAM_STYLE=`<style>
-.seexam-card{max-width:760px;margin:10px auto;padding:16px}
+.seexam-card{max-width:760px;margin:10px auto;padding:16px;box-sizing:border-box;overflow:hidden}
 .seexam-progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .seexam-progress>div{height:100%;background:var(--blue);border-radius:99px;transition:width .25s}
 .seexam-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
@@ -5003,17 +5003,18 @@ const SEXAM_STYLE=`<style>
 .seexam-passage p{white-space:pre-line;margin:8px 0 0;font-size:15px;line-height:1.7;max-height:220px;overflow:auto}
 .seexam-q{font-size:18px;font-weight:bold;white-space:pre-line;line-height:1.6;margin:14px 0 4px}
 .seexam-type{font-size:13px;color:var(--muted);margin:0 0 10px}
-.seexam-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
-.seexam-option{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px;line-height:1.4;background:#fff;transition:border-color .15s,background .15s}
+.seexam-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.seexam-option{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px;line-height:1.4;background:#fff;transition:border-color .15s,background .15s;min-width:0;box-sizing:border-box;overflow:hidden}
+.seexam-option>span:last-child{min-width:0;overflow-wrap:anywhere}
 .seexam-option:hover{border-color:var(--blue)}
 .seexam-option.selected{border-color:var(--blue);background:#eaf2fc;font-weight:bold}
-.seexam-option input{margin:0;flex:none}
+.seexam-option input[type=radio]{width:18px!important;height:18px!important;min-width:18px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none;accent-color:var(--blue)}
 .seexam-letter{flex:none;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink);font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center}
 .seexam-option.selected .seexam-letter{background:var(--blue);color:#fff}
 .seexam-fill{width:100%;max-width:420px;padding:10px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box}
 .seexam-essay{width:100%;padding:10px 12px;font-size:16px;line-height:1.6;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box}
 .seexam-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
-.seexam-nav button{min-width:130px}
+.seexam-nav button{min-width:120px;flex:1 1 120px}
 .seexam-nav button:disabled{opacity:.45;cursor:not-allowed}
 </style>`;
 function studentExamQuestionsFor(examId){return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0))}
