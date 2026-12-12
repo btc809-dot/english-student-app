@@ -2363,7 +2363,7 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
   </div>
 </div>
 </div>
-<div id="exams" class="page hidden"><div class="panel"><h2>📋 الامتحانات الأونلاين</h2><p class="hint">أنشئ امتحانًا في 3 خطوات بأسئلة اختيار من متعدد وأكمل الفراغ والمقالي، وسيظهر لطلاب المجموعة في حساباتهم. الاختياري وأكمل الفراغ يُصححان تلقائيًا فور التسليم، والمقالي يصححه المدرس.</p><style>.exam-wizard-steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.exam-step-dot{padding:8px 12px;border-radius:20px;background:#eaf1f8;color:#23415f;font-size:13px;font-weight:bold}.exam-step-dot.active{background:var(--blue);color:#fff}.exam-step-dot.done{background:#d9f2e6;color:#0f6b45}.exam-source{display:block;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer}.exam-source input{margin-left:6px}.exam-wizard-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ اختيار الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعة</span></div><div id="examStep1"><h3>الخطوة 1: من أين تأتي الأسئلة؟</h3><label class="exam-source"><input type="radio" name="examSource" value="book" checked onchange="showExamSource()"><b>📚 امتحان جاهز من الكتاب</b><span class="hint"> — أسئلة Lesson 5&amp;6 الجاهزة</span></label><label class="exam-source"><input type="radio" name="examSource" value="import" onchange="showExamSource()"><b>📥 استيراد ملف أسئلة جاهز</b><span class="hint"> — ملف JSON أو نص ملصوق</span></label><label class="exam-source"><input type="radio" name="examSource" value="manual" onchange="showExamSource()"><b>✏️ إضافة سؤال يدويًا</b><span class="hint"> — سؤال اختيار من متعدد واحد تلو الآخر</span></label><div id="examSourceBook" style="margin-top:12px"><div class="formgrid"><label>📚 امتحان جاهز من الكتاب<select id="bookExamTemplate"><option value="0">3 Prep - Vocabulary - Lesson 5&amp;6 (19 سؤالًا)</option><option value="1">3 Prep - Practice &amp; Reading - Lesson 5&amp;6 (13 سؤالًا)</option></select></label></div><button type="button" class="green" onclick="loadBookExamTemplate()">📥 تحميل أسئلة الكتاب</button><p class="hint">بعد التحميل ستظهر الأسئلة في الخطوة 2 للمراجعة.</p></div><div id="examSourceImport" class="hidden" style="margin-top:12px"><div class="panel" style="padding:12px"><h3 style="margin:0 0 8px">📥 استيراد أسئلة جاهزة مرة واحدة</h3><p class="hint">بدل كتابة سؤال سؤال: اختر ملف الأسئلة الجاهز اللي هجهزهولك من الكتاب، وكل الأسئلة هتتضاف للامتحان مرة واحدة.</p><label>ملف الأسئلة<input id="examImportFile" type="file" accept=".json,application/json" onchange="importExamQuestionsFile(this)"></label><p class="hint" style="margin-top:10px">أو الصق محتوى الملف هنا:</p><textarea id="examImportText" rows="4" style="width:100%" placeholder="الصق الأسئلة الجاهزة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div id="examSourceManual" class="hidden" style="margin-top:12px"><h3 style="margin:0 0 8px">➕ إضافة سؤال</h3><div class="formgrid"><label>نص السؤال<input id="examQ" placeholder="اكتب السؤال"></label><label>الاختيار الأول<input id="examOpt0" placeholder="A"></label><label>الاختيار الثاني<input id="examOpt1" placeholder="B"></label><label>الاختيار الثالث<input id="examOpt2" placeholder="C"></label><label>الاختيار الرابع<input id="examOpt3" placeholder="D"></label><label>الإجابة الصحيحة<select id="examCorrect"><option value="0">الاختيار الأول</option><option value="1">الاختيار الثاني</option><option value="2">الاختيار الثالث</option><option value="3">الاختيار الرابع</option></select></label></div><div style="margin-top:12px"><button type="button" class="secondary" onclick="addPendingExamQuestion()">➕ إضافة السؤال للامتحان</button></div><p class="hint">يمكنك إضافة أكثر من سؤال، وستظهر كلها في الخطوة 2 للمراجعة.</p></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: اختيار الأسئلة</button><button type="button" class="secondary" onclick="setExamSource('manual');goExamStep(1)">➕ إضافة سؤال آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعة ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعة</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>المجموعة<select id="examGroup"></select></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><p class="hint">تُحسب درجة الأسئلة الاختيارية وأكمل الفراغ تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والأسئلة المقالية يصححها المدرس ويمكنه تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>الأسئلة</th><th>التسليمات</th><th>إجراء</th></tr></thead><tbody id="examRows"></tbody></table></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
+<div id="exams" class="page hidden"><div class="panel"><h2>📋 الامتحانات الأونلاين</h2><p class="hint">أنشئ امتحانًا في 3 خطوات بأسئلة اختيار من متعدد وأكمل الفراغ والمقالي، وسيظهر لطلاب المجموعة في حساباتهم. الاختياري وأكمل الفراغ يُصححان تلقائيًا فور التسليم، والمقالي يصححه المدرس.</p><style>.exam-wizard-steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.exam-step-dot{padding:8px 12px;border-radius:20px;background:#eaf1f8;color:#23415f;font-size:13px;font-weight:bold}.exam-step-dot.active{background:var(--blue);color:#fff}.exam-step-dot.done{background:#d9f2e6;color:#0f6b45}.exam-source{display:block;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer}.exam-source input{margin-left:6px}.exam-wizard-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ اختيار الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعة</span></div><div id="examStep1"><h3>الخطوة 1: من أين تأتي الأسئلة؟</h3><label class="exam-source"><input type="radio" name="examSource" value="book" checked onchange="showExamSource()"><b>📚 امتحان جاهز من الكتاب</b><span class="hint"> — أسئلة Lesson 5&amp;6 الجاهزة</span></label><label class="exam-source"><input type="radio" name="examSource" value="import" onchange="showExamSource()"><b>📥 استيراد ملف أسئلة جاهز</b><span class="hint"> — ملف JSON أو نص ملصوق</span></label><label class="exam-source"><input type="radio" name="examSource" value="manual" onchange="showExamSource()"><b>✏️ إضافة سؤال يدويًا</b><span class="hint"> — سؤال اختيار من متعدد واحد تلو الآخر</span></label><div id="examSourceBook" style="margin-top:12px"><div class="formgrid"><label>📚 امتحان جاهز من الكتاب<select id="bookExamTemplate"><option value="0">3 Prep - Vocabulary - Lesson 5&amp;6 (19 سؤالًا)</option><option value="1">3 Prep - Practice &amp; Reading - Lesson 5&amp;6 (13 سؤالًا)</option></select></label></div><button type="button" class="green" onclick="loadBookExamTemplate()">📥 تحميل أسئلة الكتاب</button><p class="hint">بعد التحميل ستظهر الأسئلة في الخطوة 2 للمراجعة.</p></div><div id="examSourceImport" class="hidden" style="margin-top:12px"><div class="panel" style="padding:12px"><h3 style="margin:0 0 8px">📥 استيراد أسئلة جاهزة مرة واحدة</h3><p class="hint">بدل كتابة سؤال سؤال: اختر ملف الأسئلة الجاهز اللي هجهزهولك من الكتاب، وكل الأسئلة هتتضاف للامتحان مرة واحدة.</p><label>ملف الأسئلة<input id="examImportFile" type="file" accept=".json,application/json" onchange="importExamQuestionsFile(this)"></label><p class="hint" style="margin-top:10px">أو الصق محتوى الملف هنا:</p><textarea id="examImportText" rows="4" style="width:100%" placeholder="الصق الأسئلة الجاهزة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div id="examSourceManual" class="hidden" style="margin-top:12px"><h3 style="margin:0 0 8px">➕ إضافة سؤال</h3><div class="formgrid"><label>نص السؤال<input id="examQ" placeholder="اكتب السؤال"></label><label>الاختيار الأول<input id="examOpt0" placeholder="A"></label><label>الاختيار الثاني<input id="examOpt1" placeholder="B"></label><label>الاختيار الثالث<input id="examOpt2" placeholder="C"></label><label>الاختيار الرابع<input id="examOpt3" placeholder="D"></label><label>الإجابة الصحيحة<select id="examCorrect"><option value="0">الاختيار الأول</option><option value="1">الاختيار الثاني</option><option value="2">الاختيار الثالث</option><option value="3">الاختيار الرابع</option></select></label></div><div style="margin-top:12px"><button type="button" class="secondary" onclick="addPendingExamQuestion()">➕ إضافة السؤال للامتحان</button></div><p class="hint">يمكنك إضافة أكثر من سؤال، وستظهر كلها في الخطوة 2 للمراجعة.</p></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: اختيار الأسئلة</button><button type="button" class="secondary" onclick="setExamSource('manual');goExamStep(1)">➕ إضافة سؤال آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعة ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعة</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>المجموعة<select id="examGroup"></select></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><p class="hint">تُحسب درجة الأسئلة الاختيارية وأكمل الفراغ تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والأسئلة المقالية يصححها المدرس ويمكنه تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>الأسئلة</th><th>التسليمات</th><th>إجراء</th></tr></thead><tbody id="examRows"></tbody></table></div><div id="examPreviewPanel" style="margin-top:14px"></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
 <div id="vocabulary" class="page hidden">
 <div class="panel">
   <div class="toolbar"><div><h2>🔤 الكلمات</h2><p class="hint">ارفع PDF أو صور صفحات الكتاب، راجع الكلمات ومعانيها، ثم أنشئ تدريبات للحفظ.</p></div></div>
@@ -3206,7 +3206,81 @@ async function importExamQuestionsFile(input){
   input.value='';
 }
 function addExam(){if(!requireRole(['admin']))return;let title=$('examTitle').value.trim();if(!title)return alert('اكتب اسم الامتحان');if(!$('examGroup').value)return alert('اختر المجموعة أولاً');if($('examQ').value.trim()&&!addPendingExamQuestion())return;if(!pendingExamQuestions.length)return alert('أضف سؤالاً واحداً على الأقل');const maxScore=Number($('examMax').value);if(!Number.isFinite(maxScore)||maxScore<=0)return alert('اكتب درجة نهائية صحيحة أكبر من صفر');db.exams.push({id:crypto.randomUUID(),title,groupId:$('examGroup').value,max:maxScore,questions:pendingExamQuestions.slice()});pendingExamQuestions=[];$('examTitle').value='';renderPendingExamQuestions();save();goExamStep(1)}
-function runExam(id){let e=db.exams.find(x=>x.id===id);if(!e?.questions?.length)return alert('لا توجد أسئلة في هذا الامتحان');let earned=0,totalPoints=0,essayCount=0;e.questions.forEach((q,i)=>{const type=examQuestionType(q),points=examQuestionPoints(q);totalPoints+=points;const head=(q.passage?q.passage+'\n\n':'')+(i+1)+'. '+q.q;if(type==='mcq'){let answer=prompt(head+'\n'+(q.options||[]).map((o,j)=>(j+1)+') '+o).join('\n')+'\nاكتب رقم الإجابة');if(Number(answer)-1===Number(q.correct))earned+=points}else if(type==='fill'){let answer=prompt(head+'\nاكتب الكلمة في الفراغ');if(answer!==null&&isFillAnswerCorrect(q,answer))earned+=points}else if(type==='wordbox'){const answers=Array.isArray(q.answers)?q.answers:[];let correctBlanks=0;answers.forEach((answer,blank)=>{let value=prompt(head+'\n'+(q.text||'')+'\nصندوق الكلمات: '+(q.words||[]).join(' - ')+'\nاكتب كلمة الفراغ '+(blank+1));if(value!==null&&normalizeFillAnswer(value)===normalizeFillAnswer(answer))correctBlanks++});if(answers.length)earned+=points*correctBlanks/answers.length}else{essayCount++;prompt(head+'\nاكتب إجابتك (سؤال مقالي يصححه المدرس)')}});let result=totalPoints?Math.round(earned/totalPoints*e.max):0;alert('نتيجتك التجريبية: '+result+' من '+e.max+(essayCount?'\nفيه '+essayCount+' سؤال مقالي مش محسوب في الدرجة التلقائية ومحتاج تصحيح المدرس.':''))}
+function gradeExamAnswers(qs,st){
+  let earned=0,totalPoints=0,essayCount=0;
+  const answers=[];
+  for(let i=0;i<qs.length;i++){
+    const q=qs[i],type=examQuestionType(q),points=examQuestionPoints(q);
+    totalPoints+=points;
+    if(type==='mcq'){
+      const selectedIndex=st.answers[i];
+      const correct=Number(selectedIndex)===Number(q.correct);
+      if(correct)earned+=points;
+      answers.push({questionId:q.id,q:q.q,type,answer:(q.options||[])[Number(selectedIndex)]??'',correct});
+    }else if(type==='wordbox'){
+      const placed=Array.isArray(st.answers[i])?st.answers[i]:[];
+      const totalBlanks=Array.isArray(q.answers)?q.answers.length:0;
+      const correctBlanks=wordboxCorrectCount(q,placed);
+      if(totalBlanks)earned+=points*correctBlanks/totalBlanks;
+      answers.push({questionId:q.id,q:q.q,type,answer:placed.map(w=>w||'').join(' / '),blanks:placed.map(w=>w||''),correct:totalBlanks>0&&correctBlanks===totalBlanks});
+    }else{
+      const value=String(st.answers[i]||'').trim();
+      if(type==='essay'){essayCount++;answers.push({questionId:q.id,q:q.q,type,answer:value,correct:null})}
+      else{const correct=isFillAnswerCorrect(q,value);if(correct)earned+=points;answers.push({questionId:q.id,q:q.q,type,answer:value,correct})}
+    }
+  }
+  return{earned,totalPoints,essayCount,answers};
+}
+function runExam(id){
+  if(!requireRole(['admin','assistant']))return;
+  const e=db.exams.find(x=>x.id===id);
+  if(!e?.questions?.length)return alert('لا توجد أسئلة في هذا الامتحان');
+  const host=$('examPreviewPanel');
+  if(!host)return;
+  const previewId='preview:'+id;
+  window.__examPreviewExams=window.__examPreviewExams||{};
+  window.__examPreviewQuestions=window.__examPreviewQuestions||{};
+  window.__examPreviewState=window.__examPreviewState||{};
+  window.__examPreviewExams[previewId]={id:previewId,realId:id,title:e.title,max_score:Number(e.max)||20};
+  window.__examPreviewQuestions[previewId]=e.questions.map((q,i)=>({...q,id:q.id||('preview-q-'+i),examId:previewId,order:i}));
+  delete window.__examPreviewState[previewId];
+  const st=studentExamState(previewId);
+  st.started=true;
+  host.innerHTML=SEXAM_STYLE+`<article class="panel sexam-card"><h3>📋 ${esc(e.title)}</h3><p><span class="seexam-badge essay">👁️ معاينة كطالب</span></p><p class="hint">دي معاينة بس زي ما الطالب هيشوف الامتحان بالظبط، ومفيش حاجة هتتسجل.</p><p class="hint">${e.questions.length} سؤال · الدرجة النهائية ${esc(e.max)}</p><div id="examPreviewBody" style="margin-top:12px"></div></article>`;
+  renderStudentExamPlayer(previewId);
+  host.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function exitExamPreview(previewId,force){
+  const qs=studentExamQuestionsFor(previewId);
+  captureCurrentStudentExamAnswer(previewId);
+  const answered=qs.length?studentExamAnsweredCount(previewId,qs):0;
+  if(!force&&answered>0&&!confirm('تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
+  if(window.__examPreviewState)delete window.__examPreviewState[previewId];
+  if(window.__examPreviewQuestions)delete window.__examPreviewQuestions[previewId];
+  if(window.__examPreviewExams)delete window.__examPreviewExams[previewId];
+  const host=$('examPreviewPanel');
+  if(host)host.innerHTML='';
+  return true;
+}
+function finishExamPreview(previewId){
+  const exam=(window.__examPreviewExams||{})[previewId];
+  const qs=studentExamQuestionsFor(previewId);
+  if(!exam||!qs.length)return false;
+  captureCurrentStudentExamAnswer(previewId);
+  const st=studentExamState(previewId);
+  const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
+  if(firstMissing!==-1){
+    st.index=firstMissing;st.showPassage=true;st.started=true;
+    renderStudentExamPlayer(previewId);
+    alert('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    return false;
+  }
+  const graded=gradeExamAnswers(qs,st);
+  const score=graded.totalPoints?Math.round(graded.earned/graded.totalPoints*(Number(exam.max_score)||20)):0;
+  const body=examPlayerBody(previewId);
+  if(body)body.innerHTML=`<p class="hint"><b>دي معاينة بس، مفيش حاجة اتسجلت.</b></p>`+studentExamReviewHtml(exam,{score,answers:graded.answers},qs)+`<div class="seexam-nav"><button type="button" class="secondary" onclick="exitExamPreview('${previewId}',true)">🚪 إغلاق المعاينة</button></div>`;
+  return true;
+}
 function showExamAnswers(examId){
   if(!requireRole(['admin','assistant']))return;
   const host=$('examAnswersPanel');if(!host)return;
@@ -5062,7 +5136,12 @@ const SEXAM_STYLE=`<style>
 .seexam-review-line .seexam-wrong-answer{font-weight:bold;color:#a11d1d}
 .seexam-review-blank{margin:4px 0;font-size:15px;line-height:1.7}
 </style>`;
-function studentExamQuestionsFor(examId){return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0))}
+function isExamPreviewId(examId){return typeof examId==='string'&&examId.startsWith('preview:')}
+function examPlayerBody(examId){return $(isExamPreviewId(examId)?'examPreviewBody':'studentExamBody_'+examId)}
+function studentExamQuestionsFor(examId){
+  if(isExamPreviewId(examId))return ((window.__examPreviewQuestions||{})[examId]||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+}
 function studentExamProgressKey(examId){return 'seexam-progress-'+(studentPortalStudentId||'student')+'-'+examId}
 function loadStudentExamProgress(examId){
   try{
@@ -5074,6 +5153,7 @@ function loadStudentExamProgress(examId){
   }catch(_){return null}
 }
 function saveStudentExamProgress(examId){
+  if(isExamPreviewId(examId))return;
   try{
     const st=(window.__studentExamState||{})[examId];
     if(!st)return;
@@ -5081,9 +5161,17 @@ function saveStudentExamProgress(examId){
   }catch(_){}
 }
 function clearStudentExamProgress(examId){
+  if(isExamPreviewId(examId))return;
   try{localStorage.removeItem(studentExamProgressKey(examId))}catch(_){}
 }
 function studentExamState(examId){
+  if(isExamPreviewId(examId)){
+    window.__examPreviewState=window.__examPreviewState||{};
+    if(!window.__examPreviewState[examId])window.__examPreviewState[examId]={index:0,answers:{},started:false,showPassage:true,highlights:{},highlightText:{},wordboxSelected:{},ownerId:null,preview:true};
+    const pst=window.__examPreviewState[examId];
+    pst.highlights=pst.highlights||{};pst.highlightText=pst.highlightText||{};pst.wordboxSelected=pst.wordboxSelected||{};
+    return pst;
+  }
   window.__studentExamState=window.__studentExamState||{};
   const existing=window.__studentExamState[examId];
   if(existing&&existing.ownerId&&studentPortalStudentId&&existing.ownerId!==studentPortalStudentId)delete window.__studentExamState[examId];
@@ -5105,6 +5193,7 @@ function studentExamState(examId){
   return st;
 }
 function exitStudentExam(examId){
+  if(isExamPreviewId(examId))return exitExamPreview(examId);
   captureCurrentStudentExamAnswer(examId);
   if(!confirm('تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
   const st=studentExamState(examId);
@@ -5223,7 +5312,7 @@ function captureCurrentStudentExamAnswer(examId){
 function saveStudentExamMcq(examId,index,optionIndex){
   const st=studentExamState(examId);
   st.answers[index]=Number(optionIndex);
-  const body=$('studentExamBody_'+examId);
+  const body=examPlayerBody(examId);
   if(body&&body.querySelectorAll){
     body.querySelectorAll('.seexam-option').forEach((label,j)=>label.classList.toggle('selected',j===Number(optionIndex)));
     const meta=$('studentExamAnswered_'+examId);
@@ -5246,9 +5335,9 @@ function goStudentExamQuestion(examId,target){
   renderStudentExamPlayer(examId);
 }
 function renderStudentExamPlayer(examId){
-  const body=$('studentExamBody_'+examId);
+  const body=examPlayerBody(examId);
   if(!body)return;
-  const exam=(window.__studentExams||[]).find(x=>x.id===examId);
+  const exam=isExamPreviewId(examId)?(window.__examPreviewExams||{})[examId]:(window.__studentExams||[]).find(x=>x.id===examId);
   const qs=studentExamQuestionsFor(examId);
   if(!exam||!qs.length){body.innerHTML='';return}
   const st=studentExamState(examId);
@@ -5299,7 +5388,7 @@ function renderStudentExamPlayer(examId){
     ${answerHtml}
     <div class="seexam-nav">
       <button type="button" class="secondary" ${i===0?'disabled':''} onclick="goStudentExamQuestion('${exam.id}',${i-1})">⬅️ السابق</button>
-      ${isLast?`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`:`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
+      ${isLast?(isExamPreviewId(exam.id)?`<button type="button" class="green" onclick="finishExamPreview('${exam.id}')">✅ إنهاء المعاينة وعرض المراجعة</button>`:`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`):`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
     </div>`;
   saveStudentExamProgress(examId);
 }
@@ -5384,12 +5473,13 @@ function renderStudentExams(){
 function startStudentExam(examId){
   const st=studentExamState(examId);
   st.started=true;
-  const body=$('studentExamBody_'+examId);
+  const body=examPlayerBody(examId);
   if(body)body.classList.remove('hidden');
   renderStudentExamPlayer(examId);
 }
 let studentExamSubmitting=false;
 async function submitStudentExam(examId){
+  if(isExamPreviewId(examId))return finishExamPreview(examId);
   if(studentExamSubmitting)return;
   const exam=(window.__studentExams||[]).find(x=>x.id===examId);
   const qs=studentExamQuestionsFor(examId);
@@ -5400,33 +5490,12 @@ async function submitStudentExam(examId){
   const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
   if(firstMissing!==-1){
     st.index=firstMissing;st.showPassage=true;st.started=true;
-    const body=$('studentExamBody_'+examId);
+    const body=examPlayerBody(examId);
     if(body)body.classList.remove('hidden');
     renderStudentExamPlayer(examId);
     return alert('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
   }
-  let earned=0,totalPoints=0,essayCount=0;
-  const answers=[];
-  for(let i=0;i<qs.length;i++){
-    const q=qs[i],type=examQuestionType(q),points=examQuestionPoints(q);
-    totalPoints+=points;
-    if(type==='mcq'){
-      const selectedIndex=st.answers[i];
-      const correct=Number(selectedIndex)===Number(q.correct);
-      if(correct)earned+=points;
-      answers.push({questionId:q.id,q:q.q,type,answer:(q.options||[])[Number(selectedIndex)]??'',correct});
-    }else if(type==='wordbox'){
-      const placed=Array.isArray(st.answers[i])?st.answers[i]:[];
-      const totalBlanks=Array.isArray(q.answers)?q.answers.length:0;
-      const correctBlanks=wordboxCorrectCount(q,placed);
-      if(totalBlanks)earned+=points*correctBlanks/totalBlanks;
-      answers.push({questionId:q.id,q:q.q,type,answer:placed.map(w=>w||'').join(' / '),blanks:placed.map(w=>w||''),correct:totalBlanks>0&&correctBlanks===totalBlanks});
-    }else{
-      const value=String(st.answers[i]||'').trim();
-      if(type==='essay'){essayCount++;answers.push({questionId:q.id,q:q.q,type,answer:value,correct:null})}
-      else{const correct=isFillAnswerCorrect(q,value);if(correct)earned+=points;answers.push({questionId:q.id,q:q.q,type,answer:value,correct})}
-    }
-  }
+  const{earned,totalPoints,essayCount,answers}=gradeExamAnswers(qs,st);
   const score=totalPoints?Math.round(earned/totalPoints*(Number(exam.max_score)||20)):0;
   studentExamSubmitting=true;
   try{
