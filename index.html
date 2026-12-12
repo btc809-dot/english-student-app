@@ -3111,12 +3111,14 @@ function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq'
 function examQuestionPoints(q){const p=Number(q?.points);if(Number.isFinite(p)&&p>0)return p;if(examQuestionType(q)==='wordbox'&&Array.isArray(q?.answers)&&q.answers.length)return q.answers.length;return 1}
 function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',fill:'أكمل الفراغ',essay:'مقالي',wordbox:'أكمل من صندوق الكلمات'}[examQuestionType(q)]}
 function wordboxCorrectCount(q,placed){const answers=Array.isArray(q?.answers)?q.answers:[];if(!Array.isArray(placed))return 0;return answers.reduce((n,answer,i)=>n+(normalizeFillAnswer(placed[i])&&normalizeFillAnswer(placed[i])===normalizeFillAnswer(answer)?1:0),0)}
+function stripExamMarkup(text){return String(text??'').replace(/__([^_\n]+?)__/g,'$1')}
+function renderExamRichText(text){return esc(text).replace(/__([^_\n]+?)__/g,'<u class="seexam-underlined">$1</u>')}
 function splitPassageSentences(passage){const protectedText=String(passage||'').replace(/\b(Dr|Mr|Mrs|Ms|St)\./g,'$1');const parts=protectedText.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g)||[];return parts.map(x=>x.replace(//g,'.').trim()).filter(Boolean)}
 function normalizeFillAnswer(value){return String(value??'').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.,!?]+$/,'').trim()}
-function isFillAnswerCorrect(q,value){const normalized=normalizeFillAnswer(value);if(!normalized)return false;const accepted=[q?.answer??q?.a,...(Array.isArray(q?.alternatives)?q.alternatives:[])];return accepted.some(x=>normalizeFillAnswer(x)===normalized)}
+function isFillAnswerCorrect(q,value){const normalized=normalizeFillAnswer(value);if(!normalized)return false;const accepted=[q?.answer??q?.a,...(Array.isArray(q?.alternatives)?q.alternatives:[])].map(stripExamMarkup);return accepted.some(x=>normalizeFillAnswer(x)===normalized)}
 function normalizeEssayText(value){return String(value??'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
 function isEssayAnswerCorrect(q,value){
-  const model=String(q?.answer??q?.a??'').trim();
+  const model=stripExamMarkup(q?.answer??q?.a??'').trim();
   if(!model)return null;
   const student=normalizeEssayText(value);
   const modelNorm=normalizeEssayText(model);
@@ -3141,7 +3143,7 @@ function isEssayAnswerCorrect(q,value){
 }
 function encodeExamQuestion(q,order){const type=examQuestionType(q);const payload={v:2,type,points:examQuestionPoints(q),order:Number(order)||0};if(q?.passage)payload.passage=String(q.passage);if(type==='mcq'){payload.options=Array.isArray(q.options)?q.options:[];payload.correct=Number(q.correct)||0;payload.answer=q.a||payload.options[payload.correct]||''}else if(type==='fill'){payload.answer=String(q.answer??q.a??'');if(Array.isArray(q.alternatives)&&q.alternatives.length)payload.alternatives=q.alternatives.map(String)}else if(type==='wordbox'){payload.text=String(q.text||q.passage||'');payload.words=Array.isArray(q.words)?q.words.map(String):[];payload.answers=Array.isArray(q.answers)?q.answers.map(String):[]}else if(type==='essay'){const model=String(q.answer??q.a??'').trim();if(model)payload.answer=model}return JSON.stringify(payload)}
 function decodeExamQuestion(row){let parsed=null;try{parsed=JSON.parse(row.correct_answer)}catch(_){}if(parsed&&typeof parsed==='object'&&(parsed.v===2||Array.isArray(parsed.options))){const type=['mcq','fill','essay','wordbox'].includes(parsed.type)?parsed.type:(Array.isArray(parsed.options)?'mcq':'fill');const base={id:row.id,q:row.question,type,points:Number(parsed.points)>0?Number(parsed.points):1,order:Number(parsed.order)||0,...(parsed.passage?{passage:String(parsed.passage)}:{})};if(type==='mcq')return{...base,options:Array.isArray(parsed.options)?parsed.options:[],correct:Number(parsed.correct)||0,a:parsed.answer||(Array.isArray(parsed.options)?parsed.options[parsed.correct]:'')||''};if(type==='fill')return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??''),alternatives:Array.isArray(parsed.alternatives)?parsed.alternatives.map(String):[]};if(type==='wordbox'){const answers=Array.isArray(parsed.answers)?parsed.answers.map(String):[];return{...base,text:String(parsed.text||''),words:Array.isArray(parsed.words)?parsed.words.map(String):[],answers,a:answers.join(' / ')}}return{...base,answer:String(parsed.answer??''),a:String(parsed.answer??'')}}return{id:row.id,q:row.question,type:'fill',answer:row.correct_answer||'',a:row.correct_answer||'',alternatives:[],points:1,order:0}}
-function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?(((q.answer??q.a)?'📝 مقالي — يتصحح تلقائيًا على نموذج الإجابة، والمدرس يقدر يعدّل الدرجة\nنموذج الإجابة: '+esc(q.answer??q.a):'📝 مقالي — يصححه المدرس')):type==='wordbox'?'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '))+(q.text?'\n'+esc(q.text):''):'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p><p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>'}
+function renderPendingExamQuestions(){const host=$('pendingExamQuestions');if(!host)return;host.innerHTML=SEXAM_STYLE+(pendingExamQuestions.length?'<h3>📝 أسئلة الامتحان ('+pendingExamQuestions.length+')</h3>'+pendingExamQuestions.map((q,i)=>{const type=examQuestionType(q);const answerLine=type==='essay'?(((q.answer??q.a)?'📝 مقالي — يتصحح تلقائيًا على نموذج الإجابة، والمدرس يقدر يعدّل الدرجة\nنموذج الإجابة: '+esc(q.answer??q.a):'📝 مقالي — يصححه المدرس')):type==='wordbox'?'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '))+(q.text?'\n'+renderExamRichText(q.text):''):'الإجابة الصحيحة: '+esc(q.answer??q.a??'');return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${renderExamRichText(q.q)}</b><p class="hint">${esc(examQuestionTypeLabel(q))}${examQuestionPoints(q)!==1?' · '+esc(examQuestionPoints(q))+' درجة':''}${q.passage?' · 📖 معه قطعة للقراءة':''}</p>${q.passage?`<p class="hint" style="white-space:pre-line" dir="auto">📖 ${renderExamRichText(q.passage)}</p>`:''}<p class="hint" style="white-space:pre-line">${answerLine}</p><button type="button" class="red" onclick="removePendingExamQuestion(${i})">حذف السؤال</button></div>`}).join(''):'<p class="hint">لم تضف أسئلة بعد. ارجع إلى الخطوة 1 واختر مصدر الأسئلة.</p>')}
 function addPendingExamQuestion(){if(!requireRole(['admin']))return false;const q=$('examQ').value.trim();const options=[0,1,2,3].map(i=>$('examOpt'+i).value.trim());const correct=Number($('examCorrect').value)||0;if(!q){alert('اكتب نص السؤال');return false}if(options.some(x=>!x)){alert('اكتب الاختيارات الأربعة');return false}pendingExamQuestions.push({id:crypto.randomUUID(),q,type:'mcq',options,correct,a:options[correct],points:1});$('examQ').value='';[0,1,2,3].forEach(i=>$('examOpt'+i).value='');$('examCorrect').value='0';renderPendingExamQuestions();return true}
 function removePendingExamQuestion(index){pendingExamQuestions.splice(index,1);renderPendingExamQuestions()}
 /* Exams wizard: 3 steps (1 choose source, 2 review, 3 publish). Reuses the existing exam functions; no exam logic changed. */
@@ -3311,12 +3313,12 @@ function showExamAnswers(examId){
   const host=$('examAnswersPanel');if(!host)return;
   const exam=db.exams.find(x=>x.id===examId);if(!exam)return;
   const results=(db.examResults||[]).filter(r=>r.examId===examId);
-  host.innerHTML='<h3>🧾 إجابات الطلاب — '+esc(exam.title)+'</h3>'+(results.length?results.map(r=>{
+  host.innerHTML=SEXAM_STYLE+'<h3>🧾 إجابات الطلاب — '+esc(exam.title)+'</h3>'+(results.length?results.map(r=>{
     const studentName=db.students.find(st=>st.id===r.studentId)?.name||r.studentId;
     const answers=Array.isArray(r.answers)?r.answers:null;
     const answersHtml=answers&&answers.length?answers.map((a,i)=>{
       const marker=a.correct===true?'✅ صحيحة':a.correct===false?'❌ خاطئة':'📝 مقالي — يصححه المدرس';
-      return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${esc(a.q||'')}</b><p class="hint">${esc(marker)}</p><p style="white-space:pre-line">إجابة الطالب: ${esc(a.answer||'—')}</p></div>`;
+      return `<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line">${i+1}. ${renderExamRichText(a.q||'')}</b><p class="hint">${esc(marker)}</p><p style="white-space:pre-line">إجابة الطالب: ${esc(a.answer||'—')}</p></div>`;
     }).join(''):'<p class="hint">لا توجد إجابات محفوظة لهذا التسليم.</p>';
     return `<div class="panel" style="padding:12px;margin:10px 0"><h4>${esc(studentName)} — الدرجة الحالية: ${esc(r.score)} / ${esc(exam.max)}</h4>${answersHtml}<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px"><label>الدرجة النهائية بعد تصحيح المقالي<input id="examFinalScore_${esc(r.id)}" type="number" min="0" max="${esc(exam.max)}" value="${esc(r.score)}"></label><button type="button" class="green" onclick="saveExamFinalScore('${esc(examId)}','${esc(r.id)}')">💾 حفظ الدرجة النهائية</button></div></div>`;
   }).join(''):'<p class="hint">لا توجد تسليمات لهذا الامتحان بعد.</p>');
@@ -5146,6 +5148,7 @@ const SEXAM_STYLE=`<style>
 .seexam-sentence{cursor:pointer;border-radius:5px;padding:1px 2px}
 .seexam-sentence:hover{background:#eaf2fc}
 .seexam-sentence.selected{background:#fff0a6;box-shadow:inset 0 0 0 1px #e3c94f}
+.seexam-underlined{color:#d32f2f;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:bold}
 .seexam-review-summary{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:14px;font-weight:bold}
 .seexam-review-summary span{padding:6px 12px;border-radius:99px;background:#f0f4f8}
 .seexam-review-item{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
@@ -5295,7 +5298,7 @@ function insertPassageTextIntoAnswer(examId,index,text){
   const input=$('studentExam_'+examId+'_'+index);
   const current=input?String(input.value||''):String(st.answers[index]||'');
   const lastInserted=String(st.highlightText[index]||'');
-  const clean=String(text||'').trim();
+  const clean=stripExamMarkup(text).trim();
   if(!clean)return '';
   const next=(!current.trim()||current.trim()===lastInserted.trim())?clean:current.replace(/\s+$/,'')+' '+clean;
   st.answers[index]=next;
@@ -5373,9 +5376,9 @@ function renderStudentExamPlayer(examId){
   let passageHtml='';
   if(q.passage&&type==='essay'){
     const sentences=splitPassageSentences(q.passage);
-    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p class="seexam-hint">دوس على الجملة اللي فيها الإجابة في القطعة، أو ظلل جزء منها، وهتظهر في مكان الإجابة وتقدر تعدلها.</p><div id="studentExamPassage_${exam.id}" class="seexam-passage-text" dir="auto">${sentences.map((sentence,j)=>`<span class="seexam-sentence${st.highlights[i]===sentence?' selected':''}" onclick="pickPassageSentence('${exam.id}',${i},${j})">${esc(sentence)}</span>`).join(' ')}</div><button type="button" class="secondary" style="margin-top:8px" onclick="usePassageSelection('${exam.id}',${i})">✏️ حط اللي ظللته في الإجابة</button>`:''}</div>`;
+    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p class="seexam-hint">دوس على الجملة اللي فيها الإجابة في القطعة، أو ظلل جزء منها، وهتظهر في مكان الإجابة وتقدر تعدلها.</p><div id="studentExamPassage_${exam.id}" class="seexam-passage-text" dir="auto">${sentences.map((sentence,j)=>`<span class="seexam-sentence${st.highlights[i]===sentence?' selected':''}" onclick="pickPassageSentence('${exam.id}',${i},${j})">${renderExamRichText(sentence)}</span>`).join(' ')}</div><button type="button" class="secondary" style="margin-top:8px" onclick="usePassageSelection('${exam.id}',${i})">✏️ حط اللي ظللته في الإجابة</button>`:''}</div>`;
   }else if(q.passage){
-    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p dir="auto">${esc(q.passage)}</p>`:''}</div>`;
+    passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p dir="auto">${renderExamRichText(q.passage)}</p>`:''}</div>`;
   }
   let answerHtml='';
   if(type==='mcq'){
@@ -5393,7 +5396,7 @@ function renderStudentExamPlayer(examId){
     const parts=String(q.text||'').split(/\{\{(\d+)\}\}/g);
     let textHtml='';
     for(let k=0;k<parts.length;k++){
-      if(k%2===0){textHtml+=esc(parts[k]);continue}
+      if(k%2===0){textHtml+=renderExamRichText(parts[k]);continue}
       const blank=Number(parts[k])-1,word=placed[blank];
       textHtml+=`<span class="seexam-blank${word?' filled':''}" role="button" tabindex="0" ondragover="allowWordboxDrop(event)" ondrop="dropWordboxBlank(event,'${exam.id}',${i},${blank})" onclick="tapWordboxBlank('${exam.id}',${i},${blank})"><span class="seexam-blank-no">${blank+1}</span>${word?esc(word):'........'}</span>`;
     }
@@ -5408,7 +5411,7 @@ function renderStudentExamPlayer(examId){
     <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من الامتحان</button></div>
     <div class="seexam-progress"><div style="width:${pct}%"></div></div>
     ${passageHtml}
-    <p class="seexam-q" dir="auto">${i+1}. ${esc(q.q)}</p>
+    <p class="seexam-q" dir="auto">${i+1}. ${renderExamRichText(q.q)}</p>
     <p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p>
     ${answerHtml}
     <div class="seexam-nav">
@@ -5475,7 +5478,7 @@ function studentExamReviewHtml(exam,result,qs){
       status=ok?'correct':'wrong';badge=ok?'✅ صح':'❌ خطأ';
       detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${ok?'':`<p class="seexam-review-line" dir="auto">الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
     }
-    return `<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${i+1}. ${esc(q.q)}</p><p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
+    return `<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${i+1}. ${renderExamRichText(q.q)}</p><p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
   }).join('');
   return `<div class="seexam-review"><div class="seexam-review-summary"><span>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</span><span>✅ صح: ${correctCount}</span><span>❌ خطأ: ${wrongCount}</span>${essayCount?`<span>📝 مقالي في انتظار المدرس: ${essayCount}</span>`:''}</div>${items}</div>`;
 }
