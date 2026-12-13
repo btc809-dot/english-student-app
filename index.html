@@ -3277,6 +3277,7 @@ let pendingExamUnit=null;
 /* Interactive exam question types: mcq (tap a choice), fill (write in the blank, auto-graded), essay (write, teacher reviews). */
 function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq','fill','essay','wordbox'].includes(t))return t;return Array.isArray(q?.options)&&q.options.length?'mcq':'fill'}
 function examQuestionPoints(q){const p=Number(q?.points);if(Number.isFinite(p)&&p>0)return p;if(examQuestionType(q)==='wordbox'&&Array.isArray(q?.answers)&&q.answers.length)return q.answers.length;return 1}
+function examOptionsAreLong(options){return (options||[]).some(o=>{const t=String(o||'').trim();return t.length>28||(t.length>20&&t.split(/\s+/).filter(Boolean).length>=4)})}
 function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',fill:'أكمل الفراغ',essay:'مقالي',wordbox:'أكمل من صندوق الكلمات'}[examQuestionType(q)]}
 function wordboxCorrectCount(q,placed){const answers=Array.isArray(q?.answers)?q.answers:[];if(!Array.isArray(placed))return 0;return answers.reduce((n,answer,i)=>n+(normalizeFillAnswer(placed[i])&&normalizeFillAnswer(placed[i])===normalizeFillAnswer(answer)?1:0),0)}
 function stripExamMarkup(text){return String(text??'').replace(/__([^_\n]+?)__/g,'$1')}
@@ -5605,7 +5606,7 @@ function renderStudentHomeworkQuiz(homeworkId,title){
   }
   const hasLegacyMcq=rows.some(r=>!String(r.question_text||'').startsWith('HWQ2:')&&r.question_type==='mcq');
   if(hasLegacyMcq){
-    return `<div class="student-homework-images"><h4>🧠 الاختبار التفاعلي</h4>${rows.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.question_text)} (${Number(q.points)||1} درجة)</b>${q.question_type==='mcq'?(q.options||[]).map((o,j)=>`<label style="display:block;margin:8px"><input type="radio" name="studentHw_${q.id}" value="${j}"> ${esc(o)}</label>`).join(''):`<textarea id="studentHw_${q.id}" rows="3" placeholder="اكتب إجابتك هنا" style="width:100%;margin-top:8px"></textarea>`}</div>`).join('')}<button class="green" onclick="submitStudentHomeworkAnswers('${homeworkId}')">إرسال إجابات الاختبار</button></div>`;
+    return `<div class="student-homework-images"><h4>🧠 الاختبار التفاعلي</h4>${rows.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.question_text)} (${Number(q.points)||1} درجة)</b>${q.question_type==='mcq'?(q.options||[]).map((o,j)=>`<label style="display:flex;align-items:flex-start;gap:8px;margin:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;box-sizing:border-box;cursor:pointer"><input type="radio" name="studentHw_${q.id}" value="${j}" style="flex:none;width:18px;height:18px;min-width:18px;margin:3px 0 0;padding:0;accent-color:var(--blue)"><span dir="auto" style="flex:1;min-width:0;overflow-wrap:break-word;line-height:1.55;text-align:start">${esc(o)}</span></label>`).join(''):`<textarea id="studentHw_${q.id}" rows="3" placeholder="اكتب إجابتك هنا" style="width:100%;margin-top:8px"></textarea>`}</div>`).join('')}<button class="green" onclick="submitStudentHomeworkAnswers('${homeworkId}')">إرسال إجابات الاختبار</button></div>`;
   }
   const st=studentExamState(pid);
   const answered=studentExamAnsweredCount(pid,qs);
@@ -5706,7 +5707,6 @@ function studentHomeworkCardHtml(x,submissionMap){
     ${sub?.teacher_note?`<p><b>💬 ملاحظات المدرس:</b> ${esc(sub.teacher_note)}</p>`:''}
     ${renderStudentHomeworkQuiz(x.id,x.title)}
     ${sub?.submission_image_path?`<div class="student-homework-images"><b>📷 صور الحل المرفوعة:</b>${homeworkSubmissionPaths(sub.submission_image_path).map((path,i)=>`<div style="margin:6px 0"><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">عرض الصورة ${i+1}</a>${!corrected?` <button class="red" onclick="deleteStudentHomeworkImage('${x.id}','${esc(path)}')">🗑️ حذف الصورة</button>`:''}</div>`).join('')}</div>`:''}
-    ${!corrected?`<label class="student-homework-upload">📤 ${submitted?'إضافة صور جديدة دون حذف الصور السابقة':'ارفع صور الحل (يمكن اختيار أكثر من صورة)'}<input type="file" accept="image/*" multiple onchange="submitHomeworkPhoto('${x.id}',this)"></label>`:''}
     ${corrected&&homeworkSubmissionPaths(x.solution_image_path).length?`<div style="margin-top:8px"><b>📘 الحل النموذجي</b>${homeworkSubmissionPaths(x.solution_image_path).map((path,i)=>`<p><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">مشاهدة صورة الحل ${i+1}</a></p>`).join('')}</div>`:(!corrected&&homeworkSubmissionPaths(x.solution_image_path).length?'<p class="hint" style="margin-top:8px">🔒 الحل النموذجي سيظهر بعد أن يقيّم المعلم الواجب.</p>':'')}
   </article>`;
 }
@@ -5767,7 +5767,12 @@ const SEXAM_STYLE=`<style>
 .seexam-type{font-size:13px;color:var(--muted);margin:0 0 10px}
 .seexam-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
 .seexam-option{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px;line-height:1.4;background:#fff;transition:border-color .15s,background .15s;min-width:0;box-sizing:border-box;overflow:hidden}
-.seexam-option>span:last-child{min-width:0;overflow-wrap:anywhere}
+.seexam-option>span:last-child{flex:1;min-width:0;overflow-wrap:anywhere;text-align:start}
+.seexam-options-long{grid-template-columns:minmax(0,1fr)}
+.seexam-options-long .seexam-option{align-items:flex-start;padding:12px 14px}
+.seexam-options-long .seexam-option input[type=radio]{margin-top:3px!important}
+.seexam-options-long .seexam-letter{margin-top:1px}
+.seexam-options-long .seexam-option>span:last-child{overflow-wrap:break-word;word-break:normal;line-height:1.55}
 .seexam-option:hover{border-color:var(--blue)}
 .seexam-option.selected{border-color:var(--blue);background:#eaf2fc;font-weight:bold}
 .seexam-option input[type=radio]{width:18px!important;height:18px!important;min-width:18px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none;accent-color:var(--blue)}
@@ -6072,7 +6077,7 @@ function renderStudentExamPlayer(examId){
   }
   let answerHtml='';
   if(type==='mcq'){
-    answerHtml=`<div class="seexam-options" dir="ltr">${(q.options||[]).map((o,j)=>`<label class="seexam-option${st.answers[i]===j?' selected':''}"><input type="radio" name="studentExam_${exam.id}_${i}" value="${j}"${st.answers[i]===j?' checked':''} onchange="saveStudentExamMcq('${exam.id}',${i},${j})"><span class="seexam-letter">${'ABCD'[j]||j+1}</span><span dir="auto">${esc(o)}</span></label>`).join('')}</div>`;
+    answerHtml=`<div class="seexam-options${examOptionsAreLong(q.options)?' seexam-options-long':''}" dir="ltr">${(q.options||[]).map((o,j)=>`<label class="seexam-option${st.answers[i]===j?' selected':''}"><input type="radio" name="studentExam_${exam.id}_${i}" value="${j}"${st.answers[i]===j?' checked':''} onchange="saveStudentExamMcq('${exam.id}',${i},${j})"><span class="seexam-letter">${'ABCD'[j]||j+1}</span><span dir="auto">${esc(o)}</span></label>`).join('')}</div>`;
   }else if(type==='wordbox'){
     const placed=wordboxPlaced(exam.id,i);
     const usedCounts={};placed.forEach(w=>{if(w)usedCounts[w]=(usedCounts[w]||0)+1});
