@@ -2306,12 +2306,9 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
 </div></div>
 
 <div id="homework" class="page hidden"><div class="panel hw-manager">
-  <div class="hw-manager-hero"><div><h2>📝 مركز إدارة الواجبات</h2><p>أنشئ الواجب، تابع التسليمات، صحّح إجابات الطلاب، وانشر الحل النموذجي من مكان واحد.</p></div><div><span style="font-size:34px">📚</span></div></div>
+  <div class="hw-manager-hero"><div><h2>📝 مركز إدارة الواجبات</h2><p>استورد واجب الوحدة، تابع التسليمات، صحّح إجابات الطلاب، وانشر الحل النموذجي من مكان واحد.</p></div><div><span style="font-size:34px">📚</span></div></div>
   <div id="hwManagerStats" class="hw-manager-stats"></div>
-  <section class="hw-manager-create"><h3>＋ إنشاء واجب جديد</h3><div class="formgrid"><label>المجموعة المستهدفة<select id="hwGroup"></select></label><label>عنوان الواجب<input id="hwTitle" placeholder="مثلاً: Unit 3 Workbook"></label><label>آخر موعد للتسليم<input id="hwDue" type="date"></label><label>رقم الصفحة (اختياري)<input id="hwPageNumber" type="text" placeholder="مثلاً: 35 أو 35–37"></label></div>
-  <p class="hint">يمكنك كتابة رقم الصفحة اختياريًا، وبعد إنشاء الواجب تضيف الأسئلة التفاعلية من لوحة إدارته.</p>
-  <button onclick="addHomework()">💾 إنشاء الواجب</button></section>
-  <section class="hw-manager-create" style="margin-top:14px"><h3>📥 استيراد واجب وحدة جاهز</h3>
+  <section class="hw-manager-create"><h3>📥 استيراد واجب وحدة جاهز</h3>
   <p class="hint">اختر ملف واجبات الوحدة اللي بعتهولك، وكل درس هيبقى واجب تفاعلي لوحده بالترتيب، وتنشره لمجموعاتك مرة واحدة. أسئلة تدريبات الدرس هنا، وأسئلة الـPractice في قسم الامتحانات.</p>
   <div class="formgrid"><label>ملف الواجب<input id="hwImportFile" type="file" onchange="importHomeworkFile(this)"></label><label>آخر موعد للتسليم (اختياري)<input id="hwImportDue" type="date"></label></div>
   <div id="hwImportReview" style="margin-top:10px"></div>
@@ -2595,7 +2592,7 @@ async function prepareHomeworkUploadImage(file){
     if(sourceUrl)URL.revokeObjectURL(sourceUrl);
   }
 }
-function options(id,items,placeholder){$(id).innerHTML=(placeholder?'<option value="">'+placeholder+'</option>':'')+items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
+function options(id,items,placeholder){if(!$(id))return;$(id).innerHTML=(placeholder?'<option value="">'+placeholder+'</option>':'')+items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
 function addGroup(){
   if(!requireRole(['admin']))return;
   let name=$('groupName').value.trim();
@@ -3064,7 +3061,6 @@ function removeHomeworkPageImage(){pendingHomeworkPageImage=null;if($('hwPageIma
 function previewHomeworkImages(ev){const files=Array.from(ev.target.files||[]);pendingHomeworkImages=[];const host=$('hwImagePreview');if(host)host.innerHTML='';if(!files.length)return;if(files.some(f=>!isSafeRasterImage(f))){ev.target.value='';return alert('اختر صوراً فقط');}const total=files.reduce((n,f)=>n+f.size,0);if(total>3000000){ev.target.value='';return alert('إجمالي الصور يجب ألا يتجاوز 3 ميجابايت حتى لا تمتلئ مساحة الجهاز.');}let loaded=0;files.forEach((f,i)=>{const r=new FileReader();r.onload=()=>{pendingHomeworkImages[i]=String(r.result||'');loaded++;if(loaded===files.length&&host){host.innerHTML=pendingHomeworkImages.map((src,j)=>`<div style="display:inline-block;margin:5px;text-align:center"><img src="${src}" alt="صورة الواجب ${j+1}" style="max-width:130px;max-height:160px;border-radius:9px;border:1px solid var(--line)"><div class="hint">الصورة ${j+1}</div><button type="button" class="red" onclick="removePendingHomeworkImage(${j})">🗑️ حذف</button></div>`).join('');}};r.readAsDataURL(f);});}
 function removePendingHomeworkImage(index){if(!confirm('حذف هذه الصورة من الواجب قبل الإضافة؟'))return;pendingHomeworkImages.splice(index,1);const host=$('hwImagePreview');if(!host)return;host.innerHTML=pendingHomeworkImages.map((src,j)=>`<div style="display:inline-block;margin:5px;text-align:center"><img src="${src}" alt="صورة الواجب ${j+1}" style="max-width:130px;max-height:160px;border-radius:9px;border:1px solid var(--line)"><div class="hint">الصورة ${j+1}</div><button type="button" class="red" onclick="removePendingHomeworkImage(${j})">🗑️ حذف</button></div>`).join('');}
 function previewHomeworkImage(ev){previewHomeworkImages(ev)}
-async function addHomework(){if(!requireRole(['admin','assistant']))return;let title=$('hwTitle').value.trim();if(!title)return alert('اكتب عنوان الواجب');const homework={id:crypto.randomUUID(),title,groupId:$('hwGroup').value,due:$('hwDue').value,pageNumber:$('hwPageNumber')?.value.trim()||'',pageImagePath:null,done:[],images:pendingHomeworkImages.slice(),image:pendingHomeworkImages[0]||'',questions:[],answers:[]};try{if(pendingHomeworkPageImage){if(!supabaseClient||!currentSession)throw new Error('ارفع صورة صفحة الواجب بعد تسجيل الدخول إلى الإنترنت.');const path=`homework/${homework.id}/page/${Date.now()}-${pendingHomeworkPageImage.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;homework.pageImagePath=await uploadHomeworkFile(pendingHomeworkPageImage,path);}db.homework.push(homework);$('hwTitle').value='';$('hwDue').value='';if($('hwPageNumber'))$('hwPageNumber').value='';if($('hwImage'))$('hwImage').value='';if($('hwImagePreview'))$('hwImagePreview').innerHTML='';removeHomeworkPageImage();pendingHomeworkImages=[];save();}catch(err){alert('تعذر إنشاء الواجب: '+(err.message||err));}}
 async function syncHomeworkQuestionsCloud(homework){
   if(!supabaseClient||!currentSession||!['admin','assistant'].includes(currentRole))return;
   const questions=Array.isArray(homework.questions)?homework.questions:[];
@@ -3951,7 +3947,7 @@ options('evalGroup',db.groups,'اختر المجموعة');
 if($('evalGroup')) $('evalGroup').value=db.groups.some(g=>String(g.id)===String(selectedEvaluationGroup))?selectedEvaluationGroup:'';
 updateEvaluationStudents();
 if($('evalStudent') && db.students.some(st=>String(st.id)===String(selectedEvaluationStudent)&&String(st.groupId)===String(selectedEvaluationGroup))) $('evalStudent').value=selectedEvaluationStudent;
-options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();options('noteStudent',db.students,'اختر الطالب');options('reportStudent',db.students,'اختر الطالب');options('hwGroup',db.groups,'اختر المجموعة');renderGroupPicker('main');renderGroupPicker('homework');options('remGroup',db.groups,'اختر المجموعة');
+options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();options('noteStudent',db.students,'اختر الطالب');options('reportStudent',db.students,'اختر الطالب');renderGroupPicker('main');renderGroupPicker('homework');options('remGroup',db.groups,'اختر المجموعة');
 const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();
 $('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" onclick="showGroupStudents('${g.id}')"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
 const evalTotals=db.evaluations.map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
