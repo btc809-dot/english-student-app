@@ -2311,6 +2311,13 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
   <section class="hw-manager-create"><h3>＋ إنشاء واجب جديد</h3><div class="formgrid"><label>المجموعة المستهدفة<select id="hwGroup"></select></label><label>عنوان الواجب<input id="hwTitle" placeholder="مثلاً: Unit 3 Workbook"></label><label>آخر موعد للتسليم<input id="hwDue" type="date"></label><label>رقم الصفحة (اختياري)<input id="hwPageNumber" type="text" placeholder="مثلاً: 35 أو 35–37"></label></div>
   <p class="hint">يمكنك كتابة رقم الصفحة أو تصوير صفحة الواجب وإرفاقها، بالإضافة إلى صور ورقة الواجب والأسئلة التفاعلية.</p><label style="display:block;margin:10px 0;color:var(--muted);font-size:13px">📷 صورة صفحة الواجب للطالب (اختياري)<input id="hwPageImage" type="file" accept="image/*" onchange="previewHomeworkPageImage(event)" style="display:block;margin-top:7px"></label><div id="hwPageImagePreview" style="margin:8px 0"></div><label style="display:block;margin:10px 0;color:var(--muted);font-size:13px">📎 صور ورقة الواجب (اختياري — يمكن اختيار عدة صور)<input id="hwImage" type="file" accept="image/*" multiple onchange="previewHomeworkImages(event)" style="display:block;margin-top:7px"></label><div id="hwImagePreview" style="margin:8px 0"></div>
   <button onclick="addHomework()">💾 إنشاء الواجب</button></section>
+  <section class="hw-manager-create" style="margin-top:14px"><h3>📥 استيراد واجب وحدة جاهز</h3>
+  <p class="hint">اختر ملف واجبات الوحدة اللي بعتهولك، وكل درس هيبقى واجب تفاعلي لوحده بالترتيب، وتنشره لمجموعاتك مرة واحدة. أسئلة تدريبات الدرس هنا، وأسئلة الـPractice في قسم الامتحانات.</p>
+  <div class="formgrid"><label>ملف الواجب<input id="hwImportFile" type="file" onchange="importHomeworkFile(this)"></label><label>آخر موعد للتسليم (اختياري)<input id="hwImportDue" type="date"></label></div>
+  <div id="hwImportReview" style="margin-top:10px"></div>
+  <h4 style="margin:14px 0 4px">المجموعات (اختر واحدة أو أكثر)</h4><div id="hwImportGroupPicker"></div>
+  <p id="hwImportSummary" class="hint"></p>
+  <button type="button" class="green" onclick="publishImportedHomework()">💾 نشر الواجب للمجموعات المختارة</button></section>
   <section><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#174d37">📋 الواجبات المنشورة</h3><span class="hint">اختر أي واجب لفتح لوحة إدارته</span></div>
   <div class="hw-manager-tools"><input id="hwSearch" type="search" placeholder="ابحث باسم الواجب أو المجموعة..." oninput="renderHomeworkManager()"><select id="hwFilter" onchange="renderHomeworkManager()"><option value="all">كل الواجبات</option><option value="open">قيد المتابعة</option><option value="late">انتهى موعدها</option><option value="done">مكتملة التسليم</option></select></div><div id="hwRows" class="hw-manager-list"></div></section>
   <section id="hwDetails" class="hw-detail-wrap"><div class="hw-empty">👆 اختر واجبًا من القائمة لعرض التسليمات والتصحيح وإدارة الحل النموذجي.</div></section>
@@ -3061,9 +3068,9 @@ async function addHomework(){if(!requireRole(['admin','assistant']))return;let t
 async function syncHomeworkQuestionsCloud(homework){
   if(!supabaseClient||!currentSession||!['admin','assistant'].includes(currentRole))return;
   const questions=Array.isArray(homework.questions)?homework.questions:[];
-  const rows=questions.map((q,i)=>({id:q.id,homework_id:homework.id,question_text:q.text,question_type:q.type==='essay'?'essay':'mcq',options:q.type==='mcq'?(q.options||[]):[],points:Number(q.points)||1,sort_order:i}));
+  const rows=questions.map((q,i)=>homeworkQuestionToRow(homework.id,q,i));
   if(rows.length){const {error}=await supabaseClient.from('homework_questions').upsert(rows,{onConflict:'id'});if(error)throw error;}
-  const keys=questions.filter(q=>q.type==='mcq').map(q=>({question_id:q.id,correct_index:Number(q.correct)}));
+  const keys=questions.filter(q=>examQuestionType(q)==='mcq'&&Number.isFinite(Number(q.correct))).map(q=>({question_id:q.id,correct_index:Number(q.correct)}));
   if(keys.length){const {error}=await supabaseClient.from('homework_question_keys').upsert(keys,{onConflict:'question_id'});if(error)throw error;}
   const {data:existing,error:readError}=await supabaseClient.from('homework_questions').select('id').eq('homework_id',homework.id);
   if(readError)throw readError;
@@ -3071,13 +3078,166 @@ async function syncHomeworkQuestionsCloud(homework){
   const removed=(existing||[]).filter(q=>!keep.has(q.id)).map(q=>q.id);
   if(removed.length){const {error}=await supabaseClient.from('homework_questions').delete().in('id',removed);if(error)throw error;}
 }
-function homeworkQuestionEditor(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions||=[];const mcq=h.questions.filter(q=>q.type==='mcq').length,essay=h.questions.filter(q=>q.type==='essay').length;$('hwQuestionEditor').innerHTML=`<h3>إعداد الأسئلة: ${esc(h.title)}</h3><p class="hint">أضف أسئلة اختيار من متعدد أو مقالية. الاختيار من متعدد يُصحح تلقائياً، والمقالي يحتاج مراجعة المدرس.</p>${(h.images|| (h.image?[h.image]:[])).map((src,i)=>`<div style="margin:8px 0"><img src="${src}" alt="صورة ورقة الواجب ${i+1}" style="max-width:100%;max-height:300px;border-radius:10px"><button class="red" onclick="removeHomeworkImage('${h.id}',${i})">🗑️ حذف الصورة</button></div>`).join('')}<div class="formgrid"><label>نوع السؤال<select id="hwQType" onchange="toggleHomeworkOptions()"><option value="mcq">اختيار من متعدد</option><option value="essay">مقالي</option></select></label><label style="grid-column:span 2">نص السؤال<input id="hwQText" placeholder="اكتب السؤال هنا"></label></div><div id="hwMcqFields" class="formgrid"><label>الخيار الأول<input id="hwOpt0"></label><label>الخيار الثاني<input id="hwOpt1"></label><label>الخيار الثالث<input id="hwOpt2"></label><label>الخيار الرابع<input id="hwOpt3"></label><label>الإجابة الصحيحة<select id="hwCorrect"><option value="0">الخيار الأول</option><option value="1">الخيار الثاني</option><option value="2">الخيار الثالث</option><option value="3">الخيار الرابع</option></select></label></div><button onclick="appendHomeworkQuestion('${h.id}')">+ إضافة السؤال</button> <button class="secondary" onclick="previewHomeworkQuiz('${h.id}')">معاينة الاختبار التفاعلي</button><div style="margin-top:12px">${h.questions.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.text)}</b><div class="hint">${q.type==='mcq'?'اختيار من متعدد':'سؤال مقالي'} — ${Number(q.points)||1} درجة</div><button class="red" onclick="removeHomeworkQuestion('${h.id}',${i})">حذف</button></div>`).join('')||'<p class="hint">لم تتم إضافة أسئلة بعد.</p>'}</div><h3>إجابات تحتاج مراجعة</h3>${(h.answers||[]).map(a=>`<div class="panel" style="padding:10px;margin:8px 0"><b>محاولة ${esc(new Date(a.date).toLocaleString('ar-EG'))}</b><p>الدرجة التلقائية: ${a.score} / ${a.max}</p>${(a.answers||[]).filter(x=>x.needsReview).map(x=>{const q=h.questions.find(z=>z.id===x.questionId);return q?`<div style="margin:8px 0"><b>${esc(q.text)}</b><p>${esc(x.answer||'—')}</p><label>درجة السؤال (من ${q.points||1}) <input id="essayGrade_${a.id}_${q.id}" type="number" min="0" max="${q.points||1}" step="0.5" value="${x.pointsAwarded??''}"></label><button class="green" onclick="saveEssayGrade('${h.id}','${a.id}','${q.id}')">حفظ التصحيح</button></div>`:''}).join('')}</div>`).join('')||'<p class="hint">لا توجد إجابات مسجلة بعد.</p>'}<div id="hwQuizPreview"></div>`;$('hwQuestionEditor').classList.remove('hidden')}
+
+/* Interactive homework: full question payload encoded in question_text (HWQ2:), no schema change. */
+let pendingHomeworkImport=null;
+function homeworkQuestionRich(q){
+  if(!q)return q;
+  const type=examQuestionType(q);
+  const rich={...q,type,q:String(q.q||q.text||''),text:String(q.q||q.text||''),points:examQuestionPoints(q),rich:true};
+  if(type==='mcq'){rich.options=Array.isArray(q.options)?q.options:[];rich.correct=Number(q.correct)||0;rich.a=q.a||rich.options[rich.correct]||''}
+  if(type==='fill'){rich.answer=String(q.answer??q.a??'');rich.a=rich.answer;rich.alternatives=Array.isArray(q.alternatives)?q.alternatives:[]}
+  if(type==='essay'){rich.answer=String(q.answer??q.a??'');rich.a=rich.answer}
+  if(type==='wordbox'){rich.text=String(q.text||q.passage||'');rich.words=Array.isArray(q.words)?q.words:[];rich.answers=Array.isArray(q.answers)?q.answers:[];rich.a=rich.answers.join(' / ')}
+  return rich;
+}
+function homeworkQuestionsRich(questions){return (questions||[]).map(q=>homeworkQuestionRich(q))}
+function isRichHomeworkQuestion(q){
+  return !!(q&&(q.rich||q.q||q.passage||['fill','wordbox'].includes(q.type)||(q.type==='essay'&&(q.answer||q.a))||(q.type==='mcq'&&Number.isFinite(Number(q.correct)))||(Array.isArray(q.alternatives)&&q.alternatives.length)));
+}
+function encodeHomeworkQuestionText(q){
+  if(!isRichHomeworkQuestion(q))return String(q?.text||q?.q||'');
+  const rich=homeworkQuestionRich(q);
+  const payload={v:2,type:rich.type,q:rich.q,points:rich.points};
+  if(rich.passage)payload.passage=String(rich.passage);
+  if(rich.type==='mcq'){payload.options=rich.options;payload.correct=rich.correct;payload.answer=rich.a}
+  else if(rich.type==='fill'){payload.answer=rich.answer;if(rich.alternatives.length)payload.alternatives=rich.alternatives}
+  else if(rich.type==='wordbox'){payload.text=rich.text;payload.words=rich.words;payload.answers=rich.answers}
+  else if(rich.type==='essay'&&rich.answer)payload.answer=rich.answer;
+  return 'HWQ2:'+JSON.stringify(payload);
+}
+function decodeHomeworkQuestionRow(row,correctIndex){
+  const text=String(row?.question_text??row?.text??'');
+  if(text.startsWith('HWQ2:')){
+    try{
+      const payload=JSON.parse(text.slice(5));
+      if(payload&&typeof payload==='object'&&payload.q){
+        const rich=homeworkQuestionRich({...payload,id:row.id});
+        return{...rich,homework_id:row.homework_id,question_type:rich.type==='mcq'?'mcq':'essay',sort_order:row.sort_order};
+      }
+    }catch(_){}
+  }
+  const type=row?.question_type||row?.type||'mcq';
+  const legacy={id:row?.id,homework_id:row?.homework_id,text,q:text,type,options:row?.options||[],points:Number(row?.points)||1,correct:correctIndex!==undefined?correctIndex:row?.correct,question_type:type,sort_order:row?.sort_order};
+  if(type==='mcq')legacy.a=(legacy.options||[])[Number(legacy.correct)]||'';
+  return legacy;
+}
+function homeworkQuestionToRow(homeworkId,q,i){
+  const type=examQuestionType(q);
+  return{id:q.id,homework_id:homeworkId,question_text:encodeHomeworkQuestionText(q),question_type:type==='mcq'?'mcq':'essay',options:type==='mcq'?(q.options||[]):[],points:examQuestionPoints(q),sort_order:i};
+}
+function homeworkQuestionAnswerLine(q){
+  const type=examQuestionType(q);
+  if(type==='wordbox')return 'صندوق الكلمات: '+esc((q.words||[]).join(' - '))+'\nالإجابات بالترتيب: '+esc((q.answers||[]).join(' / '));
+  if(type==='essay')return (q.answer||q.a)?'نموذج الإجابة: '+esc(q.answer||q.a):'مقالي — يصححه المدرس';
+  return 'الإجابة الصحيحة: '+esc(q.answer??q.a??((q.options||[])[Number(q.correct)]||''));
+}
+function homeworkLessonTitle(unitName,lesson){
+  return lessonExamTitle(unitName,lesson)+' - واجب';
+}
+function applyImportedHomework(data){
+  if(!requireRole(['admin','assistant']))return false;
+  let parsed=null;
+  if(data&&!Array.isArray(data)&&Array.isArray(data.lessons)){
+    const unitResult=normalizeImportedUnit(data);
+    if(!unitResult||!unitResult.unit||!unitResult.lessons.length){alert('الملف ده مش ملف واجب صحيح، اختر ملف واجبات الوحدة اللي بعتهولك');return false}
+    parsed={unit:unitResult.unit,lessons:unitResult.lessons,skipped:unitResult.skipped,totalQuestions:unitResult.totalQuestions};
+  }else{
+    let result;
+    try{result=normalizeImportedExamQuestions(data)}catch(_){alert('الملف ده مش ملف واجب صحيح، اختر ملف واجبات الوحدة اللي بعتهولك');return false}
+    if(!result.questions.length){alert('الملف ده مش ملف واجب صحيح، اختر ملف واجبات الوحدة اللي بعتهولك');return false}
+    const title=result.title||'واجب تفاعلي';
+    const max=Number.isFinite(result.max)&&result.max>0?result.max:result.questions.reduce((n,q)=>n+examQuestionPoints(q),0);
+    parsed={unit:title,single:true,lessons:[{label:'',title,order:1,max,questions:result.questions}],skipped:result.skipped,totalQuestions:result.questions.length};
+  }
+  pendingHomeworkImport=parsed;
+  renderHomeworkImportReview();
+  renderGroupPicker('homework');
+  updateHomeworkImportSummary();
+  alert('تم استيراد واجب «'+parsed.unit+'»: '+parsed.lessons.length+' درس، '+parsed.totalQuestions+' سؤال'+(parsed.skipped?'، وتم تخطي '+parsed.skipped+' سؤال/درس غير مكتمل':'')+'. راجع الدروس واختر المجموعات ثم انشر.');
+  return true;
+}
+async function importHomeworkFile(input){
+  const file=input.files?.[0];if(!file)return;
+  try{applyImportedHomework(JSON.parse(await file.text()))}
+  catch(_){alert('الملف ده مش ملف واجب صحيح، اختر ملف واجبات الوحدة اللي بعتهولك')}
+  input.value='';
+}
+function renderHomeworkImportReview(){
+  const host=$('hwImportReview');if(!host)return;
+  if(!pendingHomeworkImport){host.innerHTML='<p class="hint">لسه ما اخترتش ملف واجب.</p>';return}
+  host.innerHTML='<h4 style="margin:8px 0" dir="auto">📚 '+esc(pendingHomeworkImport.unit)+'</h4>'
+    +pendingHomeworkImport.lessons.map(l=>'<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">'+(pendingHomeworkImport.single?esc(l.title):'📘 Lesson '+esc(l.label))+'</b><p class="hint">'+l.questions.length+' شاشة · الدرجة النهائية '+esc(l.max)+' · '+esc(examQuestionTypesSummary(l.questions))+'</p></div>').join('');
+}
+function updateHomeworkImportSummary(){
+  const summary=$('hwImportSummary');if(!summary)return;
+  const groups=window.__examPickers?.homework?.selected?.size||0;
+  if(!pendingHomeworkImport){summary.textContent='اختر ملف الواجب الأول، وبعدين اختر المجموعات. اخترت '+groups+' مجموعة.';return}
+  const lessons=pendingHomeworkImport.lessons.length;
+  summary.textContent='سيتم نشر واجب «'+pendingHomeworkImport.unit+'»: '+lessons+' درس ('+pendingHomeworkImport.totalQuestions+' سؤال) لـ '+groups+' مجموعة'+(groups?' ('+lessons+' × '+groups+' = '+(lessons*groups)+' واجب)':'')+'. كل درس واجب لوحده بدرجته.';
+}
+function publishImportedHomework(){
+  if(!requireRole(['admin','assistant']))return false;
+  if(!pendingHomeworkImport)return alert('اختر ملف الواجب الأول');
+  const groupIds=[...(window.__examPickers?.homework?.selected||[])];
+  if(!groupIds.length)return alert('اختر مجموعة واحدة على الأقل');
+  const due=$('hwImportDue')?.value||'';
+  const titles=pendingHomeworkImport.lessons.map(l=>pendingHomeworkImport.single?l.title:homeworkLessonTitle(pendingHomeworkImport.unit,l));
+  const duplicateGroups=groupIds.filter(gid=>(db.homework||[]).some(h=>String(h.groupId)===String(gid)&&titles.some(t=>String(h.title||'').startsWith(t))));
+  if(duplicateGroups.length&&!confirm('الواجب ده منشور قبل كده لـ '+duplicateGroups.length+' من المجموعات المختارة. تنشر نسخة تانية؟'))return false;
+  let created=0;
+  groupIds.forEach(groupId=>{
+    pendingHomeworkImport.lessons.forEach((lesson,li)=>{
+      db.homework.push({
+        id:crypto.randomUUID(),
+        title:titles[li],
+        groupId,
+        due,
+        pageNumber:'',
+        pageImagePath:null,
+        done:[],
+        images:[],
+        image:'',
+        questions:cloneExamQuestions(lesson.questions).map(q=>homeworkQuestionRich(q)),
+        answers:[]
+      });
+      created++;
+    });
+  });
+  const unitName=pendingHomeworkImport.unit,lessonsCount=pendingHomeworkImport.lessons.length;
+  pendingHomeworkImport=null;
+  renderHomeworkImportReview();
+  updateHomeworkImportSummary();
+  save();
+  alert('تم نشر واجب «'+unitName+'»: '+lessonsCount+' درس × '+groupIds.length+' مجموعة = '+created+' واجب.');
+  return true;
+}
+
+function homeworkQuestionEditor(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions||=[];const mcq=h.questions.filter(q=>q.type==='mcq').length,essay=h.questions.filter(q=>q.type==='essay').length;$('hwQuestionEditor').innerHTML=`<h3>إعداد الأسئلة: ${esc(h.title)}</h3><p class="hint">أضف أسئلة اختيار من متعدد أو مقالية. الاختيار من متعدد يُصحح تلقائياً، والمقالي يحتاج مراجعة المدرس.</p>${(h.images|| (h.image?[h.image]:[])).map((src,i)=>`<div style="margin:8px 0"><img src="${src}" alt="صورة ورقة الواجب ${i+1}" style="max-width:100%;max-height:300px;border-radius:10px"><button class="red" onclick="removeHomeworkImage('${h.id}',${i})">🗑️ حذف الصورة</button></div>`).join('')}<div class="formgrid"><label>نوع السؤال<select id="hwQType" onchange="toggleHomeworkOptions()"><option value="mcq">اختيار من متعدد</option><option value="essay">مقالي</option></select></label><label style="grid-column:span 2">نص السؤال<input id="hwQText" placeholder="اكتب السؤال هنا"></label></div><div id="hwMcqFields" class="formgrid"><label>الخيار الأول<input id="hwOpt0"></label><label>الخيار الثاني<input id="hwOpt1"></label><label>الخيار الثالث<input id="hwOpt2"></label><label>الخيار الرابع<input id="hwOpt3"></label><label>الإجابة الصحيحة<select id="hwCorrect"><option value="0">الخيار الأول</option><option value="1">الخيار الثاني</option><option value="2">الخيار الثالث</option><option value="3">الخيار الرابع</option></select></label></div><button onclick="appendHomeworkQuestion('${h.id}')">+ إضافة السؤال</button> <button class="secondary" onclick="previewHomeworkQuiz('${h.id}')">معاينة الاختبار التفاعلي</button><div style="margin-top:12px">${h.questions.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line" dir="auto">${i+1}. ${renderExamRichText(q.q||q.text||'')}</b><div class="hint">${esc(examQuestionTypeLabel(q))} — ${examQuestionPoints(q)} درجة${q.passage?' · 📖 معه قطعة للقراءة':''}</div><p class="hint" style="white-space:pre-line" dir="auto">${homeworkQuestionAnswerLine(q)}</p><button class="red" onclick="removeHomeworkQuestion('${h.id}',${i})">حذف</button></div>`).join('')||'<p class="hint">لم تتم إضافة أسئلة بعد.</p>'}</div><h3>إجابات تحتاج مراجعة</h3>${(h.answers||[]).map(a=>`<div class="panel" style="padding:10px;margin:8px 0"><b>محاولة ${esc(new Date(a.date).toLocaleString('ar-EG'))}</b><p>الدرجة التلقائية: ${a.score} / ${a.max}</p>${(a.answers||[]).filter(x=>x.needsReview).map(x=>{const q=h.questions.find(z=>z.id===x.questionId);return q?`<div style="margin:8px 0"><b>${esc(q.q||q.text||'')}</b><p>${esc(x.answer||'—')}</p><label>درجة السؤال (من ${q.points||1}) <input id="essayGrade_${a.id}_${q.id}" type="number" min="0" max="${q.points||1}" step="0.5" value="${x.pointsAwarded??''}"></label><button class="green" onclick="saveEssayGrade('${h.id}','${a.id}','${q.id}')">حفظ التصحيح</button></div>`:''}).join('')}</div>`).join('')||'<p class="hint">لا توجد إجابات مسجلة بعد.</p>'}<div id="hwQuizPreview"></div>`;$('hwQuestionEditor').classList.remove('hidden')}
 function removeHomeworkImage(homeworkId,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId);if(!h)return;if(!confirm('حذف صورة الواجب؟'))return;h.images=Array.isArray(h.images)?h.images:((h.image?[h.image]:[]));h.images.splice(index,1);h.image=h.images[0]||'';try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){return alert('تعذر حفظ التغيير محلياً: '+(err.message||err));}homeworkQuestionEditor(homeworkId);}
 function toggleHomeworkOptions(){const isMcq=$('hwQType').value==='mcq';$('hwMcqFields').classList.toggle('hidden',!isMcq)}
 async function appendHomeworkQuestion(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;const text=$('hwQText').value.trim(),type=$('hwQType').value;if(!text)return alert('اكتب نص السؤال');let q={id:crypto.randomUUID(),text,type,points:1};if(type==='mcq'){const options=[0,1,2,3].map(i=>$('hwOpt'+i).value.trim());if(options.some(x=>!x))return alert('اكتب الاختيارات الأربعة');q.options=options;q.correct=Number($('hwCorrect').value)}h.questions||=[];h.questions.push(q);try{localStorage.setItem(KEY,JSON.stringify(db));if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ السؤال سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
 function saveEssayGrade(homeworkId,answerId,questionId){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId),a=h?.answers?.find(x=>x.id===answerId),q=h?.questions?.find(x=>x.id===questionId);if(!a||!q)return;const input=$('essayGrade_'+answerId+'_'+questionId),grade=Number(input.value);if(input.value===''||!Number.isFinite(grade)||grade<0||grade>Number(q.points||1))return alert('أدخل درجة صحيحة ضمن درجة السؤال');const item=a.answers.find(x=>x.questionId===questionId);if(!item)return;item.pointsAwarded=grade;item.needsReview=false;a.score=(a.answers||[]).reduce((sum,x)=>sum+(x.correct?(Number(h.questions.find(z=>z.id===x.questionId)?.points)||1):Number(x.pointsAwarded)||0),0);try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){return alert('تعذر حفظ التصحيح محلياً: '+(err.message||err));}alert('تم حفظ تصحيح السؤال المقالي');homeworkQuestionEditor(homeworkId)}
 async function removeHomeworkQuestion(id,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions.splice(index,1);try{localStorage.setItem(KEY,JSON.stringify(db));if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ التغيير سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
-function previewHomeworkQuiz(id){const h=db.homework.find(x=>x.id===id);if(!h||!h.questions?.length)return alert('أضف سؤالاً واحداً على الأقل');const host=$('hwQuizPreview');host.innerHTML=`<div class="panel"><h3>معاينة الاختبار: ${esc(h.title)}</h3>${h.questions.map((q,i)=>`<div style="margin:14px 0"><b>${i+1}. ${esc(q.text)} (${q.points||1} درجة)</b>${q.type==='mcq'?q.options.map((o,j)=>`<label style="display:block;margin:8px"><input type="radio" name="hwAns${i}" value="${j}"> ${esc(o)}</label>`).join(''):`<textarea id="hwEssay${i}" rows="3" placeholder="اكتب إجابتك المقالية" style="width:100%;margin-top:8px"></textarea>`}</div>`).join('')}<button onclick="gradeHomeworkPreview('${h.id}')">تسليم الإجابات وحساب الدرجة</button><div id="hwQuizResult" style="margin-top:12px"></div></div>`;host.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function previewHomeworkQuiz(id){
+  if(!requireRole(['admin','assistant']))return;
+  const h=db.homework.find(x=>x.id===id);
+  if(!h||!h.questions?.length)return alert('أضف سؤالاً واحداً على الأقل');
+  const host=$('hwQuizPreview');if(!host)return;
+  const qs=homeworkQuestionsRich(h.questions);
+  const max=qs.reduce((n,q)=>n+examQuestionPoints(q),0);
+  const previewId='hwpreview:'+id;
+  window.__homeworkPlayerExams=window.__homeworkPlayerExams||{};
+  window.__homeworkPlayerQuestions=window.__homeworkPlayerQuestions||{};
+  window.__examPreviewState=window.__examPreviewState||{};
+  window.__homeworkPlayerExams[previewId]={id:previewId,realId:id,title:h.title,max_score:max};
+  window.__homeworkPlayerQuestions[previewId]=qs.map((q,i)=>({...q,examId:previewId,order:i}));
+  delete window.__examPreviewState[previewId];
+  const st=studentExamState(previewId);st.started=true;
+  host.innerHTML=SEXAM_STYLE+`<article class="panel sexam-card"><h3 dir="auto">📝 ${esc(h.title)}</h3><p><span class="seexam-badge essay">👁️ معاينة كطالب</span></p><p class="hint">دي معاينة بس زي ما الطالب هيشوف الواجب بالظبط، ومفيش حاجة هتتسجل.</p><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(max)}</p><div id="hwQuizPreviewBody" style="margin-top:12px"></div></article>`;
+  renderStudentExamPlayer(previewId);
+  host.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
 function gradeHomeworkPreview(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;let score=0,max=0,essays=0;const answers=[];h.questions.forEach((q,i)=>{max+=Number(q.points)||1;if(q.type==='mcq'){const selected=document.querySelector(`input[name="hwAns${i}"]:checked`);const val=selected?Number(selected.value):-1;const ok=val===Number(q.correct);if(ok)score+=Number(q.points)||1;answers.push({questionId:q.id,answer:val,correct:ok})}else{const answer=$('hwEssay'+i)?.value||'';essays++;answers.push({questionId:q.id,answer,needsReview:true,pointsAwarded:null})}});h.answers||=[];h.answers.push({id:crypto.randomUUID(),date:new Date().toISOString(),score,max,answers});localStorage.setItem(KEY,JSON.stringify(db));$('hwQuizResult').innerHTML=`<b>الدرجة المبدئية: ${score} من ${max}</b><p class="hint">عدد الأسئلة المقالية التي تنتظر مراجعة المدرس: ${essays}. هذه معاينة محلية وليست تسليماً من حساب طالب.</p>`}
 let homeworkManagerFilter='all';
 function renderHomeworkManager(){
@@ -3347,8 +3507,8 @@ async function importExamQuestionsFile(input){
   input.value='';
 }
 /* Multi-group publishing: one exam copy per group (same DB model), picker with search/stage chips. */
-window.__examPickers=window.__examPickers||{main:{selected:new Set(),search:'',exclude:new Set()},other:{selected:new Set(),search:'',exclude:new Set(),examId:null}};
-function examPickerHost(ctx){return $(ctx==='main'?'examGroupPicker':'examPublishPicker')}
+window.__examPickers=window.__examPickers||{main:{selected:new Set(),search:'',exclude:new Set()},other:{selected:new Set(),search:'',exclude:new Set(),examId:null},homework:{selected:new Set(),search:'',exclude:new Set()}};window.__examPickers.homework=window.__examPickers.homework||{selected:new Set(),search:'',exclude:new Set()};
+function examPickerHost(ctx){return $(ctx==='main'?'examGroupPicker':ctx==='homework'?'hwImportGroupPicker':'examPublishPicker')}
 function examPickerAvailableGroups(ctx){const st=window.__examPickers[ctx];return (db.groups||[]).filter(g=>!st.exclude.has(String(g.id)))}
 function examPickerFilteredGroups(ctx){const st=window.__examPickers[ctx];const q=String(st.search||'').trim().toLowerCase();const groups=examPickerAvailableGroups(ctx);if(!q)return groups;return groups.filter(g=>[g.name,g.stage,g.time].some(v=>String(v||'').toLowerCase().includes(q)))}
 function renderGroupPicker(ctx){
@@ -3385,6 +3545,7 @@ function updateGroupPicker(ctx){
   const counter=$('examPickerCounter_'+ctx);
   if(counter)counter.textContent='اخترت '+st.selected.size+' مجموعة';
   if(ctx==='main')updateExamPublishSummary();
+  if(ctx==='homework'&&typeof updateHomeworkImportSummary==='function')updateHomeworkImportSummary();
 }
 function groupPickerSearch(ctx,value){window.__examPickers[ctx].search=value;updateGroupPicker(ctx)}
 function toggleGroupPick(ctx,id,checked){const st=window.__examPickers[ctx];if(checked)st.selected.add(String(id));else st.selected.delete(String(id));updateGroupPicker(ctx)}
@@ -3781,7 +3942,7 @@ options('evalGroup',db.groups,'اختر المجموعة');
 if($('evalGroup')) $('evalGroup').value=db.groups.some(g=>String(g.id)===String(selectedEvaluationGroup))?selectedEvaluationGroup:'';
 updateEvaluationStudents();
 if($('evalStudent') && db.students.some(st=>String(st.id)===String(selectedEvaluationStudent)&&String(st.groupId)===String(selectedEvaluationGroup))) $('evalStudent').value=selectedEvaluationStudent;
-options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();options('noteStudent',db.students,'اختر الطالب');options('reportStudent',db.students,'اختر الطالب');options('hwGroup',db.groups,'اختر المجموعة');renderGroupPicker('main');options('remGroup',db.groups,'اختر المجموعة');
+options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();options('noteStudent',db.students,'اختر الطالب');options('reportStudent',db.students,'اختر الطالب');options('hwGroup',db.groups,'اختر المجموعة');renderGroupPicker('main');renderGroupPicker('homework');options('remGroup',db.groups,'اختر المجموعة');
 const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();
 $('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" onclick="showGroupStudents('${g.id}')"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
 const evalTotals=db.evaluations.map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
@@ -4879,10 +5040,22 @@ async function saveHomeworkCorrection(homeworkId,studentId){
 }
 function renderStaffQuizAnswers(homeworkId,studentId,quizAnswers){
   const row=(quizAnswers||[]).find(a=>a.student_id===studentId);if(!row||!Array.isArray(row.answers))return '';
-  const h=(db.homework||[]).find(x=>x.id===homeworkId);const questions=h?.questions||[];
+  const h=(db.homework||[]).find(x=>x.id===homeworkId);const questions=homeworkQuestionsRich(h?.questions||[]);
+  const meta=row.answers.find(a=>a&&a.questionId==='__meta__');
   let autoScore=0,autoMax=0,essayCount=0;
-  const answerHtml=row.answers.map(a=>{const q=questions.find(z=>z.id===a.questionId);if(!q)return '';const answer=q.type==='mcq'?(q.options?.[Number(a.answerIndex)]||'—'):(a.answerText||'—');let mark='';if(q.type==='mcq'){const pts=Number(q.points)||1;autoMax+=pts;if(Number(a.answerIndex)===Number(q.correct)){autoScore+=pts;mark=' ✓ إجابة صحيحة';}else mark=' ✗ إجابة غير صحيحة';}else{essayCount++;}return '<div class="panel" style="padding:8px;margin:6px 0"><b>'+esc(q.text)+'</b><p>'+esc(answer)+esc(mark)+'</p></div>';}).join('');
-  return '<div class="panel" style="padding:9px;margin:8px 0;background:#f5faf7"><b>التصحيح الآلي للاختيار من متعدد: '+autoScore+' من '+autoMax+'</b><p class="hint">الأسئلة المقالية التي تحتاج مراجعة: '+essayCount+'</p></div>'+answerHtml;
+  const answerHtml=row.answers.filter(a=>a&&a.questionId!=='__meta__').map(a=>{
+    const q=questions.find(z=>z.id===a.questionId);if(!q)return '';
+    const type=examQuestionType(q),pts=examQuestionPoints(q);
+    const answer=a.answer??(type==='mcq'?(q.options?.[Number(a.answerIndex)]||'—'):(a.answerText||'—'));
+    let mark='';
+    if(typeof a.correct==='boolean'){autoMax+=pts;if(a.correct)autoScore+=Number(a.pointsEarned??pts)||0;else autoScore+=Number(a.pointsEarned)||0;mark=a.correct?' ✓ إجابة صحيحة':' ✗ إجابة غير صحيحة';}
+    else if(type==='mcq'){autoMax+=pts;if(Number(a.answerIndex)===Number(q.correct)){autoScore+=pts;mark=' ✓ إجابة صحيحة';}else mark=' ✗ إجابة غير صحيحة';}
+    else essayCount++;
+    return '<div class="panel" style="padding:8px;margin:6px 0"><b dir="auto">'+esc(q.q||q.text||'')+'</b><p class="hint">'+esc(examQuestionTypeLabel(q))+'</p><p dir="auto">'+esc(answer)+esc(mark)+'</p></div>';
+  }).join('');
+  const score=meta&&Number.isFinite(Number(meta.score))?Number(meta.score):Math.round(autoScore*100)/100;
+  const max=meta&&Number.isFinite(Number(meta.max))?Number(meta.max):autoMax;
+  return '<div class="panel" style="padding:9px;margin:8px 0;background:#f5faf7"><b>التصحيح الآلي: '+esc(score)+' من '+esc(max)+'</b>'+(essayCount?'<p class="hint">الأسئلة المقالية التي تحتاج مراجعة: '+essayCount+'</p>':'')+'</div>'+answerHtml;
 }
 async function renderHomeworkSubmissions(homeworkId){
   const host=$('hwSubmissionReview');if(!host)return;host.innerHTML='<p class="hint">جارٍ تحميل تسليمات الطلاب...</p>';
@@ -5375,20 +5548,201 @@ async function handleStudentProfilePhoto(event){
   catch(err){alert('تعذر حفظ الصورة: '+(err.message||err));console.error(err);}
   finally{event.target.value='';}
 }
-function renderStudentHomeworkQuiz(homeworkId){
-  const qs=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId);
-  if(!qs.length)return '';
+function homeworkPlayerId(homeworkId){return 'hw:'+homeworkId}
+function registerHomeworkPlayer(homeworkId,title,qs){
+  const pid=homeworkPlayerId(homeworkId);
+  const max=qs.reduce((n,q)=>n+examQuestionPoints(q),0);
+  window.__homeworkPlayerExams=window.__homeworkPlayerExams||{};
+  window.__homeworkPlayerQuestions=window.__homeworkPlayerQuestions||{};
+  window.__homeworkPlayerExams[pid]={id:pid,realId:homeworkId,title:title||'واجب',max_score:max};
+  window.__homeworkPlayerQuestions[pid]=qs.map((q,i)=>({...q,examId:pid,order:i}));
+  return{pid,max};
+}
+function studentHomeworkSavedResult(homeworkId,qs){
   const saved=(window.__studentHomeworkAnswers||[]).find(a=>a.homework_id===homeworkId);
-  if(saved)return `<div class="student-homework-images"><b>📝 إجابات الاختبار:</b><p class="hint">تم إرسال إجاباتك بتاريخ ${esc(new Date(saved.submitted_at).toLocaleString('ar-EG'))}.</p><p class="hint">يمكنك متابعة الدرجة وملاحظات المدرس بعد التصحيح.</p></div>`;
-  return `<div class="student-homework-images"><h4>🧠 الاختبار التفاعلي</h4>${qs.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.question_text)} (${Number(q.points)||1} درجة)</b>${q.question_type==='mcq'?(q.options||[]).map((o,j)=>`<label style="display:block;margin:8px"><input type="radio" name="studentHw_${q.id}" value="${j}"> ${esc(o)}</label>`).join(''):`<textarea id="studentHw_${q.id}" rows="3" placeholder="اكتب إجابتك هنا" style="width:100%;margin-top:8px"></textarea>`}</div>`).join('')}<button class="green" onclick="submitStudentHomeworkAnswers('${homeworkId}')">إرسال إجابات الاختبار</button></div>`;
+  if(!saved)return null;
+  const answers=Array.isArray(saved.answers)?saved.answers:[];
+  const meta=answers.find(a=>a&&a.questionId==='__meta__');
+  const graded=answers.filter(a=>a&&a.questionId!=='__meta__'&&typeof a.correct==='boolean');
+  if(!meta&&!graded.length)return{saved,legacy:true,answers};
+  const max=meta&&Number.isFinite(Number(meta.max))?Number(meta.max):qs.reduce((n,q)=>n+examQuestionPoints(q),0);
+  const score=meta&&Number.isFinite(Number(meta.score))?Number(meta.score):Math.round(graded.reduce((n,a)=>n+(Number(a.pointsEarned)||0),0)*100)/100;
+  return{saved,legacy:false,answers:answers.filter(a=>a&&a.questionId!=='__meta__'),score,max};
 }
+function toggleStudentHomeworkReview(homeworkId){
+  window.__studentHomeworkReviewOpen=window.__studentHomeworkReviewOpen||{};
+  window.__studentHomeworkReviewOpen[homeworkId]=!window.__studentHomeworkReviewOpen[homeworkId];
+  renderStudentHomeworkList();
+}
+function startStudentHomework(homeworkId){
+  const pid=homeworkPlayerId(homeworkId);
+  const st=studentExamState(pid);st.started=true;
+  const body=examPlayerBody(pid);
+  if(body)body.classList.remove('hidden');
+  renderStudentExamPlayer(pid);
+}
+function renderStudentHomeworkQuiz(homeworkId,title){
+  const rows=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  if(!rows.length)return '';
+  const qs=rows.map(row=>decodeHomeworkQuestionRow(row));
+  const{pid,max}=registerHomeworkPlayer(homeworkId,title,qs);
+  const result=studentHomeworkSavedResult(homeworkId,qs);
+  if(result){
+    clearStudentExamProgress(pid);
+    if(window.__studentExamState)delete window.__studentExamState[pid];
+    if(result.legacy)return `<div class="student-homework-images"><b>📝 إجابات الاختبار:</b><p class="hint">تم إرسال إجاباتك بتاريخ ${esc(new Date(result.saved.submitted_at).toLocaleString('ar-EG'))}.</p><p class="hint">يمكنك متابعة الدرجة وملاحظات المدرس بعد التصحيح.</p></div>`;
+    const reviewOpen=!!(window.__studentHomeworkReviewOpen||{})[homeworkId];
+    const exam={id:pid,title:title||'واجب',max_score:result.max};
+    return SEXAM_STYLE+`<div class="student-homework-images"><p><b>⭐ نتيجتك: ${esc(result.score)} / ${esc(result.max)}</b></p><p class="hint">تم تسليم هذا الواجب وتصحيحه تلقائيًا. راجع إجاباتك عشان تعرف الصح والغلط.</p><button type="button" class="secondary" onclick="toggleStudentHomeworkReview('${homeworkId}')">${reviewOpen?'🙈 إخفاء المراجعة':'🔍 راجع إجاباتك'}</button>${reviewOpen?studentExamReviewHtml(exam,{score:result.score,answers:result.answers},qs):''}</div>`;
+  }
+  const hasLegacyMcq=rows.some(r=>!String(r.question_text||'').startsWith('HWQ2:')&&r.question_type==='mcq');
+  if(hasLegacyMcq){
+    return `<div class="student-homework-images"><h4>🧠 الاختبار التفاعلي</h4>${rows.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(q.question_text)} (${Number(q.points)||1} درجة)</b>${q.question_type==='mcq'?(q.options||[]).map((o,j)=>`<label style="display:block;margin:8px"><input type="radio" name="studentHw_${q.id}" value="${j}"> ${esc(o)}</label>`).join(''):`<textarea id="studentHw_${q.id}" rows="3" placeholder="اكتب إجابتك هنا" style="width:100%;margin-top:8px"></textarea>`}</div>`).join('')}<button class="green" onclick="submitStudentHomeworkAnswers('${homeworkId}')">إرسال إجابات الاختبار</button></div>`;
+  }
+  const st=studentExamState(pid);
+  const answered=studentExamAnsweredCount(pid,qs);
+  return SEXAM_STYLE+`<div class="student-homework-images"><h4>🧠 الواجب التفاعلي</h4><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(max)} · التصحيح فوري بعد التسليم، والمقالي بيتصحح على نموذج الإجابة</p><button type="button" class="green" onclick="startStudentHomework('${homeworkId}')">${answered?'▶️ أكمل الواجب (أجبت عن '+answered+' من '+qs.length+')':'▶️ بدء الواجب'}</button><div id="studentHomeworkBody_${homeworkId}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></div>`;
+}
+let studentHomeworkSubmitting=false;
 async function submitStudentHomeworkAnswers(homeworkId){
-  const qs=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId);if(!qs.length)return;
+  if(studentHomeworkSubmitting)return;
+  const rows=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+  if(!rows.length)return;
   if((window.__studentHomeworkAnswers||[]).some(a=>a.homework_id===homeworkId))return alert('تم إرسال إجابات هذا الواجب بالفعل.');
-  const answers=[];
-  for(const q of qs){if(q.question_type==='mcq'){const selected=document.querySelector(`input[name="studentHw_${q.id}"]:checked`);if(!selected)return alert('أجب عن جميع أسئلة الاختيار من متعدد قبل الإرسال.');answers.push({questionId:q.id,answerIndex:Number(selected.value)});}else{const value=$('studentHw_'+q.id)?.value?.trim()||'';if(!value)return alert('أجب عن جميع الأسئلة المقالية قبل الإرسال.');answers.push({questionId:q.id,answerText:value});}}
-  try{const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers,submitted_at:new Date().toISOString()};const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];await openStudentPortal({student_id:studentPortalStudentId,must_change_password:false},'homework');alert('تم إرسال إجاباتك بنجاح.');}catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
+  const hasLegacyMcq=rows.some(r=>!String(r.question_text||'').startsWith('HWQ2:')&&r.question_type==='mcq');
+  if(hasLegacyMcq){
+    const legacyAnswers=[];
+    for(const q of rows){
+      if(q.question_type==='mcq'){const selected=document.querySelector(`input[name="studentHw_${q.id}"]:checked`);if(!selected)return alert('أجب عن جميع أسئلة الاختيار من متعدد قبل الإرسال.');legacyAnswers.push({questionId:q.id,answerIndex:Number(selected.value)});}
+      else{const value=$('studentHw_'+q.id)?.value?.trim()||'';if(!value)return alert('أجب عن جميع الأسئلة المقالية قبل الإرسال.');legacyAnswers.push({questionId:q.id,answerText:value});}
+    }
+    try{
+      const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers:legacyAnswers,submitted_at:new Date().toISOString()};
+      const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;
+      const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};
+      const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;
+      window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];
+      window.__studentHomeworkSubmissions=[...(window.__studentHomeworkSubmissions||[]).filter(x=>x.homework_id!==homeworkId),{homework_id:homeworkId,submitted:true,submitted_at:row.submitted_at}];
+      renderStudentHomeworkList();
+      alert('تم إرسال إجاباتك بنجاح.');
+    }catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
+    return;
+  }
+  const qs=rows.map(row=>decodeHomeworkQuestionRow(row));
+  const title=(window.__studentHomeworkRows||[]).find(x=>x.id===homeworkId)?.title||'واجب';
+  const{pid,max}=registerHomeworkPlayer(homeworkId,title,qs);
+  captureCurrentStudentExamAnswer(pid);
+  const st=studentExamState(pid);
+  const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
+  if(firstMissing!==-1){
+    st.index=firstMissing;st.showPassage=true;st.started=true;
+    const body=examPlayerBody(pid);if(body)body.classList.remove('hidden');
+    renderStudentExamPlayer(pid);
+    return alert('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+  }
+  const graded=gradeExamAnswers(qs,st);
+  const score=Math.round(graded.earned*100)/100;
+  const answers=graded.answers.map((a,i)=>{
+    const q=qs[i],type=examQuestionType(q),pts=examQuestionPoints(q);
+    let pointsEarned=0;
+    if(type==='wordbox'){const total=Array.isArray(q.answers)?q.answers.length:0;pointsEarned=total?Math.round(pts*wordboxCorrectCount(q,a.blanks||[])/total*100)/100:0;}
+    else if(a.correct===true)pointsEarned=pts;
+    const entry={...a,points:pts,pointsEarned};
+    if(type==='mcq')entry.answerIndex=Number(st.answers[i]);
+    else entry.answerText=String(st.answers[i]??a.answer??'');
+    return entry;
+  });
+  answers.push({questionId:'__meta__',score,max,correctCount:answers.filter(a=>a.correct===true).length,totalQuestions:qs.length});
+  studentHomeworkSubmitting=true;
+  try{
+    const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers,submitted_at:new Date().toISOString()};
+    const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;
+    const submission={id:stableId(homeworkId+':'+studentPortalStudentId),homework_id:homeworkId,student_id:studentPortalStudentId,submitted:true,submitted_at:row.submitted_at};
+    const {error:submissionError}=await supabaseClient.from('homework_submissions').upsert(submission,{onConflict:'id'});if(submissionError)throw submissionError;
+    window.__studentHomeworkAnswers=[...(window.__studentHomeworkAnswers||[]),row];
+    window.__studentHomeworkSubmissions=[...(window.__studentHomeworkSubmissions||[]).filter(x=>x.homework_id!==homeworkId),{homework_id:homeworkId,submitted:true,submitted_at:row.submitted_at}];
+    window.__studentHomeworkReviewOpen=window.__studentHomeworkReviewOpen||{};window.__studentHomeworkReviewOpen[homeworkId]=true;
+    if(window.__studentExamState)delete window.__studentExamState[pid];
+    clearStudentExamProgress(pid);
+    renderStudentHomeworkList();
+    alert(graded.essayCount?`تم التسليم. نتيجتك الحالية: ${score} من ${max}. فيه أسئلة مقالية من غير نموذج إجابة في انتظار تصحيح المدرس.`:`تم التسليم والتصحيح تلقائيًا. نتيجتك: ${score} من ${max}`);
+  }catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
+  finally{studentHomeworkSubmitting=false}
 }
+function parseHomeworkUnitTitle(title){
+  const text=String(title||'').trim();
+  const m=text.match(/^(.*?)\s*-\s*Lesson\s+(.+?)\s*-\s*واجب\s*$/i)||text.match(/^(.*?)\s*-\s*الدرس\s+(.+?)\s*-\s*واجب\s*$/);
+  if(!m||!m[1].trim()||!m[2].trim())return null;
+  const label=m[2].trim(),num=label.match(/\d+/);
+  return{unit:m[1].trim(),lessonLabel:label,order:num?Number(num[0]):999};
+}
+function toggleStudentHomeworkUnit(encodedKey,defaultOpen){
+  const key=decodeURIComponent(encodedKey);
+  window.__studentHomeworkUnitOpen=window.__studentHomeworkUnitOpen||{};
+  const current=key in window.__studentHomeworkUnitOpen?window.__studentHomeworkUnitOpen[key]:!!defaultOpen;
+  window.__studentHomeworkUnitOpen[key]=!current;
+  renderStudentHomeworkList();
+}
+function studentHomeworkCardHtml(x,submissionMap){
+  const sub=submissionMap.get(x.id),corrected=sub?.grade!==null&&sub?.grade!==undefined,submitted=!!sub?.submitted||(window.__studentHomeworkAnswers||[]).some(a=>a.homework_id===x.id);
+  const todayISO=localDateISO();
+  const overdue=!corrected&&!submitted&&x.due_date&&x.due_date<todayISO;
+  const status=corrected?'تم التصحيح':submitted?'تم التسليم':overdue?'متأخر — لم يُسلّم':'مطلوب';
+  const badgeClass=corrected?'corrected':submitted?'submitted':overdue?'late':'pending';
+  const parsed=parseHomeworkUnitTitle(x.title);
+  const heading=parsed?'📘 Lesson '+esc(parsed.lessonLabel)+' — واجب':'📝 '+esc(x.title);
+  const formatDate=(date)=>{if(!date)return 'غير محدد';const parts=String(date).split('-').map(Number);return parts.length===3&&parts.every(Number.isFinite)?new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(new Date(parts[0],parts[1]-1,parts[2],12)):String(date)};
+  return `<article class="student-homework-card"><div class="student-homework-card-top"><h3 dir="auto">${heading}</h3><span class="student-homework-badge ${badgeClass}">${corrected?'✓':submitted?'↑':overdue?'!':'•'} ${status}</span></div><div class="student-homework-meta"><span>📅 موعد التسليم: ${esc(formatDate(x.due_date))}</span>${x.page_number?`<span>📖 رقم الصفحة: ${esc(x.page_number)}</span>`:''}${x.due_date?`<span>🗓️ ${esc(new Intl.DateTimeFormat('ar-EG',{weekday:'long'}).format(new Date(x.due_date+'T12:00:00')))}</span>`:''}</div>
+    ${x.page_image_path?`<div class="student-homework-images"><b>📷 صفحة الواجب من المدرس:</b><p><a href="#" onclick="openHomeworkFile('${esc(x.page_image_path)}');return false">عرض صورة صفحة الواجب</a></p></div>`:''}
+    ${sub?.grade!==null&&sub?.grade!==undefined?`<div class="student-homework-grade"><b>⭐ درجتك: ${esc(sub.grade)}</b></div>`:''}
+    ${sub?.teacher_note?`<p><b>💬 ملاحظات المدرس:</b> ${esc(sub.teacher_note)}</p>`:''}
+    ${renderStudentHomeworkQuiz(x.id,x.title)}
+    ${sub?.submission_image_path?`<div class="student-homework-images"><b>📷 صور الحل المرفوعة:</b>${homeworkSubmissionPaths(sub.submission_image_path).map((path,i)=>`<div style="margin:6px 0"><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">عرض الصورة ${i+1}</a>${!corrected?` <button class="red" onclick="deleteStudentHomeworkImage('${x.id}','${esc(path)}')">🗑️ حذف الصورة</button>`:''}</div>`).join('')}</div>`:''}
+    ${!corrected?`<label class="student-homework-upload">📤 ${submitted?'إضافة صور جديدة دون حذف الصور السابقة':'ارفع صور الحل (يمكن اختيار أكثر من صورة)'}<input type="file" accept="image/*" multiple onchange="submitHomeworkPhoto('${x.id}',this)"></label>`:''}
+    ${corrected&&homeworkSubmissionPaths(x.solution_image_path).length?`<div style="margin-top:8px"><b>📘 الحل النموذجي</b>${homeworkSubmissionPaths(x.solution_image_path).map((path,i)=>`<p><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">مشاهدة صورة الحل ${i+1}</a></p>`).join('')}</div>`:(!corrected&&homeworkSubmissionPaths(x.solution_image_path).length?'<p class="hint" style="margin-top:8px">🔒 الحل النموذجي سيظهر بعد أن يقيّم المعلم الواجب.</p>':'')}
+  </article>`;
+}
+function renderStudentHomeworkList(){
+  const host=$('studentHomeworkRows');if(!host)return;
+  const homeworkRows=window.__studentHomeworkRows||[];
+  const submissions=window.__studentHomeworkSubmissions||[];
+  const submissionMap=new Map(submissions.map(x=>[x.homework_id,x]));
+  const answeredIds=new Set((window.__studentHomeworkAnswers||[]).map(a=>a.homework_id));
+  const isSubmitted=x=>!!submissionMap.get(x.id)?.submitted||answeredIds.has(x.id);
+  const hwCountPending=homeworkRows.filter(x=>!isSubmitted(x)&&!submissionMap.get(x.id)?.corrected_at).length;
+  const hwCountSubmitted=homeworkRows.filter(x=>isSubmitted(x)&&!submissionMap.get(x.id)?.corrected_at).length;
+  const hwCountCorrected=homeworkRows.filter(x=>!!submissionMap.get(x.id)?.corrected_at).length;
+  if(!homeworkRows.length){host.innerHTML='<div class="student-homework-empty">🎉 لا توجد واجبات مسجلة لمجموعتك حاليًا.</div>';return}
+  const units=new Map(),others=[];
+  homeworkRows.forEach((x,idx)=>{
+    const parsed=parseHomeworkUnitTitle(x.title);
+    if(!parsed){others.push(x);return}
+    if(!units.has(parsed.unit))units.set(parsed.unit,{unit:parsed.unit,firstSeen:idx,lessons:[]});
+    units.get(parsed.unit).lessons.push({x,info:parsed});
+  });
+  const unitList=[...units.values()].sort((a,b)=>examUnitOrder(a.unit)-examUnitOrder(b.unit)||a.unit.localeCompare(b.unit,'ar')||a.firstSeen-b.firstSeen);
+  unitList.forEach(u=>u.lessons.sort((a,b)=>a.info.order-b.info.order||String(a.info.lessonLabel).localeCompare(String(b.info.lessonLabel),'en',{numeric:true})));
+  window.__studentHomeworkUnitOpen=window.__studentHomeworkUnitOpen||{};
+  const unitsHtml=unitList.map((u,ui)=>{
+    const completed=u.lessons.filter(l=>isSubmitted(l.x)).length;
+    const pct=u.lessons.length?Math.round(completed/u.lessons.length*100):0;
+    const isOpen=u.unit in window.__studentHomeworkUnitOpen?window.__studentHomeworkUnitOpen[u.unit]:ui===0;
+    return '<section class="seexam-unit">'
+      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentHomeworkUnit(\''+encodeURIComponent(u.unit)+'\','+(ui===0?'true':'false')+')">'
+      +'<span dir="auto">📚 '+esc(u.unit)+' — واجبات</span>'
+      +'<span class="seexam-unit-meta">'+u.lessons.length+' درس · خلصت '+completed+' من '+u.lessons.length+' '+(isOpen?'▲':'▼')+'</span></button>'
+      +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
+      +(isOpen?u.lessons.map(l=>studentHomeworkCardHtml(l.x,submissionMap)).join(''):'')
+      +'</section>';
+  }).join('');
+  const othersHtml=others.length?'<h3 class="seexam-other-head">📝 واجبات أخرى</h3>'+others.map(x=>studentHomeworkCardHtml(x,submissionMap)).join(''):'';
+  host.innerHTML=SEXAM_STYLE+`<div class="student-homework-summary"><div class="student-homework-summary-item"><b>${hwCountPending}</b><span>لم تُسلّم</span></div><div class="student-homework-summary-item"><b>${hwCountSubmitted}</b><span>تم التسليم</span></div><div class="student-homework-summary-item"><b>${hwCountCorrected}</b><span>تم التصحيح</span></div></div>`+unitsHtml+othersHtml;
+  homeworkRows.forEach(x=>{
+    const pid=homeworkPlayerId(x.id);
+    if((window.__studentExamState||{})[pid]?.started&&document.getElementById('studentHomeworkBody_'+x.id))renderStudentExamPlayer(pid);
+  });
+}
+
 const SEXAM_STYLE=`<style>
 .seexam-card{max-width:560px;width:100%;margin:10px auto;padding:16px;box-sizing:border-box;overflow:hidden}
 .seexam-card,.seexam-card *{box-sizing:border-box}
@@ -5452,9 +5806,18 @@ const SEXAM_STYLE=`<style>
 .seexam-other-head{max-width:560px;margin:18px auto 4px;font-size:17px}
 </style>`;
 function isExamPreviewId(examId){return typeof examId==='string'&&examId.startsWith('preview:')}
-function examPlayerBody(examId){return $(isExamPreviewId(examId)?'examPreviewBody':'studentExamBody_'+examId)}
+function isHomeworkPreviewId(examId){return typeof examId==='string'&&examId.startsWith('hwpreview:')}
+function isHomeworkPlayerId(examId){return typeof examId==='string'&&examId.startsWith('hw:')}
+function isPlayerPreviewId(examId){return isExamPreviewId(examId)||isHomeworkPreviewId(examId)}
+function examPlayerBody(examId){
+  if(isHomeworkPreviewId(examId))return $('hwQuizPreviewBody');
+  if(isExamPreviewId(examId))return $('examPreviewBody');
+  if(isHomeworkPlayerId(examId))return $('studentHomeworkBody_'+examId.slice(3));
+  return $('studentExamBody_'+examId);
+}
 function studentExamQuestionsFor(examId){
   if(isExamPreviewId(examId))return ((window.__examPreviewQuestions||{})[examId]||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  if(isHomeworkPreviewId(examId)||isHomeworkPlayerId(examId))return ((window.__homeworkPlayerQuestions||{})[examId]||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   return (window.__studentExamQuestions||[]).filter(q=>q.examId===examId).slice().sort((a,b)=>(a.order||0)-(b.order||0));
 }
 function studentExamProgressKey(examId){return 'seexam-progress-'+(studentPortalStudentId||'student')+'-'+examId}
@@ -5468,7 +5831,7 @@ function loadStudentExamProgress(examId){
   }catch(_){return null}
 }
 function saveStudentExamProgress(examId){
-  if(isExamPreviewId(examId))return;
+  if(isPlayerPreviewId(examId))return;
   try{
     const st=(window.__studentExamState||{})[examId];
     if(!st)return;
@@ -5476,11 +5839,11 @@ function saveStudentExamProgress(examId){
   }catch(_){}
 }
 function clearStudentExamProgress(examId){
-  if(isExamPreviewId(examId))return;
+  if(isPlayerPreviewId(examId))return;
   try{localStorage.removeItem(studentExamProgressKey(examId))}catch(_){}
 }
 function studentExamState(examId){
-  if(isExamPreviewId(examId)){
+  if(isPlayerPreviewId(examId)){
     window.__examPreviewState=window.__examPreviewState||{};
     if(!window.__examPreviewState[examId])window.__examPreviewState[examId]={index:0,answers:{},started:false,showPassage:true,highlights:{},highlightText:{},wordboxSelected:{},ownerId:null,preview:true};
     const pst=window.__examPreviewState[examId];
@@ -5509,12 +5872,44 @@ function studentExamState(examId){
 }
 function exitStudentExam(examId){
   if(isExamPreviewId(examId))return exitExamPreview(examId);
+  if(isHomeworkPreviewId(examId))return exitHomeworkPreview(examId);
   captureCurrentStudentExamAnswer(examId);
-  if(!confirm('تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
+  const isHw=isHomeworkPlayerId(examId);
+  if(!confirm(isHw?'تخرج من الواجب من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.':'تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
   const st=studentExamState(examId);
   st.started=false;
   saveStudentExamProgress(examId);
-  renderStudentExams();
+  if(isHw)renderStudentHomeworkList();else renderStudentExams();
+  return true;
+}
+function exitHomeworkPreview(previewId,force){
+  const qs=studentExamQuestionsFor(previewId);
+  captureCurrentStudentExamAnswer(previewId);
+  const answered=qs.length?studentExamAnsweredCount(previewId,qs):0;
+  if(!force&&answered>0&&!confirm('تخرج من المعاينة من غير ما تكمّل؟'))return false;
+  if(window.__examPreviewState)delete window.__examPreviewState[previewId];
+  if(window.__homeworkPlayerQuestions)delete window.__homeworkPlayerQuestions[previewId];
+  if(window.__homeworkPlayerExams)delete window.__homeworkPlayerExams[previewId];
+  const host=$('hwQuizPreview');if(host)host.innerHTML='';
+  return true;
+}
+function finishHomeworkPreview(previewId){
+  const exam=(window.__homeworkPlayerExams||{})[previewId];
+  const qs=studentExamQuestionsFor(previewId);
+  if(!exam||!qs.length)return false;
+  captureCurrentStudentExamAnswer(previewId);
+  const st=studentExamState(previewId);
+  const firstMissing=qs.findIndex((q,i)=>!isStudentExamAnswered(q,st.answers[i]));
+  if(firstMissing!==-1){
+    st.index=firstMissing;st.showPassage=true;st.started=true;
+    renderStudentExamPlayer(previewId);
+    alert('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    return false;
+  }
+  const graded=gradeExamAnswers(qs,st);
+  const score=Math.round(graded.earned*100)/100;
+  const body=examPlayerBody(previewId);
+  if(body)body.innerHTML=`<p class="hint"><b>دي معاينة بس، مفيش حاجة اتسجلت.</b></p>`+studentExamReviewHtml(exam,{score,answers:graded.answers},qs)+`<div class="seexam-nav"><button type="button" class="secondary" onclick="exitHomeworkPreview('${previewId}',true)">🚪 إغلاق المعاينة</button></div>`;
   return true;
 }
 function isStudentExamAnswered(q,v){
@@ -5652,7 +6047,7 @@ function goStudentExamQuestion(examId,target){
 function renderStudentExamPlayer(examId){
   const body=examPlayerBody(examId);
   if(!body)return;
-  const exam=isExamPreviewId(examId)?(window.__examPreviewExams||{})[examId]:(window.__studentExams||[]).find(x=>x.id===examId);
+  const exam=isExamPreviewId(examId)?(window.__examPreviewExams||{})[examId]:(isHomeworkPreviewId(examId)||isHomeworkPlayerId(examId))?(window.__homeworkPlayerExams||{})[examId]:(window.__studentExams||[]).find(x=>x.id===examId);
   const qs=studentExamQuestionsFor(examId);
   if(!exam||!qs.length){body.innerHTML='';return}
   const st=studentExamState(examId);
@@ -5695,7 +6090,7 @@ function renderStudentExamPlayer(examId){
   }
   const isLast=i===qs.length-1;
   body.innerHTML=`
-    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من الامتحان</button></div>
+    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من ${isHomeworkPlayerId(exam.id)||isHomeworkPreviewId(exam.id)?'الواجب':'الامتحان'}</button></div>
     <div class="seexam-progress"><div style="width:${pct}%"></div></div>
     ${passageHtml}
     <p class="seexam-q" dir="auto">${i+1}. ${renderExamRichText(q.q)}</p>
@@ -5703,7 +6098,7 @@ function renderStudentExamPlayer(examId){
     ${answerHtml}
     <div class="seexam-nav">
       <button type="button" class="secondary" ${i===0?'disabled':''} onclick="goStudentExamQuestion('${exam.id}',${i-1})">⬅️ السابق</button>
-      ${isLast?(isExamPreviewId(exam.id)?`<button type="button" class="green" onclick="finishExamPreview('${exam.id}')">✅ إنهاء المعاينة وعرض المراجعة</button>`:`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`):`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
+      ${isLast?(isExamPreviewId(exam.id)?`<button type="button" class="green" onclick="finishExamPreview('${exam.id}')">✅ إنهاء المعاينة وعرض المراجعة</button>`:isHomeworkPreviewId(exam.id)?`<button type="button" class="green" onclick="finishHomeworkPreview('${exam.id}')">✅ إنهاء المعاينة وعرض المراجعة</button>`:isHomeworkPlayerId(exam.id)?`<button type="button" class="green" onclick="submitStudentHomeworkAnswers('${exam.id.slice(3)}')">✅ تسليم الواجب</button>`:`<button type="button" class="green" onclick="submitStudentExam('${exam.id}')">✅ تسليم الامتحان</button>`):`<button type="button" class="green" onclick="goStudentExamQuestion('${exam.id}',${i+1})">التالي ➡️</button>`}
     </div>`;
   saveStudentExamProgress(examId);
 }
@@ -5853,6 +6248,8 @@ function startStudentExam(examId){
 let studentExamSubmitting=false;
 async function submitStudentExam(examId){
   if(isExamPreviewId(examId))return finishExamPreview(examId);
+  if(isHomeworkPreviewId(examId))return finishHomeworkPreview(examId);
+  if(isHomeworkPlayerId(examId))return submitStudentHomeworkAnswers(examId.slice(3));
   if(studentExamSubmitting)return;
   const exam=(window.__studentExams||[]).find(x=>x.id===examId);
   const qs=studentExamQuestionsFor(examId);
@@ -5948,7 +6345,7 @@ async function openStudentPortal(access, preferredSection='home'){
     if(qResult.error)throw qResult.error;if(aResult.error)throw aResult.error;
     studentHomeworkQuestions=qResult.data||[];studentHomeworkAnswers=aResult.data||[];
   }
-  window.__studentHomeworkQuestions=studentHomeworkQuestions;window.__studentHomeworkAnswers=studentHomeworkAnswers;
+  window.__studentHomeworkQuestions=studentHomeworkQuestions;window.__studentHomeworkAnswers=studentHomeworkAnswers;window.__studentHomeworkRows=homework.data||[];window.__studentHomeworkSubmissions=submissions.data||[];
   window.__studentExams=exams.data||[];window.__studentExamResults=results.data||[];window.__studentExamQuestions=[];
   const examIds=(exams.data||[]).map(x=>x.id);
   if(examIds.length){
@@ -5986,28 +6383,7 @@ async function openStudentPortal(access, preferredSection='home'){
   showStudentSection(allowedStudentSections.includes(preferredSection)?preferredSection:'home');
   renderStudentVocabularyLessons();
   studentAttendanceRecords = attendance.data||[];const monthPicker=$('studentAttendanceMonth');if(monthPicker&&!monthPicker.value)monthPicker.value=localMonthISO();renderStudentAttendance();
-  const submissionMap = new Map((submissions.data||[]).map(x=>[x.homework_id,x]));
-  const homeworkRows=homework.data||[];
-  const hwCountPending=homeworkRows.filter(x=>{const sub=submissionMap.get(x.id);return !sub?.submitted&&!sub?.corrected_at;}).length;
-  const hwCountSubmitted=homeworkRows.filter(x=>{const sub=submissionMap.get(x.id);return !!sub?.submitted&&!sub?.corrected_at;}).length;
-  const hwCountCorrected=homeworkRows.filter(x=>!!submissionMap.get(x.id)?.corrected_at).length;
-  const todayISO=localDateISO();
-  const formatHomeworkDate=(date)=>{if(!date)return 'غير محدد';const parts=String(date).split('-').map(Number);return parts.length===3&&parts.every(Number.isFinite)?new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(new Date(parts[0],parts[1]-1,parts[2],12)):String(date)};
-  $('studentHomeworkRows').innerHTML = homeworkRows.length?`<div class="student-homework-summary"><div class="student-homework-summary-item"><b>${hwCountPending}</b><span>لم تُسلّم</span></div><div class="student-homework-summary-item"><b>${hwCountSubmitted}</b><span>تم التسليم</span></div><div class="student-homework-summary-item"><b>${hwCountCorrected}</b><span>تم التصحيح</span></div></div>`+homeworkRows.map(x=>{
-    const sub=submissionMap.get(x.id), corrected=sub?.grade!==null&&sub?.grade!==undefined, submitted=!!sub?.submitted;
-    const overdue=!corrected&&!submitted&&x.due_date&&x.due_date<todayISO;
-    const status=corrected?'تم التصحيح':submitted?'تم التسليم':overdue?'متأخر — لم يُسلّم':'مطلوب';
-    const badgeClass=corrected?'corrected':submitted?'submitted':overdue?'late':'pending';
-    return `<article class="student-homework-card"><div class="student-homework-card-top"><h3>📝 ${esc(x.title)}</h3><span class="student-homework-badge ${badgeClass}">${corrected?'✓':submitted?'↑':overdue?'!':'•'} ${status}</span></div><div class="student-homework-meta"><span>📅 موعد التسليم: ${esc(formatHomeworkDate(x.due_date))}</span>${x.page_number?`<span>📖 رقم الصفحة: ${esc(x.page_number)}</span>`:''}${x.due_date?`<span>🗓️ ${esc(new Intl.DateTimeFormat('ar-EG',{weekday:'long'}).format(new Date(x.due_date+'T12:00:00')))}</span>`:''}</div>
-      ${x.page_image_path?`<div class="student-homework-images"><b>📷 صفحة الواجب من المدرس:</b><p><a href="#" onclick="openHomeworkFile('${esc(x.page_image_path)}');return false">عرض صورة صفحة الواجب</a></p></div>`:''}
-      ${sub?.grade!==null && sub?.grade!==undefined?`<div class="student-homework-grade"><b>⭐ درجتك: ${esc(sub.grade)}</b></div>`:''}
-      ${sub?.teacher_note?`<p><b>💬 ملاحظات المدرس:</b> ${esc(sub.teacher_note)}</p>`:''}
-${renderStudentHomeworkQuiz(x.id)}
-            ${sub?.submission_image_path?`<div class="student-homework-images"><b>📷 صور الحل المرفوعة:</b>${homeworkSubmissionPaths(sub.submission_image_path).map((path,i)=>`<div style="margin:6px 0"><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">عرض الصورة ${i+1}</a>${!corrected?` <button class="red" onclick="deleteStudentHomeworkImage('${x.id}','${esc(path)}')">🗑️ حذف الصورة</button>`:''}</div>`).join('')}</div>`:''}
-      ${!corrected?`<label class="student-homework-upload">📤 ${submitted?'إضافة صور جديدة دون حذف الصور السابقة':'ارفع صور الحل (يمكن اختيار أكثر من صورة)'}<input type="file" accept="image/*" multiple onchange="submitHomeworkPhoto('${x.id}',this)"></label>`:''}
-      ${corrected&&homeworkSubmissionPaths(x.solution_image_path).length?`<div style="margin-top:8px"><b>📘 الحل النموذجي</b>${homeworkSubmissionPaths(x.solution_image_path).map((path,i)=>`<p><a href="#" onclick="openHomeworkFile('${esc(path)}');return false">مشاهدة صورة الحل ${i+1}</a></p>`).join('')}</div>`:(!corrected&&homeworkSubmissionPaths(x.solution_image_path).length?'<p class="hint" style="margin-top:8px">🔒 الحل النموذجي سيظهر بعد أن يقيّم المعلم الواجب.</p>':'')}
-    </article>`;
-  }).join(''):'<div class="student-homework-empty">🎉 لا توجد واجبات مسجلة لمجموعتك حاليًا.</div>';
+  renderStudentHomeworkList();
   renderStudentExams();
   const studentEvals=evaluations.data||[],latestEval=studentEvals[0],avgEval=studentEvals.length?Math.round(studentEvals.reduce((sum,x)=>sum+(Number(x.total)||0),0)/studentEvals.length):0;
   $('studentEvaluationSummary').innerHTML=studentEvals.length?`<div class="evaluation-stat"><span>🎯 آخر تقييم</span><b>${Number(latestEval.total)||0}<em>/50</em></b><small>${esc(latestEval.evaluation_date||'—')}</small></div><div class="evaluation-stat"><span>📈 متوسطك</span><b>${avgEval}<em>/50</em></b><small>${studentEvals.length} تقييمات مسجلة</small></div><div class="evaluation-stat"><span>💬 مستواك</span><b class="evaluation-level">${avgEval>=45?'ممتاز 🌟':avgEval>=40?'جيد جداً 👏':avgEval>=30?'جيد 👍':'استمر في المحاولة 💪'}</b><small>كل تقدم يستحق التقدير</small></div>`:'<div class="evaluation-stat evaluation-empty-stat">لم يتم تسجيل تقييمات لك حتى الآن 🌱</div>';
@@ -6060,7 +6436,7 @@ function rowsToDb(remote){
     homework: (remote.homework || []).map(x=>({
       ...(db.homework||[]).find(local=>local.id===x.id && (local.image || local.images || local.questions || local.answers)) ,
       id:x.id, groupId:x.group_id, title:x.title, due:x.due_date, pageNumber:x.page_number||'', pageImagePath:x.page_image_path||null, solutionImagePath:x.solution_image_path||null,
-      questions:(remote.homework_questions||[]).filter(q=>q.homework_id===x.id).sort((a,b)=>a.sort_order-b.sort_order).map(q=>({id:q.id,text:q.question_text,type:q.question_type,options:q.options||[],points:Number(q.points)||1,correct:(remote.homework_question_keys||[]).find(k=>k.question_id===q.id)?.correct_index})),
+      questions:(remote.homework_questions||[]).filter(q=>q.homework_id===x.id).sort((a,b)=>a.sort_order-b.sort_order).map(q=>decodeHomeworkQuestionRow(q,(remote.homework_question_keys||[]).find(k=>k.question_id===q.id)?.correct_index)),
       done:(remote.homework_submissions || []).filter(s=>s.homework_id===x.id && s.submitted).map(s=>s.student_id)
     })),
     exams: (remote.exams || []).map(x=>({
@@ -6097,7 +6473,7 @@ async function loadDatabase(){
     db.attendance = (remote.attendance || []).map(x=>({id:x.id,studentId:x.student_id,date:x.attendance_date,mode:x.mode,status:x.status}));
     db.payments = (remote.payments || []).map(x=>({id:x.id,studentId:x.student_id,amount:Number(x.amount),note:x.note,date:x.payment_date}));
     db.evaluations = (remote.evaluations || []).map(x=>({id:x.id,studentId:x.student_id,vals:[x.homework_score,x.exam_score,x.participation_score,x.behavior_score,x.attendance_score].map(Number),total:Number(x.total)||0,date:x.evaluation_date}));
-    db.homework = (remote.homework || []).map(x=>({...((db.homework||[]).find(local=>local.id===x.id && (local.image || local.images || local.answers))||{}),id:x.id,groupId:x.group_id,title:x.title,due:x.due_date,pageNumber:x.page_number||'',pageImagePath:x.page_image_path||null,solutionImagePath:x.solution_image_path||null,questions:(remote.homework_questions||[]).filter(q=>q.homework_id===x.id).sort((a,b)=>a.sort_order-b.sort_order).map(q=>({id:q.id,text:q.question_text,type:q.question_type,options:q.options||[],points:Number(q.points)||1,correct:(remote.homework_question_keys||[]).find(k=>k.question_id===q.id)?.correct_index})),done:(remote.homework_submissions||[]).filter(y=>y.homework_id===x.id && y.submitted).map(y=>y.student_id)}));
+    db.homework = (remote.homework || []).map(x=>({...((db.homework||[]).find(local=>local.id===x.id && (local.image || local.images || local.answers))||{}),id:x.id,groupId:x.group_id,title:x.title,due:x.due_date,pageNumber:x.page_number||'',pageImagePath:x.page_image_path||null,solutionImagePath:x.solution_image_path||null,questions:(remote.homework_questions||[]).filter(q=>q.homework_id===x.id).sort((a,b)=>a.sort_order-b.sort_order).map(q=>decodeHomeworkQuestionRow(q,(remote.homework_question_keys||[]).find(k=>k.question_id===q.id)?.correct_index)),done:(remote.homework_submissions||[]).filter(y=>y.homework_id===x.id && y.submitted).map(y=>y.student_id)}));
     db.notes = (remote.notes || []).map(x=>({id:x.id,studentId:x.student_id,type:x.note_type||'',text:x.content||'',date:x.note_date}));
     // Cloud data is authoritative after the reset. Do not resurrect cached
     // vocabulary lessons: their old group_id values may reference deleted groups.
