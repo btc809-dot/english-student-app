@@ -2415,7 +2415,7 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
 .exam-group-empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:14px;padding:14px 0;margin:0}
 @media(max-width:480px){.exam-group-list{grid-template-columns:1fr 1fr}.exam-group-item{padding:9px 10px}.exam-group-name{font-size:14px}.exam-group-toggle-label{white-space:normal}}
 @media(max-width:340px){.exam-group-list{grid-template-columns:1fr}}
-</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ استيراد الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعات</span></div><div id="examStep1"><div class="exam-import-card"><h3>📥 استيراد ملف أسئلة جاهز</h3><p class="hint">اختر ملف الامتحان أو الوحدة اللي بعتهولك، وكل الأسئلة هتتضاف مرة واحدة بدروسها بالترتيب.</p><div class="exam-import-file"><input id="examImportFile" type="file" onchange="importExamQuestionsFile(this)"></div><div class="exam-import-paste-toggle"><button type="button" class="secondary" onclick="document.getElementById('examImportPaste').classList.toggle('hidden')">أو الصق محتوى الملف</button></div><div id="examImportPaste" class="exam-import-paste hidden"><textarea id="examImportText" rows="4" placeholder="الصق محتوى ملف الأسئلة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تستورد أسئلة بعد. ارجع إلى الخطوة 1 واستورد ملف الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: استيراد الأسئلة</button><button type="button" class="secondary" onclick="goExamStep(1)">📥 استيراد ملف آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعات ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعات</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان / الوحدة<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><div id="examGroupPicker"></div><p class="hint">تُحسب درجة كل الأسئلة تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والمقالي يُصحح على نموذج الإجابة ويمكن للمدرس تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعات المختارة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><p id="examPublishedCount" class="hint"></p><label>ابحث باسم الامتحان أو المجموعة<input id="examTableSearch" placeholder="اكتب للبحث..." oninput="renderExamRows()"></label><div id="examPublishPanel" style="margin-top:14px"></div><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>الأسئلة</th><th>التسليمات</th><th>إجراء</th></tr></thead><tbody id="examRows"></tbody></table></div><div id="examPreviewPanel" style="margin-top:14px"></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
+</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ استيراد الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعات</span></div><div id="examStep1"><div class="exam-import-card"><h3>📥 استيراد ملف أسئلة جاهز</h3><p class="hint">اختر ملف الامتحان أو الوحدة اللي بعتهولك، وكل الأسئلة هتتضاف مرة واحدة بدروسها بالترتيب.</p><div class="exam-import-file"><input id="examImportFile" type="file" onchange="importExamQuestionsFile(this)"></div><div class="exam-import-paste-toggle"><button type="button" class="secondary" onclick="document.getElementById('examImportPaste').classList.toggle('hidden')">أو الصق محتوى الملف</button></div><div id="examImportPaste" class="exam-import-paste hidden"><textarea id="examImportText" rows="4" placeholder="الصق محتوى ملف الأسئلة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تستورد أسئلة بعد. ارجع إلى الخطوة 1 واستورد ملف الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: استيراد الأسئلة</button><button type="button" class="secondary" onclick="goExamStep(1)">📥 استيراد ملف آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعات ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعات</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان / الوحدة<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><div id="examGroupPicker"></div><p class="hint">تُحسب درجة كل الأسئلة تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والمقالي يُصحح على نموذج الإجابة ويمكن للمدرس تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعات المختارة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><p id="examPublishedCount" class="hint"></p><div id="examPublishedGroupPicker" class="hw-group-filter"></div><div id="examPublishPanel" style="margin-top:14px"></div><div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>الامتحان</th><th>المجموعة</th><th>الدرجة</th><th>الأسئلة</th><th>التسليمات</th><th>إجراء</th></tr></thead><tbody id="examRows"></tbody></table></div><div id="examPreviewPanel" style="margin-top:14px"></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
 <div id="vocabulary" class="page hidden">
 <div class="panel">
   <div class="toolbar"><div><h2>🔤 الكلمات</h2><p class="hint">ارفع PDF أو صور صفحات الكتاب، راجع الكلمات ومعانيها، ثم أنشئ تدريبات للحفظ.</p></div></div>
@@ -3659,9 +3659,38 @@ function publishExamCopies(title,maxScore,questions,groupIds){
   });
   return groupIds.length;
 }
+window.__examPublishedGroupFilter=window.__examPublishedGroupFilter||{selectedId:'',open:false};
+function renderExamGroupFilter(){
+  const host=$('examPublishedGroupPicker');if(!host)return;
+  const st=window.__examPublishedGroupFilter;
+  const groups=db.groups||[];
+  if(st.selectedId&&!groups.some(g=>String(g.id)===String(st.selectedId)))st.selectedId='';
+  const selected=groups.find(g=>String(g.id)===String(st.selectedId));
+  const row=(id,name,meta)=>{
+    const isSelected=String(st.selectedId||'')===String(id||'');
+    return '<button type="button" class="hw-group-filter-row'+(isSelected?' selected':'')+'" aria-pressed="'+(isSelected?'true':'false')+'" onclick="selectExamGroupFilter(\''+esc(id)+'\')"><span class="hw-group-filter-text"><span class="hw-group-filter-name" dir="auto">'+esc(name)+'</span>'+(meta?'<span class="hw-group-filter-meta" dir="auto">'+meta+'</span>':'')+'</span><span class="hw-group-filter-check">✓</span></button>';
+  };
+  host.innerHTML='<button type="button" class="hw-group-filter-toggle'+(st.open?' open':'')+'" aria-expanded="'+(st.open?'true':'false')+'" onclick="toggleExamGroupFilter()"><span class="hw-group-filter-label">👥 اختر المجموعة</span><span class="hw-group-filter-summary'+(selected?' has':'')+'">'+esc(selected?selected.name:'كل المجموعات')+'</span><span class="hw-group-filter-chevron">▾</span></button>'
+    +(st.open?'<div class="hw-group-filter-panel"><div class="hw-group-filter-actions"><button type="button" class="green hw-group-filter-done" onclick="toggleExamGroupFilter(false)">تم</button></div><div class="hw-group-filter-list">'
+      +row('','كل المجموعات','عرض امتحانات كل المجموعات')
+      +(groups.length?groups.map(g=>row(g.id,g.name,[g.stage,g.time].filter(Boolean).map(v=>'<bdi>'+esc(v)+'</bdi>').join(' · '))).join(''):'<p class="hw-group-filter-empty">لا توجد مجموعات.</p>')
+      +'</div></div>':'');
+}
+function toggleExamGroupFilter(force){
+  const st=window.__examPublishedGroupFilter;
+  st.open=typeof force==='boolean'?force:!st.open;
+  renderExamGroupFilter();
+}
+function selectExamGroupFilter(id){
+  const st=window.__examPublishedGroupFilter;
+  st.selectedId=id||'';
+  st.open=false;
+  renderExamRows();
+}
 function renderExamRows(){
   const host=$('examRows');if(!host)return;
-  const q=String($('examTableSearch')?.value||'').trim().toLowerCase();
+  renderExamGroupFilter();
+  const selectedGroupId=window.__examPublishedGroupFilter.selectedId||'';
   const groupName=e=>db.groups.find(g=>String(g.id)===String(e.groupId))?.name||'—';
   const sortKey=e=>{
     const parsed=parseExamUnitTitle(e.title);
@@ -3675,13 +3704,10 @@ function renderExamRows(){
     }
     return groupName(a).localeCompare(groupName(b),'ar');
   });
-  const visible=q?sorted.filter(e=>{
-    const parsed=parseExamUnitTitle(e.title);
-    return String(e.title).toLowerCase().includes(q)||groupName(e).toLowerCase().includes(q)||(parsed&&parsed.unit.toLowerCase().includes(q));
-  }):sorted;
+  const visible=selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted;
   const count=$('examPublishedCount');
-  if(count)count.textContent=(db.exams||[]).length+' امتحان منشور'+(q?' · ظاهر منهم '+visible.length+' حسب البحث':'');
-  host.innerHTML=visible.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(groupName(e))}</td><td>${e.max}</td><td>${(e.questions||[]).length}</td><td>${(db.examResults||[]).filter(r=>r.examId===e.id).length}</td><td><button onclick="runExam('${e.id}')">معاينة</button> <button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button> <button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?` <button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">'+(q?'لا توجد امتحانات مطابقة للبحث':'لا توجد امتحانات')+'</td></tr>';
+  if(count)count.textContent=visible.length+' امتحان منشور';
+  host.innerHTML=visible.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(groupName(e))}</td><td>${e.max}</td><td>${(e.questions||[]).length}</td><td>${(db.examResults||[]).filter(r=>r.examId===e.id).length}</td><td><button onclick="runExam('${e.id}')">معاينة</button> <button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button> <button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?` <button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">'+(selectedGroupId?'لا توجد امتحانات لهذه المجموعة':'لا توجد امتحانات')+'</td></tr>';
 }
 function showPublishToOtherGroups(examId){
   if(!requireRole(['admin','assistant']))return;
