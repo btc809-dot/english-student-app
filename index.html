@@ -1959,6 +1959,30 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
 .hw-corrected-mini input{width:12px;height:12px;margin:0;accent-color:#279568;flex:0 0 auto}
 
 @media(max-width:760px){.hw-manager-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hw-manager-list{grid-template-columns:1fr}.hw-manager-hero{padding:16px}.hw-manager-stat b{font-size:22px}}
+.hw-group-filter{margin:12px 0}
+.hw-group-filter-toggle{display:flex!important;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 16px!important;min-height:0!important;font-size:15px!important;line-height:1.5;text-align:right;border:1.5px solid #bcdcc9!important;border-radius:12px!important;background:#eef7f1!important;color:#174d37!important;cursor:pointer}
+.hw-group-filter-toggle:hover{background:#e2f2e8!important;border-color:#299568!important}
+.hw-group-filter-label{font-weight:bold;white-space:nowrap}
+.hw-group-filter-summary{flex:1;min-width:0;color:#587263;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.hw-group-filter-summary.has{color:#155c3e;font-weight:700}
+.hw-group-filter-chevron{flex:none;font-size:13px;color:#299568;transition:transform .15s}
+.hw-group-filter-toggle.open{border-radius:12px 12px 0 0!important}
+.hw-group-filter-toggle.open .hw-group-filter-chevron{transform:rotate(180deg)}
+.hw-group-filter-panel{border:1.5px solid #dcebe1;border-top:none;border-radius:0 0 12px 12px;padding:8px;background:#fff}
+.hw-group-filter-actions{display:flex;justify-content:flex-end;margin-bottom:8px}
+.hw-group-filter-done{padding:7px 16px!important;min-height:0!important;font-size:13px!important;font-weight:700;border-radius:9px!important;line-height:1.4}
+.hw-group-filter-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.hw-group-filter-row{display:flex!important;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px!important;min-height:0!important;text-align:right;border:1.5px solid #e3ece6!important;border-radius:10px!important;background:#fff!important;color:var(--ink)!important;cursor:pointer;line-height:1.45}
+.hw-group-filter-row:hover{border-color:#9fc9ae!important;background:#f7fbf8!important}
+.hw-group-filter-row.selected{border-color:#299568!important;background:#e8f7ee!important;box-shadow:inset 0 0 0 1px #299568}
+.hw-group-filter-text{flex:1;min-width:0}
+.hw-group-filter-name{display:block;font-size:15px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.hw-group-filter-row.selected .hw-group-filter-name{color:#155c3e}
+.hw-group-filter-meta{display:block;font-size:12px;color:#718579;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.hw-group-filter-check{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;color:#fff;background:#299568;visibility:hidden}
+.hw-group-filter-row.selected .hw-group-filter-check{visibility:visible}
+.hw-group-filter-empty{text-align:center;color:#718579;font-size:14px;padding:14px 0;margin:0}
+@media(max-width:480px){.hw-group-filter-label{white-space:normal}.hw-group-filter-toggle{padding:11px 12px!important}}
 </style>
 
 
@@ -2316,7 +2340,7 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
   <p id="hwImportSummary" class="hint"></p>
   <button type="button" class="green" onclick="publishImportedHomework()">💾 نشر الواجب للمجموعات المختارة</button></section>
   <section><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#174d37">📋 الواجبات المنشورة</h3><span class="hint">اختر أي واجب لفتح لوحة إدارته</span></div>
-  <div class="hw-manager-tools"><input id="hwSearch" type="search" placeholder="ابحث باسم الواجب أو المجموعة..." oninput="renderHomeworkManager()"><select id="hwFilter" onchange="renderHomeworkManager()"><option value="all">كل الواجبات</option><option value="open">قيد المتابعة</option><option value="late">انتهى موعدها</option><option value="done">مكتملة التسليم</option></select></div><div id="hwRows" class="hw-manager-list"></div></section>
+  <div id="hwPublishedGroupPicker" class="hw-group-filter"></div><div id="hwRows" class="hw-manager-list"></div></section>
   <section id="hwDetails" class="hw-detail-wrap"><div class="hw-empty">👆 اختر واجبًا من القائمة لعرض التسليمات والتصحيح وإدارة الحل النموذجي.</div></section>
 </div></div>
 <div id="reading" class="page hidden">
@@ -3267,16 +3291,44 @@ function previewHomeworkQuiz(id){
   host.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function gradeHomeworkPreview(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;let score=0,max=0,essays=0;const answers=[];h.questions.forEach((q,i)=>{max+=Number(q.points)||1;if(q.type==='mcq'){const selected=document.querySelector(`input[name="hwAns${i}"]:checked`);const val=selected?Number(selected.value):-1;const ok=val===Number(q.correct);if(ok)score+=Number(q.points)||1;answers.push({questionId:q.id,answer:val,correct:ok})}else{const answer=$('hwEssay'+i)?.value||'';essays++;answers.push({questionId:q.id,answer,needsReview:true,pointsAwarded:null})}});h.answers||=[];h.answers.push({id:crypto.randomUUID(),date:new Date().toISOString(),score,max,answers});localStorage.setItem(KEY,JSON.stringify(db));$('hwQuizResult').innerHTML=`<b>الدرجة المبدئية: ${score} من ${max}</b><p class="hint">عدد الأسئلة المقالية التي تنتظر مراجعة المدرس: ${essays}. هذه معاينة محلية وليست تسليماً من حساب طالب.</p>`}
-let homeworkManagerFilter='all';
+window.__hwPublishedGroupFilter=window.__hwPublishedGroupFilter||{selectedId:'',open:false};
+function renderHomeworkGroupFilter(){
+  const host=$('hwPublishedGroupPicker');if(!host)return;
+  const st=window.__hwPublishedGroupFilter;
+  const groups=db.groups||[];
+  if(st.selectedId&&!groups.some(g=>String(g.id)===String(st.selectedId)))st.selectedId='';
+  const selected=groups.find(g=>String(g.id)===String(st.selectedId));
+  const row=(id,name,meta)=>{
+    const isSelected=String(st.selectedId||'')===String(id||'');
+    return '<button type="button" class="hw-group-filter-row'+(isSelected?' selected':'')+'" aria-pressed="'+(isSelected?'true':'false')+'" onclick="selectHomeworkGroupFilter(\''+esc(id)+'\')"><span class="hw-group-filter-text"><span class="hw-group-filter-name" dir="auto">'+esc(name)+'</span>'+(meta?'<span class="hw-group-filter-meta" dir="auto">'+meta+'</span>':'')+'</span><span class="hw-group-filter-check">✓</span></button>';
+  };
+  host.innerHTML='<button type="button" class="hw-group-filter-toggle'+(st.open?' open':'')+'" aria-expanded="'+(st.open?'true':'false')+'" onclick="toggleHomeworkGroupFilter()"><span class="hw-group-filter-label">👥 اختر المجموعة</span><span class="hw-group-filter-summary'+(selected?' has':'')+'">'+esc(selected?selected.name:'كل المجموعات')+'</span><span class="hw-group-filter-chevron">▾</span></button>'
+    +(st.open?'<div class="hw-group-filter-panel"><div class="hw-group-filter-actions"><button type="button" class="green hw-group-filter-done" onclick="toggleHomeworkGroupFilter(false)">تم</button></div><div class="hw-group-filter-list">'
+      +row('','كل المجموعات','عرض واجبات كل المجموعات')
+      +(groups.length?groups.map(g=>row(g.id,g.name,[g.stage,g.time].filter(Boolean).map(v=>'<bdi>'+esc(v)+'</bdi>').join(' · '))).join(''):'<p class="hw-group-filter-empty">لا توجد مجموعات.</p>')
+      +'</div></div>':'');
+}
+function toggleHomeworkGroupFilter(force){
+  const st=window.__hwPublishedGroupFilter;
+  st.open=typeof force==='boolean'?force:!st.open;
+  renderHomeworkGroupFilter();
+}
+function selectHomeworkGroupFilter(id){
+  const st=window.__hwPublishedGroupFilter;
+  st.selectedId=id||'';
+  st.open=false;
+  renderHomeworkManager();
+}
 function renderHomeworkManager(){
   const host=$('hwRows');if(!host)return;
+  renderHomeworkGroupFilter();
   const all=db.homework||[],today=localDateISO();
   const stats={total:all.length,open:0,late:0,done:0};
   all.forEach(h=>{const total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size;if(total>0&&submitted>=total)stats.done++;else if(h.due&&h.due<today)stats.late++;else stats.open++;});
   const statHost=$('hwManagerStats');if(statHost)statHost.innerHTML=`<div class="hw-manager-stat"><small>إجمالي الواجبات</small><b>${stats.total}</b></div><div class="hw-manager-stat"><small>قيد المتابعة</small><b>${stats.open}</b></div><div class="hw-manager-stat"><small>انتهى موعدها</small><b>${stats.late}</b></div><div class="hw-manager-stat"><small>مكتملة التسليم</small><b>${stats.done}</b></div>`;
-  const q=String($('hwSearch')?.value||'').trim().toLowerCase(),filter=$('hwFilter')?.value||'all';
-  const filtered=all.filter(h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'';const match=!q||(h.title||'').toLowerCase().includes(q)||group.toLowerCase().includes(q);const total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size;const status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open';return match&&(filter==='all'||filter===status);}).slice().reverse();
-  host.innerHTML=filtered.length?filtered.map(h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'مجموعة غير محددة',total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;}).join(''):'<div class="hw-empty" style="grid-column:1/-1">لا توجد واجبات مطابقة للبحث أو التصفية.</div>';
+  const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
+  const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
+  host.innerHTML=filtered.length?filtered.map(h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'مجموعة غير محددة',total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;}).join(''):'<div class="hw-empty" style="grid-column:1/-1">'+(selectedGroupId?'لا توجد واجبات لهذه المجموعة':'لا توجد واجبات منشورة بعد.')+'</div>';
 }
 function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');h.title=title.trim();h.due=due.trim();h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
