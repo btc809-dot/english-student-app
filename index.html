@@ -4657,7 +4657,7 @@ function answerVocab(wordId){const l=db.vocabLessons.find(x=>x.id===vocabActive.
 let supabaseClient = null;
 let currentSession = null;
 let currentRole = null;
-let assistantBaseline = null; adminBaseline = null;
+let assistantBaseline = null;
 let adminBaseline = null;
 // Server-authoritative student account status (admin only).
 let studentAccountIds = new Set();
@@ -7067,7 +7067,7 @@ function restoreStaffPage(){
 }
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();}));
 $('attDate').value=localDateISO();$('reportMonth').value=localMonthISO();
-(async()=>{await restoreOfflineVault();renderAll();await initializeCloudApp();})().catch(err=>{console.error('Application startup failed:',err);renderAll();});
+(async()=>{await restoreOfflineVault();try{renderAll();}catch(err){console.error('Initial render failed:',err);}await initializeCloudApp();})().catch(err=>{console.error('Application startup failed:',err);showGate('login');showCloudMessage('تعذر بدء التطبيق. حدّث الصفحة وحاول مرة أخرى.');});
 setInterval(checkReminders,30000);
 </script>
 <style id="emerald-brand-sidebar-update">
