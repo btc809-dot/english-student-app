@@ -2498,19 +2498,31 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
 .reading-manager-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:600px){.reading-sentence{font-size:15px;padding:10px}.reading-manager-panel .formgrid{grid-template-columns:1fr}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
 const KEY='mr_ibrahim_teacher_assistant_v1';
 // A durable marker keeps locally saved edits from being overwritten by a later cloud read.
 const PENDING_APP_SYNC_KEY='mr_ibrahim_pending_app_sync_v1';
 const ASSISTANT_BASELINE_KEY='mr_ibrahim_assistant_baseline_v1';
+const ADMIN_BASELINE_KEY='mr_ibrahim_admin_baseline_v1';
 const LAST_VALIDATED_STAFF_KEY='mr_ibrahim_last_validated_staff_v1';
 const LOCAL_SAVED_AT_KEY='mr_ibrahim_local_saved_at_v1';
 const OFFLINE_VAULT_DB='mr_ibrahim_offline_vault_v1';
 let offlineVaultPending=false;
+let offlineVaultWriteChain=Promise.resolve();
+function persistLocalDatabase(writeVault=false,pending=null){
+  let ok=false;
+  try{persistLocalDatabase(true);localStorage.setItem(LOCAL_SAVED_AT_KEY,String(Date.now()));ok=true;}
+  catch(err){console.error('Local database write failed:',err);}
+  if(writeVault)queueOfflineVaultWrite(pending===null?hasPendingAppSync():pending);
+  return ok;
+}
+function queueOfflineVaultWrite(pending=true){
+  offlineVaultWriteChain=offlineVaultWriteChain.then(()=>writeOfflineVault(pending)).catch(err=>{console.warn('IndexedDB backup could not be written:',err);throw err;});
+  return offlineVaultWriteChain;
+}
 function openOfflineVault(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window))return reject(new Error('IndexedDB غير متاح'));const request=indexedDB.open(OFFLINE_VAULT_DB,1);request.onupgradeneeded=()=>{const database=request.result;if(!database.objectStoreNames.contains('snapshots'))database.createObjectStore('snapshots',{keyPath:'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('تعذر فتح التخزين المحلي الآمن'));});}
-async function writeOfflineVault(){const database=await openOfflineVault();try{await new Promise((resolve,reject)=>{const tx=database.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({id:'main',savedAt:Date.now(),pending:true,data:JSON.stringify(db)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حفظ النسخة المحلية الاحتياطية'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حفظ النسخة المحلية الاحتياطية'));});}finally{database.close();}}
+async function writeOfflineVault(pending=true){const database=await openOfflineVault();try{await new Promise((resolve,reject)=>{const tx=database.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({id:'main',savedAt:Math.max(Date.now(),Number(localStorage.getItem(LOCAL_SAVED_AT_KEY))||0),pending:!!pending,data:JSON.stringify(db)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('تعذر حفظ النسخة المحلية الاحتياطية'));tx.onabort=()=>reject(tx.error||new Error('تم إلغاء حفظ النسخة المحلية الاحتياطية'));});}finally{database.close();}}
 async function restoreOfflineVault(){try{const database=await openOfflineVault();const record=await new Promise((resolve,reject)=>{const tx=database.transaction('snapshots','readonly');const request=tx.objectStore('snapshots').get('main');request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);});database.close();if(!record?.data)return false;if(record.pending)offlineVaultPending=true;const localTime=Number(localStorage.getItem(LOCAL_SAVED_AT_KEY))||0;if(Number(record.savedAt)<=localTime)return false;const recovered=JSON.parse(record.data);if(!recovered||typeof recovered!=='object'||Array.isArray(recovered))return false;db=recovered;try{localStorage.setItem(KEY,record.data);localStorage.setItem(LOCAL_SAVED_AT_KEY,String(record.savedAt));}catch(e){console.warn('Recovered data remains in IndexedDB because localStorage is unavailable:',e);}console.warn('Restored a newer local backup from IndexedDB.');return true;}catch(err){console.warn('Offline vault restore skipped:',err);return false;}}
 function markAppSyncPending(){offlineVaultPending=true;try{localStorage.setItem(PENDING_APP_SYNC_KEY,JSON.stringify({pending:true,updatedAt:new Date().toISOString(),role:currentRole||null}));return true;}catch(err){console.error('Could not mark pending cloud sync:',err);return false;}}
 function clearAppSyncPending(){offlineVaultPending=false;try{localStorage.removeItem(PENDING_APP_SYNC_KEY);}catch(err){console.warn('Could not clear pending sync marker:',err);}}
@@ -2570,13 +2582,19 @@ async function syncCloudChangesWithAuthRetry(){
     await performSync();
   }
 }
-async function save(){
+let saveChain=Promise.resolve();
+let saveGeneration=0;
+function save(){
+  const generation=++saveGeneration;
+  const run=()=>saveOnce(generation);
+  const result=saveChain.then(run,run);
+  saveChain=result.then(()=>{},()=>{});
+  return result;
+}
+async function saveOnce(generation){
   // Persist locally first, then report cloud success/failure separately.
-  const localSnapshot=JSON.stringify(db);
-  let localSaved=false, vaultSaved=false;
-  try{localStorage.setItem(KEY,localSnapshot);localStorage.setItem(LOCAL_SAVED_AT_KEY,String(Date.now()));localSaved=true;}
-  catch(err){console.error('Primary local save failed:',err);}
-  try{await writeOfflineVault();vaultSaved=true;}catch(err){console.warn('IndexedDB backup could not be written:',err);}
+  let localSaved=persistLocalDatabase(false), vaultSaved=false;
+  try{await queueOfflineVaultWrite();vaultSaved=true;}catch(err){console.warn('IndexedDB backup could not be written:',err);}
   if(!localSaved && !vaultSaved){setCloudStatus('تعذر الحفظ على هذا الجهاز');alert('تعذر حفظ البيانات محلياً. لا تغلق التطبيق. صدّر نسخة احتياطية وحاول تفريغ مساحة التخزين.');return false;}
   const pendingMarkerSaved=markAppSyncPending();
   renderAll();
@@ -2587,9 +2605,11 @@ async function save(){
   }
   try {
     await syncCloudChangesWithAuthRetry();
-    clearAppSyncPending();
-    await markOfflineVaultSynced();
-    if(currentRole==='assistant' && assistantBaseline){try{localStorage.setItem(ASSISTANT_BASELINE_KEY,JSON.stringify(assistantBaseline));}catch(e){console.warn('Could not persist assistant sync baseline:',e);}}
+    if(generation===saveGeneration){
+      clearAppSyncPending();
+      await markOfflineVaultSynced();
+    }
+    persistSyncBaselines();
     setCloudStatus('متصل - تم الحفظ السحابي');
     return true;
   } catch(err){
@@ -2601,6 +2621,12 @@ async function save(){
   }
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const listLimits={};
+function listLimit(key){return listLimits[key]||100;}
+function showMoreRow(key,total,shown,colspan,renderFn){
+  return total>shown?`<tr><td colspan="${colspan}" style="text-align:center"><button type="button" class="secondary" onclick="increaseListLimit('${key}','${renderFn}')">عرض المزيد (${shown} من ${total})</button></td></tr>`:'';
+}
+function increaseListLimit(key,renderFn){listLimits[key]=listLimit(key)+100;if(typeof window[renderFn]==='function')window[renderFn]();}
 function isSafeRasterImage(file){
   if(!file)return false;
   const type=String(file.type||'').toLowerCase();
@@ -2722,6 +2748,7 @@ async function loadStudentAccountStatuses(){
 }
 
 async function createStudentAccountForStudent(student, tempPassword){
+  if(currentRole!=='admin') throw new Error('إنشاء حسابات الطلاب متاح للمدير فقط.');
   if(!supabaseClient || !currentSession) throw new Error('يجب تسجيل الدخول إلى الحساب السحابي أولاً.');
   if(!student.phone) throw new Error('رقم هاتف الطالب مطلوب لإنشاء حساب الدخول.');
   let phone=String(student.phone).replace(/\D/g,'');
@@ -2828,6 +2855,7 @@ async function addStudent(){
   const student={id:crypto.randomUUID(),name,phone:$('studentPhone').value.trim(),guardian:$('guardian').value.trim(),stage:$('studentStage').value.trim(),groupId:$('studentGroup').value,fee:Number($('studentFee').value)||0};
   const wantsAccount=$('studentCreateAccount')?.checked;
   const tempPassword=$('studentTempPassword')?.value||'';
+  if(wantsAccount && currentRole!=='admin')return alert('إنشاء حسابات الطلاب متاح للمدير فقط. أضف الطالب من دون حساب أو اطلب من المدير إنشاءه.');
   if(wantsAccount && !student.phone)return alert('اكتب رقم هاتف الطالب أولاً لإنشاء حساب الدخول.');
   db.students.push(student);
   const saved=await save();
@@ -2879,7 +2907,7 @@ async function delItem(type,id){
       db.exams = (db.exams||[]).filter(x=>x.groupId!==id);
       db.reminders = (db.reminders||[]).filter(x=>x.groupId!==id);
       db.groups = db.groups.filter(x=>x.id!==id);
-      localStorage.setItem(KEY,JSON.stringify(db));
+      persistLocalDatabase(true);
       renderAll();
       alert('تم حذف المجموعة وكل الطلاب والسجلات المرتبطة بها من قاعدة البيانات.');
       return;
@@ -2902,7 +2930,7 @@ async function delItem(type,id){
     db.examResults = (db.examResults||[]).filter(x=>x.studentId!==id);
     db.notes = (db.notes||[]).filter(x=>x.studentId!==id);
     (db.homework||[]).forEach(h=>{h.done=(h.done||[]).filter(studentId=>studentId!==id)});
-    localStorage.setItem(KEY,JSON.stringify(db));
+    persistLocalDatabase(true);
     renderAll();
     alert('تم حذف الطالب وسجلاته المرتبطة بنجاح.');
   }catch(err){
@@ -2944,7 +2972,7 @@ async function deleteRecord(type,id){
     db[type]=db[type].filter(x=>x.id!==id);
     if(type==='homework' && $('hwDetails'))$('hwDetails').textContent='تم حذف الواجب.';
     if(type==='exams')db.examResults=(db.examResults||[]).filter(x=>x.examId!==id);
-    localStorage.setItem(KEY,JSON.stringify(db)); renderAll();
+    persistLocalDatabase(true); renderAll();
     setCloudStatus('متصل - تم الحذف من Supabase');
   }catch(err){console.error('Record delete failed:',err);alert('تعذر حذف السجل من Supabase، ولم يتم حذفه من التطبيق.\n'+(err.message||err));}
 }
@@ -2958,7 +2986,7 @@ async function startStudentQRScanner(){
  $('qrScanMessage').textContent='جاري تشغيل الكاميرا...';
  if(!window.isSecureContext && location.hostname!=='localhost'){$('qrScanMessage').textContent='يلزم فتح التطبيق عبر رابط HTTPS حتى يسمح المتصفح باستخدام الكاميرا.';return;}
  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){$('qrScanMessage').textContent='المتصفح لا يدعم تشغيل الكاميرا. افتح التطبيق في Chrome مباشرة.';return;}
- if(typeof Html5Qrcode==='undefined'){$('qrScanMessage').textContent='تعذر تحميل قارئ QR. تحقق من اتصال الإنترنت ثم أعد المحاولة.';return;}
+ if(typeof Html5Qrcode==='undefined'){try{await loadExternalScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');}catch(e){$('qrScanMessage').textContent='تعذر تحميل قارئ QR. تحقق من اتصال الإنترنت ثم أعد المحاولة.';return;}}
  try{
   if(studentQrScanner){try{if(studentQrScanner.isScanning)await studentQrScanner.stop()}catch(e){} try{studentQrScanner.clear()}catch(e){}}
   const reader=$('qrReader');
@@ -3063,7 +3091,7 @@ async function stopStudentQRScanner(){
 }
 
 function addAttendance(studentId,status){if(!requireRole(['admin','assistant']))return false;let date=$('attDate').value||localDateISO(),mode=$('attMode').value;let found=db.attendance.find(x=>x.studentId===studentId&&x.date===date&&x.mode===mode);if(found)found.status=status;else db.attendance.push({id:crypto.randomUUID(),studentId,date,mode,status});return save()}
-function renderAttendance(){let gid=$('attGroup').value;let date=$('attDate').value;let mode=$('attMode').value;let list=db.students.filter(s=>!gid||s.groupId===gid);$('attendanceRows').innerHTML=list.map(s=>{let a=db.attendance.find(x=>x.studentId===s.id&&x.date===date&&x.mode===mode);return `<tr><td>${esc(s.name)}</td><td><span class="pill ${a?.status==='حاضر'?'present':a?.status==='غائب'?'absent':a?.status==='متأخر'?'late':''}">${a?esc(a.status):'لم يسجل'}</span></td><td class="actions"><button class="green" onclick="addAttendance('${s.id}','حاضر')">حاضر</button><button class="red" onclick="addAttendance('${s.id}','غائب')">غائب</button><button class="amber" onclick="addAttendance('${s.id}','متأخر')">متأخر</button><button class="secondary" onclick="whatsappAbsence('${s.id}')">واتساب ولي الأمر</button>${a&&!isAssistant()?`<button class="red" onclick="deleteRecord('attendance','${a.id}')">حذف السجل</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="3" class="empty">لا يوجد طلاب في هذه المجموعة</td></tr>'}
+function renderAttendance(){let gid=$('attGroup').value;let date=$('attDate').value;let mode=$('attMode').value;let list=db.students.filter(s=>!gid||s.groupId===gid);const shownList=list.slice(0,listLimit('attendance'));$('attendanceRows').innerHTML=shownList.map(s=>{let a=db.attendance.find(x=>x.studentId===s.id&&x.date===date&&x.mode===mode);return `<tr><td>${esc(s.name)}</td><td><span class="pill ${a?.status==='حاضر'?'present':a?.status==='غائب'?'absent':a?.status==='متأخر'?'late':''}">${a?esc(a.status):'لم يسجل'}</span></td><td class="actions"><button class="green" onclick="addAttendance('${s.id}','حاضر')">حاضر</button><button class="red" onclick="addAttendance('${s.id}','غائب')">غائب</button><button class="amber" onclick="addAttendance('${s.id}','متأخر')">متأخر</button><button class="secondary" onclick="whatsappAbsence('${s.id}')">واتساب ولي الأمر</button>${a&&!isAssistant()?`<button class="red" onclick="deleteRecord('attendance','${a.id}')">حذف السجل</button>`:''}</td></tr>`}).join('')+showMoreRow('attendance',list.length,shownList.length,3,'renderAttendance')||'<tr><td colspan="3" class="empty">لا يوجد طلاب في هذه المجموعة</td></tr>'}
 function homeworkEvaluationScore(rows){
  const percents=[];
  for(const row of (rows||[])){
@@ -3132,9 +3160,24 @@ function addEvaluation(){if(!requireRole(['admin','assistant']))return;let gid=$
 function editEvaluation(id){if(!requireRole(['admin','assistant']))return;const item=db.evaluations.find(e=>e.id===id);if(!item)return alert('التقييم غير موجود');const student=db.students.find(s=>s.id===item.studentId);if(!student)return alert('الطالب المرتبط بالتقييم غير موجود');evaluationEditingId=id;$('evalGroup').value=student.groupId||'';updateEvaluationStudents();$('evalStudent').value=student.id;['evHomework','evExam','evParticipation','evBehavior','evDiscipline'].forEach((key,i)=>$(key).value=Number(item.vals?.[i])||0);if($('evHomeworkHint'))$('evHomeworkHint').textContent='';$('evaluationFormTitle').textContent='✏️ تعديل تقييم الطالب';$('evaluationSaveButton').textContent='💾 حفظ التعديلات';$('evaluationCancelButton').style.display='inline-flex';$('evaluationFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 function resetEvaluationEditUI(){evaluationEditingId=null;if($('evaluationFormTitle'))$('evaluationFormTitle').textContent='📝 تسجيل تقييم جديد';if($('evaluationSaveButton'))$('evaluationSaveButton').textContent='💾 حفظ التقييم';if($('evaluationCancelButton'))$('evaluationCancelButton').style.display='none';}
 function cancelEvaluationEdit(){resetEvaluationEditUI();window.__evHomeworkPrefillStudent='';if($('evHomeworkHint'))$('evHomeworkHint').textContent='';['evHomework','evExam','evParticipation','evBehavior','evDiscipline'].forEach(id=>{if($(id))$(id).value=0;});}
-function renderEvaluationHistory(){const gid=$('evalHistoryGroup')?.value||'';const rows=db.evaluations.filter(e=>{const student=db.students.find(s=>s.id===e.studentId);return student&&(!gid||String(student.groupId)===String(gid));}).slice().reverse();$('evaluationsRows').innerHTML=rows.map(e=>{let score=Number(e.total)||0,level=score>=42.5?'excellent':score>=35?'good':score>=25?'average':'needs-work';return `<tr><td>${esc(e.date||'—')}</td><td><b>${esc(db.students.find(s=>s.id===e.studentId)?.name||'طالب محذوف')}</b></td>${(e.vals||[0,0,0,0,0]).map(v=>`<td>${v}</td>`).join('')}<td><span class="evaluation-score-pill ${level}">${score}/50</span></td><td><button type="button" class="secondary" onclick="editEvaluation('${e.id}')">✏️ تعديل</button> ${!isAssistant()?`<button class="red" onclick="deleteRecord('evaluations','${e.id}')">حذف</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">لا توجد تقييمات لهذه المجموعة</td></tr>';}
+function renderEvaluationHistory(){const gid=$('evalHistoryGroup')?.value||'';const rows=db.evaluations.filter(e=>{const student=db.students.find(s=>s.id===e.studentId);return student&&(!gid||String(student.groupId)===String(gid));}).slice().reverse();const shownRows=rows.slice(0,listLimit('evaluations'));$('evaluationsRows').innerHTML=shownRows.map(e=>{let score=Number(e.total)||0,level=score>=42.5?'excellent':score>=35?'good':score>=25?'average':'needs-work';return `<tr><td>${esc(e.date||'—')}</td><td><b>${esc(db.students.find(s=>s.id===e.studentId)?.name||'طالب محذوف')}</b></td>${(e.vals||[0,0,0,0,0]).map(v=>`<td>${v}</td>`).join('')}<td><span class="evaluation-score-pill ${level}">${score}/50</span></td><td><button type="button" class="secondary" onclick="editEvaluation('${e.id}')">✏️ تعديل</button> ${!isAssistant()?`<button class="red" onclick="deleteRecord('evaluations','${e.id}')">حذف</button>`:''}</td></tr>`}).join('')+showMoreRow('evaluations',rows.length,shownRows.length,9,'renderEvaluationHistory')||'<tr><td colspan="9" class="empty">لا توجد تقييمات لهذه المجموعة</td></tr>';}
 
-function sendEvaluationWhatsApp(){if(!requireRole(['admin','assistant']))return;const gid=$('evalGroup').value,sid=$('evalStudent').value;if(!gid)return alert('اختر المجموعة أولاً');const student=db.students.find(s=>s.id===sid&&s.groupId===gid);if(!student)return alert('اختر طالباً من المجموعة المحددة');const vals=['evHomework','evExam','evParticipation','evBehavior','evDiscipline'].map(id=>Number($(id).value)||0);if(vals.some(v=>v<0||v>10))return alert('راجع الدرجات؛ الحد الأقصى لكل بند 10 درجات.');let phone=String(student.guardian||student.phone||'').replace(/\D/g,'');if(!phone)return alert('أضف رقم ولي الأمر في بيانات الطالب أولاً.');if(phone.startsWith('00'))phone=phone.slice(2);if(phone.startsWith('0'))phone='2'+phone;const total=Math.round(vals.reduce((a,b)=>a+b,0)*10)/10;const msg=`تقييم الطالب: ${student.name}\nالتاريخ: ${localDateISO()}\n\nالواجبات: ${vals[0]}/10\nحفظ الكلمات: ${vals[1]}/10\nالمشاركة: ${vals[2]}/10\nالسلوك: ${vals[3]}/10\nالحضور: ${vals[4]}/10\n\nالإجمالي: ${total}/50\nمع تحيات مستر إبراهيم.`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank');}
+// Extract one valid Egyptian mobile from a guardian field that may also contain a name.
+// Existing student records stay untouched: no re-entry and no database change needed.
+function guardianWhatsAppPhone(student){
+  const sources=[student?.guardian,student?.phone];
+  for(const source of sources){
+    if(!source)continue;
+    const text=String(source)
+      .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    const compact=text.replace(/[\s\-()]/g,'');
+    const match=compact.match(/(?<!\d)(?:\+?20|0020|0)?(1[0125]\d{8})(?!\d)/);
+    if(match)return '20'+match[1];
+  }
+  return '';
+}
+function sendEvaluationWhatsApp(){if(!requireRole(['admin','assistant']))return;const gid=$('evalGroup').value,sid=$('evalStudent').value;if(!gid)return alert('اختر المجموعة أولاً');const student=db.students.find(s=>s.id===sid&&s.groupId===gid);if(!student)return alert('اختر طالباً من المجموعة المحددة');const vals=['evHomework','evExam','evParticipation','evBehavior','evDiscipline'].map(id=>Number($(id).value)||0);if(vals.some(v=>v<0||v>10))return alert('راجع الدرجات؛ الحد الأقصى لكل بند 10 درجات.');let phone=guardianWhatsAppPhone(student);if(!phone)return alert('رقم ولي الأمر غير مكتمل أو غير صحيح في بيانات الطالب. راجع الرقم أولاً.');const total=Math.round(vals.reduce((a,b)=>a+b,0)*10)/10;const msg=`تقييم الطالب: ${student.name}\nالتاريخ: ${localDateISO()}\n\nالواجبات: ${vals[0]}/10\nحفظ الكلمات: ${vals[1]}/10\nالمشاركة: ${vals[2]}/10\nالسلوك: ${vals[3]}/10\nالحضور: ${vals[4]}/10\n\nالإجمالي: ${total}/50\nمع تحيات مستر إبراهيم.`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank');}
 function updatePayStudents(){
   const groupId=$('payGroup')?.value||'',select=$('payStudent');
   if(!select)return;
@@ -3311,11 +3354,11 @@ function publishImportedHomework(){
 }
 
 function homeworkQuestionEditor(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions||=[];const mcq=h.questions.filter(q=>q.type==='mcq').length,essay=h.questions.filter(q=>q.type==='essay').length;$('hwQuestionEditor').innerHTML=`<h3>إعداد الأسئلة: ${esc(h.title)}</h3><p class="hint">أضف أسئلة اختيار من متعدد أو مقالية. الاختيار من متعدد يُصحح تلقائياً، والمقالي يحتاج مراجعة المدرس.</p>${(h.images|| (h.image?[h.image]:[])).map((src,i)=>`<div style="margin:8px 0"><img src="${src}" alt="صورة ورقة الواجب ${i+1}" style="max-width:100%;max-height:300px;border-radius:10px"><button class="red" onclick="removeHomeworkImage('${h.id}',${i})">🗑️ حذف الصورة</button></div>`).join('')}<div class="formgrid"><label>نوع السؤال<select id="hwQType" onchange="toggleHomeworkOptions()"><option value="mcq">اختيار من متعدد</option><option value="essay">مقالي</option></select></label><label style="grid-column:span 2">نص السؤال<input id="hwQText" placeholder="اكتب السؤال هنا"></label></div><div id="hwMcqFields" class="formgrid"><label>الخيار الأول<input id="hwOpt0"></label><label>الخيار الثاني<input id="hwOpt1"></label><label>الخيار الثالث<input id="hwOpt2"></label><label>الخيار الرابع<input id="hwOpt3"></label><label>الإجابة الصحيحة<select id="hwCorrect"><option value="0">الخيار الأول</option><option value="1">الخيار الثاني</option><option value="2">الخيار الثالث</option><option value="3">الخيار الرابع</option></select></label></div><button onclick="appendHomeworkQuestion('${h.id}')">+ إضافة السؤال</button> <button class="secondary" onclick="previewHomeworkQuiz('${h.id}')">معاينة الاختبار التفاعلي</button><div style="margin-top:12px">${h.questions.map((q,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b style="white-space:pre-line" dir="auto">${i+1}. ${renderExamRichText(q.q||q.text||'')}</b><div class="hint">${esc(examQuestionTypeLabel(q))} — ${examQuestionPoints(q)} درجة${q.passage?' · 📖 معه قطعة للقراءة':''}</div><p class="hint" style="white-space:pre-line" dir="auto">${homeworkQuestionAnswerLine(q)}</p><button class="red" onclick="removeHomeworkQuestion('${h.id}',${i})">حذف</button></div>`).join('')||'<p class="hint">لم تتم إضافة أسئلة بعد.</p>'}</div><h3>إجابات تحتاج مراجعة</h3>${(h.answers||[]).map(a=>`<div class="panel" style="padding:10px;margin:8px 0"><b>محاولة ${esc(new Date(a.date).toLocaleString('ar-EG'))}</b><p>الدرجة التلقائية: ${a.score} / ${a.max}</p>${(a.answers||[]).filter(x=>x.needsReview).map(x=>{const q=h.questions.find(z=>z.id===x.questionId);return q?`<div style="margin:8px 0"><b>${esc(q.q||q.text||'')}</b><p>${esc(x.answer||'—')}</p><label>درجة السؤال (من ${q.points||1}) <input id="essayGrade_${a.id}_${q.id}" type="number" min="0" max="${q.points||1}" step="0.5" value="${x.pointsAwarded??''}"></label><button class="green" onclick="saveEssayGrade('${h.id}','${a.id}','${q.id}')">حفظ التصحيح</button></div>`:''}).join('')}</div>`).join('')||'<p class="hint">لا توجد إجابات مسجلة بعد.</p>'}<div id="hwQuizPreview"></div>`;$('hwQuestionEditor').classList.remove('hidden')}
-function removeHomeworkImage(homeworkId,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId);if(!h)return;if(!confirm('حذف صورة الواجب؟'))return;h.images=Array.isArray(h.images)?h.images:((h.image?[h.image]:[]));h.images.splice(index,1);h.image=h.images[0]||'';try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){return alert('تعذر حفظ التغيير محلياً: '+(err.message||err));}homeworkQuestionEditor(homeworkId);}
+function removeHomeworkImage(homeworkId,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId);if(!h)return;if(!confirm('حذف صورة الواجب؟'))return;h.images=Array.isArray(h.images)?h.images:((h.image?[h.image]:[]));h.images.splice(index,1);h.image=h.images[0]||'';if(!persistLocalDatabase(true))return alert('تعذر حفظ التغيير محلياً.');homeworkQuestionEditor(homeworkId);}
 function toggleHomeworkOptions(){const isMcq=$('hwQType').value==='mcq';$('hwMcqFields').classList.toggle('hidden',!isMcq)}
-async function appendHomeworkQuestion(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;const text=$('hwQText').value.trim(),type=$('hwQType').value;if(!text)return alert('اكتب نص السؤال');let q={id:crypto.randomUUID(),text,type,points:1};if(type==='mcq'){const options=[0,1,2,3].map(i=>$('hwOpt'+i).value.trim());if(options.some(x=>!x))return alert('اكتب الاختيارات الأربعة');q.options=options;q.correct=Number($('hwCorrect').value)}h.questions||=[];h.questions.push(q);try{localStorage.setItem(KEY,JSON.stringify(db));if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ السؤال سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
-function saveEssayGrade(homeworkId,answerId,questionId){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId),a=h?.answers?.find(x=>x.id===answerId),q=h?.questions?.find(x=>x.id===questionId);if(!a||!q)return;const input=$('essayGrade_'+answerId+'_'+questionId),grade=Number(input.value);if(input.value===''||!Number.isFinite(grade)||grade<0||grade>Number(q.points||1))return alert('أدخل درجة صحيحة ضمن درجة السؤال');const item=a.answers.find(x=>x.questionId===questionId);if(!item)return;item.pointsAwarded=grade;item.needsReview=false;a.score=(a.answers||[]).reduce((sum,x)=>sum+(x.correct?(Number(h.questions.find(z=>z.id===x.questionId)?.points)||1):Number(x.pointsAwarded)||0),0);try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){return alert('تعذر حفظ التصحيح محلياً: '+(err.message||err));}alert('تم حفظ تصحيح السؤال المقالي');homeworkQuestionEditor(homeworkId)}
-async function removeHomeworkQuestion(id,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions.splice(index,1);try{localStorage.setItem(KEY,JSON.stringify(db));if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ التغيير سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
+async function appendHomeworkQuestion(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;const text=$('hwQText').value.trim(),type=$('hwQType').value;if(!text)return alert('اكتب نص السؤال');let q={id:crypto.randomUUID(),text,type,points:1};if(type==='mcq'){const options=[0,1,2,3].map(i=>$('hwOpt'+i).value.trim());if(options.some(x=>!x))return alert('اكتب الاختيارات الأربعة');q.options=options;q.correct=Number($('hwCorrect').value)}h.questions||=[];h.questions.push(q);try{persistLocalDatabase(true);if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ السؤال سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
+function saveEssayGrade(homeworkId,answerId,questionId){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===homeworkId),a=h?.answers?.find(x=>x.id===answerId),q=h?.questions?.find(x=>x.id===questionId);if(!a||!q)return;const input=$('essayGrade_'+answerId+'_'+questionId),grade=Number(input.value);if(input.value===''||!Number.isFinite(grade)||grade<0||grade>Number(q.points||1))return alert('أدخل درجة صحيحة ضمن درجة السؤال');const item=a.answers.find(x=>x.questionId===questionId);if(!item)return;item.pointsAwarded=grade;item.needsReview=false;a.score=(a.answers||[]).reduce((sum,x)=>sum+(x.correct?(Number(h.questions.find(z=>z.id===x.questionId)?.points)||1):Number(x.pointsAwarded)||0),0);if(!persistLocalDatabase(true))return alert('تعذر حفظ التصحيح محلياً.');alert('تم حفظ تصحيح السؤال المقالي');homeworkQuestionEditor(homeworkId)}
+async function removeHomeworkQuestion(id,index){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;h.questions.splice(index,1);try{persistLocalDatabase(true);if(supabaseClient&&currentSession)await syncHomeworkQuestionsCloud(h);}catch(err){return alert('تعذر حفظ التغيير سحابياً: '+(err.message||err));}homeworkQuestionEditor(id)}
 function previewHomeworkQuiz(id){
   if(!requireRole(['admin','assistant']))return;
   const h=db.homework.find(x=>x.id===id);
@@ -3335,7 +3378,7 @@ function previewHomeworkQuiz(id){
   renderStudentExamPlayer(previewId);
   host.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-function gradeHomeworkPreview(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;let score=0,max=0,essays=0;const answers=[];h.questions.forEach((q,i)=>{max+=Number(q.points)||1;if(q.type==='mcq'){const selected=document.querySelector(`input[name="hwAns${i}"]:checked`);const val=selected?Number(selected.value):-1;const ok=val===Number(q.correct);if(ok)score+=Number(q.points)||1;answers.push({questionId:q.id,answer:val,correct:ok})}else{const answer=$('hwEssay'+i)?.value||'';essays++;answers.push({questionId:q.id,answer,needsReview:true,pointsAwarded:null})}});h.answers||=[];h.answers.push({id:crypto.randomUUID(),date:new Date().toISOString(),score,max,answers});localStorage.setItem(KEY,JSON.stringify(db));$('hwQuizResult').innerHTML=`<b>الدرجة المبدئية: ${score} من ${max}</b><p class="hint">عدد الأسئلة المقالية التي تنتظر مراجعة المدرس: ${essays}. هذه معاينة محلية وليست تسليماً من حساب طالب.</p>`}
+function gradeHomeworkPreview(id){if(!requireRole(['admin','assistant']))return;const h=db.homework.find(x=>x.id===id);if(!h)return;let score=0,max=0,essays=0;const answers=[];h.questions.forEach((q,i)=>{max+=Number(q.points)||1;if(q.type==='mcq'){const selected=document.querySelector(`input[name="hwAns${i}"]:checked`);const val=selected?Number(selected.value):-1;const ok=val===Number(q.correct);if(ok)score+=Number(q.points)||1;answers.push({questionId:q.id,answer:val,correct:ok})}else{const answer=$('hwEssay'+i)?.value||'';essays++;answers.push({questionId:q.id,answer,needsReview:true,pointsAwarded:null})}});h.answers||=[];h.answers.push({id:crypto.randomUUID(),date:new Date().toISOString(),score,max,answers});persistLocalDatabase(true);$('hwQuizResult').innerHTML=`<b>الدرجة المبدئية: ${score} من ${max}</b><p class="hint">عدد الأسئلة المقالية التي تنتظر مراجعة المدرس: ${essays}. هذه معاينة محلية وليست تسليماً من حساب طالب.</p>`}
 window.__hwPublishedGroupFilter=window.__hwPublishedGroupFilter||{selectedId:'',open:false};
 function renderHomeworkGroupFilter(){
   const host=$('hwPublishedGroupPicker');if(!host)return;
@@ -3362,7 +3405,7 @@ function selectHomeworkGroupFilter(id){
   const st=window.__hwPublishedGroupFilter;
   st.selectedId=id||'';
   st.open=false;
-  renderHomeworkManager();
+renderHomeworkManager();
 }
 function renderHomeworkManager(){
   const host=$('hwRows');if(!host)return;
@@ -3730,7 +3773,7 @@ function selectExamGroupFilter(id){
   const st=window.__examPublishedGroupFilter;
   st.selectedId=id||'';
   st.open=false;
-  renderExamRows();
+renderExamRows();
 }
 function renderExamRows(){
   const host=$('examRows');if(!host)return;
@@ -3930,7 +3973,7 @@ async function saveExamFinalScore(examId,resultId){
   try{
     if(supabaseClient){const {error}=await supabaseClient.from('exam_results').update({score}).eq('id',resultId);if(error)throw error}
     result.score=score;
-    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(_){}
+    try{persistLocalDatabase(true)}catch(_){}
     renderAll();showExamAnswers(examId);
     alert('تم حفظ الدرجة النهائية.');
   }catch(err){alert('تعذر حفظ الدرجة النهائية: '+(err.message||err))}
@@ -3940,7 +3983,7 @@ function editNote(id){if(!requireRole(['admin','assistant']))return;let n=db.not
 function addReminder(){if(!requireRole(['admin','assistant']))return;if(!$('remTime').value)return alert('حدد موعد الحصة');db.reminders.push({id:crypto.randomUUID(),groupId:$('remGroup').value,time:$('remTime').value,text:$('remText').value,notified:false});$('remText').value='';save()}
 function editReminder(id){if(!requireRole(['admin','assistant']))return;let r=db.reminders.find(x=>x.id===id);if(!r)return;let time=prompt('موعد التذكير (YYYY-MM-DDTHH:MM):',r.time||'');if(time===null)return;let text=prompt('محتوى التذكير:',r.text||'');if(text===null)return;if(!time.trim())return alert('موعد التذكير مطلوب');r.time=time.trim();r.text=text.trim();r.notified=false;save()}
 async function enableNotifications(){if(!('Notification'in window))return alert('المتصفح لا يدعم الإشعارات');let p=await Notification.requestPermission();alert(p==='granted'?'تم السماح بالإشعارات. اترك التطبيق مفتوحاً لمتابعة المواعيد.':'لم يتم السماح بالإشعارات.')}
-function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;let now=Date.now(),changed=false;db.reminders.forEach(r=>{let t=new Date(r.time).getTime();if(!r.notified&&Number.isFinite(t)&&t<=now){try{new Notification('موعد الحصة',{body:r.text||'حان موعد الحصة'});r.notified=true;changed=true;}catch(err){console.warn('Reminder notification failed:',err);}}});if(changed){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){console.warn('Could not persist reminder state:',err);}}}
+function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;let now=Date.now(),changed=false;db.reminders.forEach(r=>{let t=new Date(r.time).getTime();if(!r.notified&&Number.isFinite(t)&&t<=now){try{new Notification('موعد الحصة',{body:r.text||'حان موعد الحصة'});r.notified=true;changed=true;}catch(err){console.warn('Reminder notification failed:',err);}}});if(changed){try{persistLocalDatabase(true);}catch(err){console.warn('Could not persist reminder state:',err);}}}
 function exportBackup(){
   try{
     const json=JSON.stringify(db,null,2);
@@ -3959,9 +4002,49 @@ function exportBackup(){
 }
 function onNativeBackupResult(success,message){alert(message|| (success?'تم حفظ النسخة الاحتياطية بنجاح.':'تعذر حفظ النسخة الاحتياطية.'));}
 
-function importBackup(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.students||!x.groups)throw Error();if(!confirm('سيتم استبدال البيانات الحالية. هل تريد المتابعة؟'))return;db={...x,homework:x.homework||[],exams:x.exams||[],examResults:x.examResults||[],notes:x.notes||[],reminders:x.reminders||[],vocabLessons:x.vocabLessons||[],vocabProgress:x.vocabProgress||[],readingLessons:x.readingLessons||[]};save();alert('تم استرجاع النسخة بنجاح')}catch(e){alert('ملف النسخة غير صالح')}};r.readAsText(f)}
+function validateBackupData(x){
+  if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('صيغة الملف غير صحيحة');
+  const collections=['students','groups','attendance','evaluations','payments','homework','exams','examResults','notes','reminders','vocabLessons','vocabProgress','vocabWordProgress','readingLessons'];
+  for(const key of collections){
+    if(x[key]===undefined)continue;
+    if(!Array.isArray(x[key]))throw new Error('قسم '+key+' غير صالح');
+    const ids=new Set();
+    for(const item of x[key]){
+      if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('سجل غير صالح في '+key);
+      if(!isValidUuid(item.id))throw new Error('معرّف غير صالح في '+key);
+      if(ids.has(item.id))throw new Error('معرّف مكرر في '+key);
+      ids.add(item.id);
+      for(const nestedKey of ['questions','words']){
+        if(item[nestedKey]===undefined)continue;
+        if(!Array.isArray(item[nestedKey]))throw new Error('بيانات داخلية غير صالحة في '+key);
+        for(const nested of item[nestedKey]){
+          if(nested&&nested.id!==undefined&&!isValidUuid(nested.id))throw new Error('معرّف سؤال/كلمة غير صالح في '+key);
+        }
+      }
+    }
+  }
+  if(!Array.isArray(x.students)||!Array.isArray(x.groups))throw new Error('النسخة لا تحتوي الطلاب والمجموعات');
+  return true;
+}
+function importBackup(ev){
+  if(!requireRole(['admin'],'استرجاع النسخة الاحتياطية متاح للمدير فقط.')){ev.target.value='';return;}
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async()=>{
+    try{
+      const x=JSON.parse(r.result);
+      validateBackupData(x);
+      if(!confirm('سيتم استبدال البيانات الحالية بالنسخة الاحتياطية، وحذف السجلات غير الموجودة فيها من السحابة عند المزامنة. هل تريد المتابعة؟'))return;
+      db={students:[],groups:[],attendance:[],evaluations:[],payments:[],...x,homework:x.homework||[],exams:x.exams||[],examResults:x.examResults||[],notes:x.notes||[],reminders:x.reminders||[],vocabLessons:x.vocabLessons||[],vocabProgress:x.vocabProgress||[],vocabWordProgress:x.vocabWordProgress||[],readingLessons:x.readingLessons||[]};
+      const saved=await save();
+      alert(saved?'تم استرجاع النسخة وحفظها سحابياً بنجاح':'تم استرجاع النسخة على هذا الجهاز، لكن المزامنة السحابية لم تكتمل بعد. ستتم إعادة المحاولة عند عودة الاتصال.');
+    }catch(e){alert('ملف النسخة غير صالح: '+(e.message||e));}
+    finally{ev.target.value='';}
+  };
+  r.readAsText(f);
+}
 function makeReport(){let id=$('reportStudent').value;if(!id)return alert('اختر الطالب');let s=db.students.find(x=>x.id===id),month=$('reportMonth').value||localMonthISO(),att=db.attendance.filter(x=>x.studentId===id&&x.date.startsWith(month)&&x.mode==='حضور'),ev=db.evaluations.filter(x=>x.studentId===id&&x.date.startsWith(month)),notes=db.notes.filter(x=>x.studentId===id&&x.date.startsWith(month)),paid=db.payments.filter(x=>x.studentId===id&&x.date.startsWith(month)).reduce((a,x)=>a+x.amount,0),avg=ev.length?Math.round(ev.reduce((a,x)=>a+x.total,0)/ev.length):0;$('reportOutput').innerHTML=`<div class="panel"><h2>تقرير الطالب: ${esc(s.name)}</h2><p>الشهر: ${esc(month)}</p><p>المجموعة: ${esc(db.groups.find(g=>g.id===s.groupId)?.name||'—')}</p><p>الحضور: ${att.filter(x=>x.status==='حاضر').length} | الغياب: ${att.filter(x=>x.status==='غائب').length} | التأخير: ${att.filter(x=>x.status==='متأخر').length}</p><p>متوسط التقييم: ${avg}/100 (${ev.length} تقييمات)</p><p>المدفوع خلال الشهر: ${paid} ج.م</p><h3>ملاحظات المدرس</h3><ul>${notes.map(n=>'<li>'+esc(n.type)+': '+esc(n.text)+'</li>').join('')||'<li>لا توجد ملاحظات</li>'}</ul></div>`}
-function whatsappAbsence(id){let s=db.students.find(x=>x.id===id);if(!s)return;let phone=(s.guardian||s.phone||'').replace(/\D/g,'');if(!phone)return alert('أضف رقم ولي الأمر في بيانات الطالب.');if(phone.startsWith('0'))phone='2'+phone;let msg=`نحيط سيادتكم علماً بغياب الطالب ${s.name} عن الحصة اليوم. مع تحيات مستر إبراهيم.`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank')}
+function whatsappAbsence(id){let s=db.students.find(x=>x.id===id);if(!s)return;let phone=guardianWhatsAppPhone(s);if(!phone)return alert('رقم ولي الأمر غير مكتمل أو غير صحيح في بيانات الطالب. راجع الرقم أولاً.');let msg=`نحيط سيادتكم علماً بغياب الطالب ${s.name} عن الحصة اليوم. مع تحيات مستر إبراهيم.`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank')}
 function showQR(id){let s=db.students.find(x=>x.id===id);if(!s)return;let data=encodeURIComponent('MRIA-STUDENT:'+s.id);let url='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+data;let w=window.open('','_blank');if(!w)return alert('اسمح بالنوافذ المنبثقة لعرض QR');w.document.write(`<html lang="ar" dir="rtl"><meta charset="utf-8"><body style="font-family:Tahoma;text-align:center;padding:25px"><h2>${esc(s.name)}</h2><img src="${url}"><p>كود تعريف الطالب</p><button onclick="print()">طباعة</button>
 
 
@@ -3996,7 +4079,7 @@ document.addEventListener('DOMContentLoaded',()=>{const m=$('financeMonth'),g=$(
 </body></html>`)}
 
 function financeSelectedMonth(){const el=$('financeMonth');if(!el)return localMonthISO();if(!el.value)el.value=localMonthISO();return el.value;}
-function renderFinance(){const month=financeSelectedMonth(),gid=$('financeGroup')?.value||'',term=($('financeSearch')?.value||'').trim().toLowerCase();const students=db.students.filter(s=>(!gid||s.groupId===gid)&&(!term||String(s.name||'').toLowerCase().includes(term)||String(s.phone||'').includes(term)));const mp=(db.payments||[]).filter(p=>String(p.date||'').slice(0,7)===month);$('financeRows').innerHTML=students.map(s=>{const paid=mp.filter(p=>p.studentId===s.id).reduce((a,p)=>a+(Number(p.amount)||0),0),fee=Math.max(0,Number(s.fee)||0),rem=Math.max(0,fee-paid),st=rem<=0?'paid':paid>0?'partial':'unpaid',label=st==='paid'?'مكتمل':st==='partial'?'مدفوع جزئياً':'لم يدفع';return `<tr><td><b>${esc(s.name)}</b><div class="hint">${esc(s.phone||'')}</div></td><td>${esc(db.groups.find(g=>g.id===s.groupId)?.name||'—')}</td><td>${fee.toLocaleString('ar-EG')} ج.م</td><td class="finance-money">${paid.toLocaleString('ar-EG')} ج.م</td><td class="finance-money due">${rem.toLocaleString('ar-EG')} ج.م</td><td><span class="finance-status ${st}">${label}</span></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا توجد نتائج مطابقة</td></tr>';const ids=new Set(students.map(s=>s.id));const ledger=(db.payments||[]).filter(p=>(!gid||ids.has(p.studentId))&&(!term||String(db.students.find(s=>s.id===p.studentId)?.name||'').toLowerCase().includes(term)||String(db.students.find(s=>s.id===p.studentId)?.phone||'').includes(term)));$('paymentRows').innerHTML=ledger.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(p=>{const s=db.students.find(x=>x.id===p.studentId);return `<tr><td>${esc(p.date||'—')}</td><td><b>${esc(s?.name||'طالب محذوف')}</b></td><td>${esc(db.groups.find(g=>g.id===s?.groupId)?.name||'—')}</td><td class="finance-money">${(Number(p.amount)||0).toLocaleString('ar-EG')} ج.م</td><td>${esc(p.note||'—')}</td><td>${!isAssistant()?`<button class="red" onclick="deleteRecord('payments','${p.id}')">حذف</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">لا توجد دفعات مسجلة</td></tr>';const collected=mp.reduce((a,p)=>a+(Number(p.amount)||0),0),remaining=students.reduce((a,s)=>a+Math.max(0,(Number(s.fee)||0)-mp.filter(p=>p.studentId===s.id).reduce((x,p)=>x+(Number(p.amount)||0),0)),0);$('sMonthCollected').textContent=collected.toLocaleString('ar-EG')+' ج.م';$('sMonthRemaining').textContent=remaining.toLocaleString('ar-EG')+' ج.م';$('sMonthLabel').textContent=new Date(month+'-01T12:00:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});}
+function renderFinance(){const month=financeSelectedMonth(),gid=$('financeGroup')?.value||'',term=($('financeSearch')?.value||'').trim().toLowerCase();const students=db.students.filter(s=>(!gid||s.groupId===gid)&&(!term||String(s.name||'').toLowerCase().includes(term)||String(s.phone||'').includes(term)));const mp=(db.payments||[]).filter(p=>String(p.date||'').slice(0,7)===month);const shownStudents=students.slice(0,listLimit('financeStudents'));$('financeRows').innerHTML=shownStudents.map(s=>{const paid=mp.filter(p=>p.studentId===s.id).reduce((a,p)=>a+(Number(p.amount)||0),0),fee=Math.max(0,Number(s.fee)||0),rem=Math.max(0,fee-paid),st=rem<=0?'paid':paid>0?'partial':'unpaid',label=st==='paid'?'مكتمل':st==='partial'?'مدفوع جزئياً':'لم يدفع';return `<tr><td><b>${esc(s.name)}</b><div class="hint">${esc(s.phone||'')}</div></td><td>${esc(db.groups.find(g=>g.id===s.groupId)?.name||'—')}</td><td>${fee.toLocaleString('ar-EG')} ج.م</td><td class="finance-money">${paid.toLocaleString('ar-EG')} ج.م</td><td class="finance-money due">${rem.toLocaleString('ar-EG')} ج.م</td><td><span class="finance-status ${st}">${label}</span></td></tr>`}).join('')+showMoreRow('financeStudents',students.length,shownStudents.length,6,'renderFinance')||'<tr><td colspan="6" class="empty">لا توجد نتائج مطابقة</td></tr>';const ids=new Set(students.map(s=>s.id));const ledger=(db.payments||[]).filter(p=>(!gid||ids.has(p.studentId))&&(!term||String(db.students.find(s=>s.id===p.studentId)?.name||'').toLowerCase().includes(term)||String(db.students.find(s=>s.id===p.studentId)?.phone||'').includes(term)));const sortedLedger=ledger.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));const shownLedger=sortedLedger.slice(0,listLimit('payments'));$('paymentRows').innerHTML=shownLedger.map(p=>{const s=db.students.find(x=>x.id===p.studentId);return `<tr><td>${esc(p.date||'—')}</td><td><b>${esc(s?.name||'طالب محذوف')}</b></td><td>${esc(db.groups.find(g=>g.id===s?.groupId)?.name||'—')}</td><td class="finance-money">${(Number(p.amount)||0).toLocaleString('ar-EG')} ج.م</td><td>${esc(p.note||'—')}</td><td>${!isAssistant()?`<button class="red" onclick="deleteRecord('payments','${p.id}')">حذف</button>`:''}</td></tr>`}).join('')+showMoreRow('payments',sortedLedger.length,shownLedger.length,6,'renderFinance')||'<tr><td colspan="6" class="empty">لا توجد دفعات مسجلة</td></tr>';const collected=mp.reduce((a,p)=>a+(Number(p.amount)||0),0),remaining=students.reduce((a,s)=>a+Math.max(0,(Number(s.fee)||0)-mp.filter(p=>p.studentId===s.id).reduce((x,p)=>x+(Number(p.amount)||0),0)),0);$('sMonthCollected').textContent=collected.toLocaleString('ar-EG')+' ج.م';$('sMonthRemaining').textContent=remaining.toLocaleString('ar-EG')+' ج.م';$('sMonthLabel').textContent=new Date(month+'-01T12:00:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});}
 function exportFinanceCSV(){const gid=$('financeGroup')?.value||'',term=($('financeSearch')?.value||'').trim().toLowerCase(),rows=[['التاريخ','الطالب','المجموعة','المبلغ','ملاحظات']];(db.payments||[]).filter(p=>{const s=db.students.find(x=>x.id===p.studentId);return(!gid||s?.groupId===gid)&&(!term||String(s?.name||'').toLowerCase().includes(term)||String(s?.phone||'').includes(term));}).forEach(p=>{const s=db.students.find(x=>x.id===p.studentId);rows.push([p.date||'',s?.name||'طالب محذوف',db.groups.find(g=>g.id===s?.groupId)?.name||'',Number(p.amount)||0,p.note||'']);});const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='تقرير-التحصيل-'+financeSelectedMonth()+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
 function printFinance(){renderFinance();window.print();}
 
@@ -4074,35 +4157,40 @@ function renderStudentRows(){
   const host=$('studentsRows');if(!host)return;
   const groupId=$('studentsGroupFilter')?.value||'';
   const visibleStudents=(db.students||[]).filter(s=>!groupId||String(s.groupId)===String(groupId));
-  host.innerHTML=visibleStudents.map(s=>{
+  const shownStudents=visibleStudents.slice(0,listLimit('students'));
+  host.innerHTML=shownStudents.map(s=>{
     const accountActions=currentRole==='admin'?(studentAccountStatusLoaded?(studentAccountIds.has(s.id)?`<span class="account-exists">✓ الحساب موجود</span>${s.phone?`<button class="secondary" onclick="resetStudentPassword('${s.id}')">🔑 إعادة ضبط كلمة السر</button>`:''}`:`${s.phone?`<button class="secondary" onclick="createStudentAccountFromRow('${s.id}')">🔐 إنشاء حساب</button>`:'<span class="hint">أضف رقم الهاتف لإنشاء حساب</span>'}`):`<span class="hint">تعذر تحميل حالة الحساب</span>`):'';
     return `<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${esc(s.guardian)}</td><td>${esc(s.stage)}</td><td>${esc(db.groups.find(g=>g.id===s.groupId)?.name||'—')}</td><td class="actions"><button class="green" onclick="whatsappAbsence('${s.id}')">واتساب</button><button class="secondary" onclick="showQR('${s.id}')">QR</button><button class="secondary" onclick="editStudent('${s.id}')">تعديل</button>${accountActions}</td><td>${isAssistant()?'':`<button class="red" onclick="delItem('students','${s.id}')">حذف</button>`}</td></tr>`;
-  }).join('')||`<tr><td colspan="7" class="empty">${groupId?'لا يوجد طلاب في المجموعة المختارة':'لا يوجد طلاب بعد'}</td></tr>`;
+  }).join('')+showMoreRow('students',visibleStudents.length,shownStudents.length,7,'renderStudentRows')||`<tr><td colspan="7" class="empty">${groupId?'لا يوجد طلاب في المجموعة المختارة':'لا يوجد طلاب بعد'}</td></tr>`;
 }
 
 function renderAll(){
+const page=document.querySelector('.page:not(.hidden)')?.id||'dashboard';
 // احتفظ بالمجموعة المختارة في الحضور والتقييمات عند إعادة رسم الواجهة بعد أي إجراء أو حفظ.
 const selectedAttendanceGroup=$('attGroup')?.value||'';
 const selectedEvaluationGroup=$('evalGroup')?.value||'';
 const selectedEvaluationStudent=$('evalStudent')?.value||'';
 const selectedEvaluationHistoryGroup=$('evalHistoryGroup')?.value||'';
 const selectedStudentsGroup=$('studentsGroupFilter')?.value||'';
-renderReadingManager();
-options('studentGroup',db.groups,'بدون مجموعة');options('vocabGroup',db.groups,'كل المجموعات');options('readingGroup',db.groups,'كل المجموعات');options('attGroup',db.groups,'كل المجموعات');
-if($('attGroup')) $('attGroup').value=db.groups.some(g=>String(g.id)===String(selectedAttendanceGroup))?selectedAttendanceGroup:'';
-renderAttendance();
-options('evalGroup',db.groups,'اختر المجموعة');
-if($('evalGroup')) $('evalGroup').value=db.groups.some(g=>String(g.id)===String(selectedEvaluationGroup))?selectedEvaluationGroup:'';
-updateEvaluationStudents();
-if($('evalStudent') && db.students.some(st=>String(st.id)===String(selectedEvaluationStudent)&&String(st.groupId)===String(selectedEvaluationGroup))) $('evalStudent').value=selectedEvaluationStudent;
-options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();options('noteStudent',db.students,'اختر الطالب');options('reportStudent',db.students,'اختر الطالب');renderGroupPicker('main');renderGroupPicker('homework');options('remGroup',db.groups,'اختر المجموعة');
-const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();
-$('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" onclick="showGroupStudents('${g.id}')"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
-const evalTotals=db.evaluations.map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
+if(page==='reading')renderReadingManager();
+if(page==='students')options('studentGroup',db.groups,'بدون مجموعة');
+if(page==='vocabulary')options('vocabGroup',db.groups,'كل المجموعات');
+if(page==='reading')options('readingGroup',db.groups,'كل المجموعات');
+if(page==='attendance'){options('attGroup',db.groups,'كل المجموعات');if($('attGroup'))$('attGroup').value=db.groups.some(g=>String(g.id)===String(selectedAttendanceGroup))?selectedAttendanceGroup:'';renderAttendance();}
+if(page==='evaluations'){options('evalGroup',db.groups,'اختر المجموعة');if($('evalGroup'))$('evalGroup').value=db.groups.some(g=>String(g.id)===String(selectedEvaluationGroup))?selectedEvaluationGroup:'';updateEvaluationStudents();if($('evalStudent')&&db.students.some(st=>String(st.id)===String(selectedEvaluationStudent)&&String(st.groupId)===String(selectedEvaluationGroup)))$('evalStudent').value=selectedEvaluationStudent;}
+if(page==='finance'){options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();}
+if(page==='notes')options('noteStudent',db.students,'اختر الطالب');
+if(page==='reports')options('reportStudent',db.students,'اختر الطالب');
+if(page==='homework'||page==='exams'){renderGroupPicker('main');renderGroupPicker('homework');}
+if(page==='reminders')options('remGroup',db.groups,'اختر المجموعة');
+if(page==='students'){const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();}
+if(page==='groups')$('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" role="button" tabindex="0" aria-label="عرض طلاب ${esc(g.name)}" onclick="showGroupStudents('${g.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showGroupStudents('${g.id}')}"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions" onkeydown="event.stopPropagation()"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
+if(page==='evaluations'){const evalTotals=db.evaluations.map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
 $('evaluationSummary').innerHTML=`<div class="evaluation-stat"><span>📋 عدد التقييمات</span><b>${evalTotals.length}</b><small>تقييم مسجل</small></div><div class="evaluation-stat"><span>📈 متوسط الدرجات</span><b>${evalAvg}<em>/50</em></b><small>${evalAvg>=42.5?'مستوى ممتاز':evalAvg>=35?'مستوى جيد جداً':evalAvg>=25?'يحتاج متابعة':'متابعة وتشجيع'}</small></div><div class="evaluation-stat"><span>🏅 أعلى درجة</span><b>${evalBest}<em>/50</em></b><small>أعلى تقييم مسجل</small></div>`;
-const historyGroup=$('evalHistoryGroup');if(historyGroup){historyGroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedEvaluationHistoryGroup)))historyGroup.value=selectedEvaluationHistoryGroup;}renderEvaluationHistory();
-const fgroup=$('financeGroup');if(fgroup){const keep=fgroup.value;fgroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>g.id===keep))fgroup.value=keep;}renderFinance();
+const historyGroup=$('evalHistoryGroup');if(historyGroup){historyGroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedEvaluationHistoryGroup)))historyGroup.value=selectedEvaluationHistoryGroup;}renderEvaluationHistory();}
+if(page==='finance'){const fgroup=$('financeGroup');if(fgroup){const keep=fgroup.value;fgroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>g.id===keep))fgroup.value=keep;}renderFinance();}
 $('sStudents').textContent=db.students.length;$('sGroups').textContent=db.groups.length;
+if(page==='dashboard'){
 // استخدم التاريخ المحلي للجهاز، ولا تحتسب أي سجل لطالب تم حذفه.
 const nowDate=new Date();
 const today=[nowDate.getFullYear(),String(nowDate.getMonth()+1).padStart(2,'0'),String(nowDate.getDate()).padStart(2,'0')].join('-');
@@ -4168,13 +4256,14 @@ $('followUnmarkedList').innerHTML=renderFollowup(unmarkedStudents,student=>`<div
 $('followPaymentList').innerHTML=renderFollowup(unpaidStudentList,student=>{const paid=monthlyPaidByStudent.get(student.id)||0;return `<div class="followup-item">${esc(student.name)} <span class="hint">— متبقي ${Math.max(0,Number(student.fee)-paid).toLocaleString('ar-EG')} ج.م</span></div>`});
 $('followHomeworkList').innerHTML=renderFollowup(overdueHomeworkItems,item=>`<div class="followup-item">${esc(item.student.name)} <span class="hint">— ${esc(item.homework.title)}</span></div>`);
 $('quickSummary').textContent=`لديك ${db.students.length} طالباً في ${db.groups.length} مجموعات. تم تحصيل ${db.payments.reduce((sum,p)=>sum+(Number(p.amount)||0),0).toLocaleString('ar-EG')} جنيه، والمستحقات الحالية ${due.toLocaleString('ar-EG')} جنيه.`;
-renderHomeworkManager();
-renderExamRows();
-let ranked=db.students.map(s=>{let es=db.evaluations.filter(e=>e.studentId===s.id);return {s,avg:es.length?es.reduce((a,e)=>a+e.total,0)/es.length:0}}).sort((a,b)=>b.avg-a.avg);
-renderLeaderboard();
-$('noteRows').innerHTML=db.notes.slice().reverse().map(n=>`<tr><td>${n.date}</td><td>${esc(db.students.find(s=>s.id===n.studentId)?.name||'—')}</td><td>${esc(n.type)}</td><td>${esc(n.text)}</td><td>${isAssistant()?`<button class="secondary" onclick="editNote('${n.id}')">تعديل</button> <button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`:`<button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا توجد ملاحظات</td></tr>';
-$('remRows').innerHTML=db.reminders.map(r=>`<tr><td>${esc(db.groups.find(g=>g.id===r.groupId)?.name||'—')}</td><td>${esc(r.time.replace('T',' '))}</td><td>${esc(r.text)}</td><td>${r.notified?'تم التنبيه':'مجدول'}</td><td>${isAssistant()?`<button class="secondary" onclick="editReminder('${r.id}')">تعديل</button> <button class="red" onclick="deleteRecord('reminders','${r.id}')">حذف</button>`:`<button class="red" onclick="deleteRecord('reminders','${r.id}')">حذف</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا توجد تذكيرات</td></tr>';
-renderAttendance();renderVocabulary();checkReminders();
+if($('sMonthCollected'))$('sMonthCollected').textContent=monthCollected.toLocaleString('ar-EG')+' ج.م';if($('sMonthRemaining'))$('sMonthRemaining').textContent=monthRemaining.toLocaleString('ar-EG')+' ج.م';}
+if(page==='homework')renderHomeworkManager();
+if(page==='exams')renderExamRows();
+if(page==='leaderboard'){let ranked=db.students.map(s=>{let es=db.evaluations.filter(e=>e.studentId===s.id);return {s,avg:es.length?es.reduce((a,e)=>a+e.total,0)/es.length:0}}).sort((a,b)=>b.avg-a.avg);
+renderLeaderboard();}
+if(page==='notes'){const allNotes=db.notes.slice().reverse();const shownNotes=allNotes.slice(0,listLimit('notes'));$('noteRows').innerHTML=shownNotes.map(n=>`<tr><td>${n.date}</td><td>${esc(db.students.find(s=>s.id===n.studentId)?.name||'—')}</td><td>${esc(n.type)}</td><td>${esc(n.text)}</td><td>${isAssistant()?`<button class="secondary" onclick="editNote('${n.id}')">تعديل</button> <button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`:`<button class="red" onclick="deleteRecord('notes','${n.id}')">حذف</button>`}</td></tr>`).join('')+showMoreRow('notes',allNotes.length,shownNotes.length,5,'renderAll')||'<tr><td colspan="5" class="empty">لا توجد ملاحظات</td></tr>';}
+if(page==='reminders'){const shownReminders=db.reminders.slice(0,listLimit('reminders'));$('remRows').innerHTML=shownReminders.map(r=>`<tr><td>${esc(db.groups.find(g=>g.id===r.groupId)?.name||'—')}</td><td>${esc(r.time.replace('T',' '))}</td><td>${esc(r.text)}</td><td>${r.notified?'تم التنبيه':'مجدول'}</td><td>${isAssistant()?`<button class="secondary" onclick="editReminder('${r.id}')">تعديل</button> <button class="red" onclick="deleteRecord('reminders','${r.id}')">حذف</button>`:`<button class="red" onclick="deleteRecord('reminders','${r.id}')">حذف</button>`}</td></tr>`).join('')+showMoreRow('reminders',db.reminders.length,shownReminders.length,5,'renderAll')||'<tr><td colspan="5" class="empty">لا توجد تذكيرات</td></tr>';}
+if(page==='vocabulary')renderVocabulary();checkReminders();
 }
 
 // ================= Vocabulary Lab =================
@@ -4281,7 +4370,7 @@ async function refreshVocabularyStats(){
       wrongCount:Number(x.wrong_count)||0,lastReviewed:x.last_reviewed,
       nextReview:x.next_review,updatedAt:x.updated_at
     }));
-    try{localStorage.setItem(KEY,JSON.stringify(db));}catch(storageError){console.warn('Could not cache vocabulary statistics:',storageError);}
+    try{persistLocalDatabase(true);}catch(storageError){console.warn('Could not cache vocabulary statistics:',storageError);}
     renderVocabularyStats();
     const note=document.createElement('p');
     note.className='hint';
@@ -4568,7 +4657,8 @@ function answerVocab(wordId){const l=db.vocabLessons.find(x=>x.id===vocabActive.
 let supabaseClient = null;
 let currentSession = null;
 let currentRole = null;
-let assistantBaseline = null;
+let assistantBaseline = null; adminBaseline = null;
+let adminBaseline = null;
 // Server-authoritative student account status (admin only).
 let studentAccountIds = new Set();
 let studentAccountStatusLoaded = false;
@@ -4855,7 +4945,7 @@ $('logoutButton').addEventListener('click', async ()=>{
         .forEach(key => localStorage.removeItem(key));
     } catch (_) {}
   }
-  assistantBaseline = null;
+  assistantBaseline = null; adminBaseline = null;
   document.body.classList.remove('manager-admin-ui','student-session','mobile-nav-open');
   $('studentPortal').classList.add('hidden');
   document.querySelector('header').classList.remove('hidden');
@@ -4883,7 +4973,7 @@ if(supabaseClient?.auth?.onAuthStateChange){
     if(session)currentSession=session;
     if(event==='SIGNED_OUT'){
       try{stopAllSectionActivity();}catch(e){}
-      currentSession=null;currentRole=null;assistantBaseline=null;
+      currentSession=null;currentRole=null;assistantBaseline=null;adminBaseline=null;
       document.body.classList.remove('manager-admin-ui','student-session','mobile-nav-open');
       $('studentPortal')?.classList.add('hidden');
       document.querySelector('header')?.classList.remove('hidden');
@@ -4905,7 +4995,7 @@ async function flushPendingAppSync(){
       await syncDatabase();
     }else if(currentRole==='assistant'){
       if(!assistantBaseline){
-        try{assistantBaseline=JSON.parse(localStorage.getItem(ASSISTANT_BASELINE_KEY)||'null');}catch(_){assistantBaseline=null;}
+        loadPersistedSyncBaselines();
       }
       if(!assistantBaseline)throw new Error('التعديلات المحلية للمساعد محفوظة، لكن نسخة المقارنة السابقة غير متاحة. أوقفنا المزامنة لتجنب الكتابة فوق بيانات السحابة.');
       await syncAssistantChanges();
@@ -4913,7 +5003,7 @@ async function flushPendingAppSync(){
     await syncVocabLessons();
     clearAppSyncPending();
     await markOfflineVaultSynced();
-    if(currentRole==='assistant' && assistantBaseline){try{localStorage.setItem(ASSISTANT_BASELINE_KEY,JSON.stringify(assistantBaseline));}catch(e){console.warn('Could not persist assistant baseline:',e);}}
+    persistSyncBaselines();
     setCloudStatus('تمت مزامنة التعديلات المحفوظة محلياً');
     return true;
   }catch(err){
@@ -4932,7 +5022,7 @@ async function enterCloudApp(){
       if(cachedStaff?.userId===currentSession.user.id && ['admin','assistant'].includes(cachedStaff.role)){
         currentRole=cachedStaff.role;
         if(currentRole==='assistant'){
-          try{assistantBaseline=JSON.parse(localStorage.getItem(ASSISTANT_BASELINE_KEY)||'null');}catch(_){assistantBaseline=null;}
+          loadPersistedSyncBaselines();
         }
         studentAccountStatusLoaded=false;
         studentAccountIds=new Set();
@@ -4975,7 +5065,7 @@ async function enterCloudApp(){
     // could replace the only copy of work created while the device was offline.
     if(hasPendingAppSync()){
       if(currentRole==='assistant'){
-        try{assistantBaseline=JSON.parse(localStorage.getItem(ASSISTANT_BASELINE_KEY)||'null');}catch(_){assistantBaseline=null;}
+        loadPersistedSyncBaselines();
       }
       const flushed=await flushPendingAppSync();
       if(!flushed && hasPendingAppSync()){
@@ -4983,7 +5073,7 @@ async function enterCloudApp(){
       }
     }
     await loadDatabase();
-    if(currentRole==='assistant' && assistantBaseline){try{localStorage.setItem(ASSISTANT_BASELINE_KEY,JSON.stringify(assistantBaseline));}catch(e){console.warn('Could not persist assistant baseline:',e);}}
+    persistSyncBaselines();
     if(currentRole==='admin') {
       try { await loadStudentAccountStatuses(); }
       catch(accountStatusError) {
@@ -5168,7 +5258,7 @@ async function syncHomeworkGradeToEvaluation(studentId){
   if(saveError)throw saveError;
   if(latest)Object.assign(latest,evaluation);
   else (db.evaluations||=[]).push(evaluation);
-  localStorage.setItem(KEY,JSON.stringify(db));
+  persistLocalDatabase(true);
   renderAll();
 }
 async function saveHomeworkCorrection(homeworkId,studentId){
@@ -5270,7 +5360,7 @@ async function loadReadingLessons(){
   const {data,error}=await supabaseClient.from('reading_lessons').select('id,unit,title,group_id,content,created_at').order('created_at',{ascending:false});
   if(error)throw error;
   db.readingLessons=mapCloudReadingLessons(data||[]);
-  try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){console.warn('Reading cache save failed:',e);}
+  try{persistLocalDatabase(true);}catch(e){console.warn('Reading cache save failed:',e);}
 }
 function renderReadingManager(){
   const host=$('readingManagerList');if(!host)return;
@@ -5299,7 +5389,7 @@ async function saveReadingLesson(){
   const {error}=await supabaseClient.from('reading_lessons').upsert(row,{onConflict:'id'});
   if(error){alert('تعذر حفظ موضوع القراءة في السحابة: '+error.message);return;}
   db.readingLessons=(db.readingLessons||[]).filter(x=>x.id!==id);db.readingLessons.unshift({id,unit,title,groupId,content,createdAt:row.created_at});
-  try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){console.warn(e);}
+  try{persistLocalDatabase(true);}catch(e){console.warn(e);}
   clearReadingForm();renderReadingManager();alert('تم حفظ موضوع القراءة ونشره بنجاح.');
 }
 async function deleteReadingLesson(id){
@@ -5307,7 +5397,7 @@ async function deleteReadingLesson(id){
   const lesson=(db.readingLessons||[]).find(x=>x.id===id);if(!lesson||!confirm(`هل تريد حذف موضوع "${lesson.title}"؟`))return;
   const {error}=await supabaseClient.from('reading_lessons').delete().eq('id',id);
   if(error){alert('تعذر حذف الموضوع من السحابة: '+error.message);return;}
-  db.readingLessons=db.readingLessons.filter(x=>x.id!==id);try{localStorage.setItem(KEY,JSON.stringify(db));}catch(_){}renderReadingManager();
+  db.readingLessons=db.readingLessons.filter(x=>x.id!==id);try{persistLocalDatabase(true);}catch(_){}renderReadingManager();
 }
 async function extractReadingFile(){
   if(!requireRole(['admin']))return;
@@ -5542,12 +5632,12 @@ function studentVocabWordReviewed(word,correct){
  item.english=word.english;item.arabic=word.arabic;if(studentVocabActive.mode!=='review')item.lessonId=studentVocabActive.lessonId;
  if(correct)item.correctCount=(Number(item.correctCount)||0)+1;else item.wrongCount=(Number(item.wrongCount)||0)+1;
  item.lastReviewed=new Date().toISOString();item.nextReview=new Date(Date.now()+(correct?3:1)*86400000).toISOString();item.updatedAt=item.lastReviewed;
- try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){console.warn('Could not persist vocabulary progress locally:',err);}
+ try{persistLocalDatabase(true);}catch(err){console.warn('Could not persist vocabulary progress locally:',err);}
  const payload={id:item.id,user_id:currentSession?.user?.id||null,student_id:studentPortalStudentId,lesson_id:item.lessonId,word_id:String(item.wordId),english:item.english,arabic:item.arabic,correct_count:item.correctCount,wrong_count:item.wrongCount,last_reviewed:item.lastReviewed,next_review:item.nextReview,updated_at:item.updatedAt};
  if(payload.user_id)queueVocabSync('word',payload);flushVocabSyncQueue().catch(err=>console.warn('Vocabulary sync retry failed',err));
 }
 async function syncStudentVocabWordProgress(item){const payload={id:item.id,user_id:currentSession?.user?.id||null,student_id:studentPortalStudentId,lesson_id:item.lessonId,word_id:String(item.wordId),english:item.english,arabic:item.arabic,correct_count:item.correctCount,wrong_count:item.wrongCount,last_reviewed:item.lastReviewed,next_review:item.nextReview,updated_at:item.updatedAt};if(!payload.user_id)return;queueVocabSync('word',payload);await flushVocabSyncQueue();}
-async function saveStudentVocabSession(lessonId,score,total){const row={id:crypto.randomUUID(),lessonId,score,total,date:new Date().toISOString(),studentId:studentPortalStudentId};db.vocabProgress||=[];db.vocabProgress.push(row);try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){console.warn('Could not persist vocabulary session locally:',err);}if(currentSession?.user?.id&&studentPortalStudentId){queueVocabSync('session',{id:row.id,student_id:studentPortalStudentId,user_id:currentSession.user.id,lesson_id:lessonId,score,total,created_at:row.date});await flushVocabSyncQueue();}}
+async function saveStudentVocabSession(lessonId,score,total){const row={id:crypto.randomUUID(),lessonId,score,total,date:new Date().toISOString(),studentId:studentPortalStudentId};db.vocabProgress||=[];db.vocabProgress.push(row);try{persistLocalDatabase(true);}catch(err){console.warn('Could not persist vocabulary session locally:',err);}if(currentSession?.user?.id&&studentPortalStudentId){queueVocabSync('session',{id:row.id,student_id:studentPortalStudentId,user_id:currentSession.user.id,lesson_id:lessonId,score,total,created_at:row.date});await flushVocabSyncQueue();}}
 window.addEventListener('online',()=>{
   flushVocabSyncQueue().catch(err=>console.warn('Vocabulary sync retry failed',err));
   if(supabaseClient && currentSession && currentRole){enterCloudApp().catch(err=>console.warn('Cloud reconnect validation failed',err));}
@@ -5758,6 +5848,21 @@ function renderStudentHomeworkQuiz(homeworkId,title){
   return SEXAM_STYLE+`<div class="student-homework-images"><div id="studentHomeworkIntro_${homeworkId}" class="${st.started?'hidden':''}"><h4>🧠 الواجب التفاعلي</h4><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(max)} · التصحيح فوري بعد التسليم، والمقالي بيتصحح على نموذج الإجابة</p><button type="button" class="green" onclick="startStudentHomework('${homeworkId}')">${answered?'▶️ أكمل الواجب (أجبت عن '+answered+' من '+qs.length+')':'▶️ بدء الواجب'}</button></div><div id="studentHomeworkBody_${homeworkId}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></div>`;
 }
 let studentHomeworkSubmitting=false;
+async function healHomeworkSubmissions(answers,submissions){
+  const submittedIds=new Set((submissions||[]).filter(x=>x.submitted).map(x=>x.homework_id));
+  const healed=[...(submissions||[])];
+  for(const answer of (answers||[])){
+    if(submittedIds.has(answer.homework_id))continue;
+    const row={id:stableId(answer.homework_id+':'+studentPortalStudentId),homework_id:answer.homework_id,student_id:studentPortalStudentId,submitted:true,submitted_at:answer.submitted_at||new Date().toISOString()};
+    try{
+      const {error}=await supabaseClient.from('homework_submissions').upsert(row,{onConflict:'id'});
+      if(error)throw error;
+      healed.push({homework_id:answer.homework_id,submitted:true,submitted_at:row.submitted_at});
+      submittedIds.add(answer.homework_id);
+    }catch(err){console.warn('Homework submission self-heal failed:',err);}
+  }
+  return healed;
+}
 async function submitStudentHomeworkAnswers(homeworkId){
   if(studentHomeworkSubmitting)return;
   const rows=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
@@ -5770,6 +5875,7 @@ async function submitStudentHomeworkAnswers(homeworkId){
       if(q.question_type==='mcq'){const selected=document.querySelector(`input[name="studentHw_${q.id}"]:checked`);if(!selected)return alert('أجب عن جميع أسئلة الاختيار من متعدد قبل الإرسال.');legacyAnswers.push({questionId:q.id,answerIndex:Number(selected.value)});}
       else{const value=$('studentHw_'+q.id)?.value?.trim()||'';if(!value)return alert('أجب عن جميع الأسئلة المقالية قبل الإرسال.');legacyAnswers.push({questionId:q.id,answerText:value});}
     }
+    studentHomeworkSubmitting=true;
     try{
       const row={id:stableId(homeworkId+':'+studentPortalStudentId+':answers'),homework_id:homeworkId,student_id:studentPortalStudentId,answers:legacyAnswers,submitted_at:new Date().toISOString()};
       const {error}=await supabaseClient.from('homework_student_answers').upsert(row,{onConflict:'homework_id,student_id'});if(error)throw error;
@@ -5780,6 +5886,7 @@ async function submitStudentHomeworkAnswers(homeworkId){
       renderStudentHomeworkList();
       alert('تم إرسال إجاباتك بنجاح.');
     }catch(err){alert('تعذر إرسال الإجابات: '+(err.message||err));}
+    finally{studentHomeworkSubmitting=false;}
     return;
   }
   const qs=rows.map(row=>decodeHomeworkQuestionRow(row));
@@ -6111,6 +6218,9 @@ function selectWordboxWord(examId,index,wordIndex){
   st.wordboxSelected[index]=st.wordboxSelected[index]===word?null:word;
   renderStudentExamPlayer(examId);
 }
+function wordboxBlankKey(event,examId,index,blank){
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();tapWordboxBlank(examId,index,blank);}
+}
 function tapWordboxBlank(examId,index,blank){
   const st=studentExamState(examId);
   const selected=st.wordboxSelected[index];
@@ -6240,7 +6350,7 @@ function renderStudentExamPlayer(examId){
     for(let k=0;k<parts.length;k++){
       if(k%2===0){textHtml+=renderExamRichText(parts[k]);continue}
       const blank=Number(parts[k])-1,word=placed[blank];
-      textHtml+=`<span class="seexam-blank${word?' filled':''}" role="button" tabindex="0" ondragover="allowWordboxDrop(event)" ondrop="dropWordboxBlank(event,'${exam.id}',${i},${blank})" onclick="tapWordboxBlank('${exam.id}',${i},${blank})"><span class="seexam-blank-no">${blank+1}</span>${word?esc(word):'........'}</span>`;
+      textHtml+=`<span class="seexam-blank${word?' filled':''}" role="button" tabindex="0" aria-label="فراغ ${blank+1}${word?': '+esc(word):': فارغ'}. اختر كلمة ثم اضغط Enter لوضعها هنا" onkeydown="wordboxBlankKey(event,'${exam.id}',${i},${blank})" ondragover="allowWordboxDrop(event)" ondrop="dropWordboxBlank(event,'${exam.id}',${i},${blank})" onclick="tapWordboxBlank('${exam.id}',${i},${blank})"><span class="seexam-blank-no">${blank+1}</span>${word?esc(word):'........'}</span>`;
     }
     answerHtml=`<p class="seexam-hint">اسحب الكلمة وحطها في الفراغ، أو دوس على الكلمة وبعدين دوس على الفراغ. دوس على فراغ مليان عشان ترجع الكلمة.</p><div class="seexam-bank" dir="ltr">${chips}</div><div class="seexam-wordbox-text" dir="ltr">${textHtml}</div>`;
   }else if(type==='fill'){
@@ -6434,9 +6544,21 @@ async function submitStudentExam(examId){
     const row={id:stableId(examId+':'+studentPortalStudentId+':exam-result'),exam_id:examId,student_id:studentPortalStudentId,score};
     let {error}=await supabaseClient.from('exam_results').insert({...row,answers});
     if(error){
-      // The answers column may not exist yet; retry once without it so the submission still succeeds.
+      const code=String(error.code||''),message=String(error.message||'').toLowerCase();
+      const duplicate=code==='23505'||message.includes('duplicate key')||message.includes('already exists');
+      const missingAnswersColumn=code==='42703'||code==='PGRST204'||(message.includes('answers')&&(message.includes('column')||message.includes('schema cache')));
+      if(duplicate){
+        window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];
+        clearStudentExamProgress(examId);
+        if(window.__studentExamState)delete window.__studentExamState[examId];
+        renderStudentExams();
+        return alert('تم تسليم هذا الامتحان بالفعل، ولم يتم تغيير إجاباتك المسجلة.');
+      }
+      if(!missingAnswersColumn)throw error;
+      // Only a missing answers column may retry without answers; other errors keep progress for retry.
       const retry=await supabaseClient.from('exam_results').insert(row);
       if(retry.error)throw retry.error;
+      console.warn('Exam answers column is missing; score saved without written answers.');
     }
     window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];
     window.__studentExamReviewOpen=window.__studentExamReviewOpen||{};window.__studentExamReviewOpen[examId]=true;
@@ -6476,7 +6598,7 @@ async function openStudentPortal(access, preferredSection='home'){
   const {data:cloudSessions,error:sessionProgressError}=await supabaseClient.from('vocab_progress').select('*').eq('user_id',currentSession.user.id).order('created_at',{ascending:false});
   if(sessionProgressError) throw sessionProgressError;
   db.vocabProgress=(cloudSessions||[]).map(x=>({id:x.id,lessonId:x.lesson_id,score:x.score,total:x.total,date:x.created_at,studentId:x.student_id}));
-  localStorage.setItem(KEY,JSON.stringify(db));
+  persistLocalDatabase(true);
   await flushVocabSyncQueue();
   $('studentWelcome').textContent = 'أهلاً بك في عالم التميز 💜';
   $('studentPasswordPanel').classList.toggle('hidden', !access.must_change_password);
@@ -6489,7 +6611,7 @@ async function openStudentPortal(access, preferredSection='home'){
   const emptyGroup = {data:null,error:null};
   const [attendance,homework,submissions,exams,results,evaluations,groups] = await Promise.all([
     supabaseClient.from('attendance').select('attendance_date,status,mode').eq('student_id',student.id).order('attendance_date',{ascending:false}),
-    hasValidGroup ? supabaseClient.from('homework').select('id,title,due_date,group_id,solution_image_path,page_number,page_image_path').eq('group_id',student.group_id) : Promise.resolve(emptyRows),
+    hasValidGroup ? supabaseClient.from('homework').select('id,title,due_date,group_id,page_number,page_image_path').eq('group_id',student.group_id) : Promise.resolve(emptyRows),
     supabaseClient.from('homework_submissions').select('homework_id,submitted,submission_image_path,grade,teacher_note,corrected_at').eq('student_id',student.id),
     hasValidGroup ? supabaseClient.from('exams').select('id,title,max_score').eq('group_id',student.group_id) : Promise.resolve(emptyRows),
     fetchStudentExamResults(student.id),
@@ -6506,6 +6628,16 @@ async function openStudentPortal(access, preferredSection='home'){
     ]);
     if(qResult.error)throw qResult.error;if(aResult.error)throw aResult.error;
     studentHomeworkQuestions=qResult.data||[];studentHomeworkAnswers=aResult.data||[];
+  }
+  submissions.data=await healHomeworkSubmissions(studentHomeworkAnswers,submissions.data||[]);
+  const correctedHomeworkIds=[...new Set((submissions.data||[]).filter(x=>(x.grade!==null&&x.grade!==undefined)||x.corrected_at).map(x=>x.homework_id))];
+  if(correctedHomeworkIds.length){
+    const {data:solutions,error:solutionError}=await supabaseClient.from('homework').select('id,solution_image_path').in('id',correctedHomeworkIds);
+    if(solutionError)console.warn('Corrected homework solutions could not load:',solutionError);
+    else{
+      const solutionById=new Map((solutions||[]).map(x=>[x.id,x.solution_image_path]));
+      (homework.data||[]).forEach(x=>{if(solutionById.has(x.id))x.solution_image_path=solutionById.get(x.id);});
+    }
   }
   window.__studentHomeworkQuestions=studentHomeworkQuestions;window.__studentHomeworkAnswers=studentHomeworkAnswers;window.__studentHomeworkRows=homework.data||[];window.__studentHomeworkSubmissions=submissions.data||[];
   window.__studentExams=exams.data||[];window.__studentExamResults=results.data||[];window.__studentExamQuestions=[];
@@ -6615,7 +6747,8 @@ function rowsToDb(remote){
 async function fetchTable(table){
   const pageSize=1000, allRows=[];
   for(let offset=0;offset<100000;offset+=pageSize){
-    const {data,error}=await supabaseClient.from(table).select('*').range(offset,offset+pageSize-1);
+    const orderColumn=table==='homework_question_keys'?'question_id':'id';
+    const {data,error}=await supabaseClient.from(table).select('*').order(orderColumn).range(offset,offset+pageSize-1);
     if(error)throw error;
     const page=data||[];allRows.push(...page);
     if(page.length<pageSize)return allRows;
@@ -6642,14 +6775,16 @@ async function loadDatabase(){
     db.vocabLessons = mapCloudVocabLessons(remote.vocab_lessons || []);
     db.reminders = (remote.reminders || []).map(x=>({id:x.id,groupId:x.group_id,time:x.reminder_time, text:x.content||'',notified:!!x.notified}));
     db.exams ||= []; db.examResults ||= []; db.evaluations ||= [];
-    localStorage.setItem(KEY, JSON.stringify(db));
+    persistLocalDatabase(true);
     assistantBaseline = {
       students: structuredClone(db.students),
       attendance: structuredClone(db.attendance),
+      evaluations: structuredClone(db.evaluations),
       payments: structuredClone(db.payments),
       homework: structuredClone(db.homework),
       notes: structuredClone(db.notes),
-      reminders: structuredClone(db.reminders)
+      reminders: structuredClone(db.reminders),
+      vocabLessons: structuredClone(db.vocabLessons||[])
     };
     return;
   }
@@ -6664,8 +6799,9 @@ async function loadDatabase(){
     const localSnapshot=db;
     db=mergeLocalOnlyData(rowsToDb(remote),localSnapshot);
     if(!(remote.vocab_lessons||[]).length && (db.vocabLessons||[]).length) await syncVocabLessons();
-    try{localStorage.setItem(KEY,JSON.stringify(db));}
-    catch(err){console.error('Could not cache merged cloud data:',err);setCloudStatus('تم التحميل السحابي لكن تعذر تحديث التخزين المحلي');}
+    persistLocalDatabase(true);
+    adminBaseline=makeAdminBaseline();
+    persistSyncBaselines();
   }else{
     // Initial upload is permitted only for admin; no cloud rows are deleted.
     db.homework ||= []; db.exams ||= []; db.examResults ||= []; db.notes ||= []; db.reminders ||= []; db.vocabLessons ||= []; db.vocabProgress ||= []; db.vocabWordProgress ||= [];
@@ -6702,6 +6838,68 @@ async function upsertChangedRows(table, rows, baselineRows){
     }
   }
 }
+
+function hashSyncValue(value){
+  const text=String(value||'');let h=0x811c9dc5;
+  for(let i=0;i<text.length;i++){h=Math.imul(h^text.charCodeAt(i),0x01000193);}
+  return text.length+':'+(h>>>0).toString(16);
+}
+function vocabLessonRows(source){
+  return (source.vocabLessons||[]).map(l=>({id:l.id,unit:l.unit||null,title:l.title,group_id:l.groupId||null,words:Array.isArray(l.words)?l.words:[],created_at:l.createdAt||new Date().toISOString()}));
+}
+function syncRowMappers(source){
+  const studentsById=new Map((source.students||[]).map(x=>[x.id,x]));
+  return {
+    groups:(source.groups||[]).map(g=>({id:g.id,name:g.name,stage:g.stage||null,meeting_time:g.time||null})),
+    students:(source.students||[]).map(x=>({id:x.id,name:x.name,phone:x.phone||null,guardian:x.guardian||null,stage:x.stage||null,group_id:x.groupId||null,monthly_fee:Number(x.fee)||0})),
+    attendance:(source.attendance||[]).map(a=>({id:a.id,student_id:a.studentId,group_id:studentsById.get(a.studentId)?.groupId||null,attendance_date:a.date,mode:a.mode,status:a.status})),
+    evaluations:(source.evaluations||[]).map(e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:e.date})),
+    payments:(source.payments||[]).map(x=>({id:x.id,student_id:x.studentId,amount:Number(x.amount),note:x.note||null,payment_date:x.date})),
+    homework:(source.homework||[]).map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null,solution_image_path:h.solutionImagePath||h.solution_image_path||null})),
+    exams:(source.exams||[]).map(e=>({id:e.id,group_id:e.groupId||null,title:e.title,max_score:Number(e.max)||20})),
+    exam_questions:(source.exams||[]).flatMap(e=>(e.questions||[]).map((q,index)=>({id:q.id||stableId(e.id+':'+q.q),exam_id:e.id,question:q.q,correct_answer:encodeExamQuestion(q,index)}))),
+    exam_results:(source.examResults||[]).map(r=>({id:r.id,exam_id:r.examId,student_id:r.studentId,score:r.score,...(r.answers?{answers:r.answers}:{})})),
+    notes:(source.notes||[]).map(n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date})),
+    reminders:(source.reminders||[]).map(r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}))
+  };
+}
+function makeAdminBaseline(){
+  return {
+    rows:syncRowMappers(db),
+    homeworkQuestionHashes:Object.fromEntries((db.homework||[]).map(h=>[h.id,hashSyncValue(JSON.stringify(h.questions||[]))])),
+    homeworkDone:Object.fromEntries((db.homework||[]).map(h=>[h.id,[...(h.done||[])]])),
+    vocabRows:vocabLessonRows(db)
+  };
+}
+function persistSyncBaselines(){
+  try{if(assistantBaseline)localStorage.setItem(ASSISTANT_BASELINE_KEY,JSON.stringify(assistantBaseline));}catch(err){console.warn('Could not persist assistant sync baseline:',err);}
+  try{if(adminBaseline)localStorage.setItem(ADMIN_BASELINE_KEY,JSON.stringify(adminBaseline));}catch(err){console.warn('Could not persist admin sync baseline:',err);}
+}
+function loadPersistedSyncBaselines(){
+  if(!assistantBaseline){try{assistantBaseline=JSON.parse(localStorage.getItem(ASSISTANT_BASELINE_KEY)||'null');}catch(_){assistantBaseline=null;}}
+  if(!adminBaseline){try{adminBaseline=JSON.parse(localStorage.getItem(ADMIN_BASELINE_KEY)||'null');}catch(_){adminBaseline=null;}}
+}
+function diffSyncRows(rows,baselineRows){
+  const oldById=new Map((baselineRows||[]).map(x=>[x.id,x]));
+  const currentIds=new Set((rows||[]).map(x=>x.id));
+  return {
+    changed:(rows||[]).filter(row=>{const old=oldById.get(row.id);return !old||!sameRecord(old,row);}),
+    missing:(baselineRows||[]).filter(row=>!currentIds.has(row.id)).map(row=>row.id)
+  };
+}
+async function applySyncUpserts(table,rows){
+  for(let i=0;i<rows.length;i+=500){
+    const {error}=await supabaseClient.from(table).upsert(rows.slice(i,i+500),{onConflict:'id'});
+    if(error)throw error;
+  }
+}
+async function applySyncDeletes(table,ids){
+  for(let i=0;i<ids.length;i+=500){
+    const {error}=await supabaseClient.from(table).delete().in('id',ids.slice(i,i+500));
+    if(error)throw error;
+  }
+}
+
 async function syncAssistantChanges(){
   if(currentRole !== 'assistant' || !assistantBaseline)
     throw new Error('لم يتم تحميل خط الأساس للمساعد؛ أوقفت المزامنة لحماية البيانات.');
@@ -6716,7 +6914,7 @@ async function syncAssistantChanges(){
   const oldPaymentIds = new Set((assistantBaseline.payments||[]).map(p=>p.id));
   for(const p of db.payments){
     if(!oldPaymentIds.has(p.id)){
-      const {error}=await supabaseClient.from('payments').insert({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:p.date});
+      const {error}=await supabaseClient.from('payments').upsert({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:p.date},{onConflict:'id'});
       if(error)throw error;
     }
   }
@@ -6732,7 +6930,7 @@ async function syncAssistantChanges(){
       const {error}=await supabaseClient.from('homework').upsert(row,{onConflict:'id'});
       if(error)throw error;
     }
-    await syncHomeworkQuestionsCloud(h);
+    if(!old||JSON.stringify(old.questions||[])!==JSON.stringify(h.questions||[]))await syncHomeworkQuestionsCloud(h);
     const before=new Set(old?.done||[]), after=new Set(h.done||[]);
     for(const sid of after) if(!before.has(sid)){
       const {error}=await supabaseClient.from('homework_submissions').upsert({id:stableId(h.id+':'+sid),homework_id:h.id,student_id:sid,submitted:true,submitted_at:new Date().toISOString()},{onConflict:'id'});
@@ -6766,57 +6964,84 @@ async function syncAssistantChanges(){
       if(error)throw error;
     }
   };
+  await syncSimple('evaluations','evaluations',e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:e.date}),assistantBaseline.evaluations);
   await syncSimple('notes','notes',n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date}),assistantBaseline.notes);
   await syncSimple('reminders','reminders',r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}),assistantBaseline.reminders);
 
   assistantBaseline = {
-    students:structuredClone(db.students), attendance:structuredClone(db.attendance), payments:structuredClone(db.payments),
-    homework:structuredClone(db.homework), notes:structuredClone(db.notes), reminders:structuredClone(db.reminders)
+    students:structuredClone(db.students), attendance:structuredClone(db.attendance), evaluations:structuredClone(db.evaluations), payments:structuredClone(db.payments),
+    homework:structuredClone(db.homework), notes:structuredClone(db.notes), reminders:structuredClone(db.reminders),
+    vocabLessons:assistantBaseline.vocabLessons||[]
   };
-  try{localStorage.setItem(ASSISTANT_BASELINE_KEY,JSON.stringify(assistantBaseline));}catch(err){console.warn('Could not persist assistant baseline:',err);}
+  persistSyncBaselines();
 }
 
 async function syncVocabLessons(){
   if(!supabaseClient||!currentSession||!['admin','assistant'].includes(currentRole))return;
-  const rows=(db.vocabLessons||[]).map(l=>({id:l.id,unit:l.unit||null,title:l.title,group_id:l.groupId||null,words:Array.isArray(l.words)?l.words:[],created_at:l.createdAt||new Date().toISOString()}));
-  if(!rows.length)return;
-  const {error}=await supabaseClient.from('vocab_lessons').upsert(rows,{onConflict:'id'});
-  if(error)throw error;
+  const rows=vocabLessonRows(db);
+  const baselineRows=currentRole==='admin'
+    ? (adminBaseline?adminBaseline.vocabRows||[]:null)
+    : (assistantBaseline?.vocabLessons?vocabLessonRows({vocabLessons:assistantBaseline.vocabLessons}):null);
+  if(baselineRows===null){
+    await applySyncUpserts('vocab_lessons',rows);
+  }else{
+    const diff=diffSyncRows(rows,baselineRows);
+    await applySyncUpserts('vocab_lessons',diff.changed);
+    await applySyncDeletes('vocab_lessons',diff.missing);
+  }
+  if(currentRole==='admin'&&adminBaseline)adminBaseline.vocabRows=rows;
+  if(currentRole==='assistant'&&assistantBaseline)assistantBaseline.vocabLessons=structuredClone(db.vocabLessons||[]);
+  persistSyncBaselines();
 }
 function mapCloudVocabLessons(rows){return (rows||[]).map(x=>({id:x.id,unit:x.unit||'',title:x.title,groupId:x.group_id||'',words:Array.isArray(x.words)?x.words:[],createdAt:x.created_at||new Date().toISOString()}));}
 
 async function syncDatabase(){
   if(currentRole !== 'admin') throw new Error('المزامنة الكاملة متاحة للمدير فقط.');
-  const groups = db.groups.map(g=>({id:g.id,name:g.name,stage:g.stage||null,meeting_time:g.time||null}));
-  const students = db.students.map(s=>({id:s.id,name:s.name,phone:s.phone||null,guardian:s.guardian||null,stage:s.stage||null,group_id:s.groupId||null,monthly_fee:Number(s.fee)||0}));
-  const attendance = db.attendance.map(a=>({id:a.id,student_id:a.studentId,group_id:db.students.find(s=>s.id===a.studentId)?.groupId||null,attendance_date:a.date,mode:a.mode,status:a.status}));
-  const evaluations = db.evaluations.map(e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:e.date}));
-  const payments = db.payments.map(p=>({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:p.date}));
-  const homework = db.homework.map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null}));
-  const submissions = db.homework.flatMap(h=>(h.done||[]).map(studentId=>({id:stableId(h.id+':'+studentId),homework_id:h.id,student_id:studentId,submitted:true,submitted_at:new Date().toISOString()})));
-  const exams = db.exams.map(e=>({id:e.id,group_id:e.groupId||null,title:e.title,max_score:Number(e.max)||20}));
-  const questions = db.exams.flatMap(e=>(e.questions||[]).map((q,index)=>({id:q.id||stableId(e.id+':'+q.q),exam_id:e.id,question:q.q,correct_answer:encodeExamQuestion(q,index)})));
-  const results = (db.examResults||[]).filter(r=>!r.answers).map(r=>({id:r.id,exam_id:r.examId,student_id:r.studentId,score:r.score}));
-  const resultsWithAnswers = (db.examResults||[]).filter(r=>r.answers).map(r=>({id:r.id,exam_id:r.examId,student_id:r.studentId,score:r.score,answers:r.answers}));
-  const notes = db.notes.map(n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date}));
-  const reminders = db.reminders.map(r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}));
-  // Non-destructive upserts: never delete cloud rows during synchronization.
-  for(const [table,rows] of [
-    ['groups',groups],['students',students],['attendance',attendance],
-    ['evaluations',evaluations],['payments',payments],['homework',homework],
-    ['homework_submissions',submissions],['exams',exams],['exam_questions',questions],
-    ['exam_results',results],['notes',notes],['reminders',reminders]
-  ]){
-    if(rows.length){
-      const {error}=await supabaseClient.from(table).upsert(rows,{onConflict:'id'});
-      if(error) throw error;
+  loadPersistedSyncBaselines();
+  const current=syncRowMappers(db);
+  const baselineRows=adminBaseline?.rows||{};
+  const tables=['groups','students','homework','exams','attendance','evaluations','payments','notes','reminders','exam_questions','exam_results'];
+  const diffs={};
+  for(const table of tables)diffs[table]=diffSyncRows(current[table],baselineRows[table]||[]);
+  // Parents first, then children. Only rows changed since the load baseline are uploaded,
+  // so a stale tab cannot overwrite newer work from another device.
+  for(const table of tables)await applySyncUpserts(table,diffs[table].changed);
+
+  // Homework submissions: insert new marks, delete removed marks, never rewrite existing ones.
+  const baselineDone=adminBaseline?.homeworkDone||{};
+  const baselineSubmissionIds=new Set(Object.entries(baselineDone).flatMap(([homeworkId,studentIds])=>(studentIds||[]).map(studentId=>stableId(homeworkId+':'+studentId))));
+  const currentSubmissions=(db.homework||[]).flatMap(h=>(h.done||[]).map(studentId=>({id:stableId(h.id+':'+studentId),homework_id:h.id,student_id:studentId,submitted:true,submitted_at:new Date().toISOString()})));
+  const currentSubmissionIds=new Set(currentSubmissions.map(x=>x.id));
+  await applySyncUpserts('homework_submissions',currentSubmissions.filter(x=>!baselineSubmissionIds.has(x.id)));
+
+  // Homework questions sync only for homework whose questions actually changed.
+  const baselineHashes=adminBaseline?.homeworkQuestionHashes||{};
+  for(const h of db.homework||[]){
+    if(!adminBaseline||baselineHashes[h.id]!==hashSyncValue(JSON.stringify(h.questions||[]))){
+      await syncHomeworkQuestionsCloud(h);
     }
   }
-  if(resultsWithAnswers.length){
-    const {error}=await supabaseClient.from('exam_results').upsert(resultsWithAnswers,{onConflict:'id'});
-    if(error) throw error;
+
+  // Deletions are baseline rows that disappeared locally, children before parents.
+  const deletedHomeworkIds=diffs.homework.missing;
+  if(deletedHomeworkIds.length){
+    for(let i=0;i<deletedHomeworkIds.length;i+=500){
+      const chunk=deletedHomeworkIds.slice(i,i+500);
+      const {error:qError}=await supabaseClient.from('homework_questions').delete().in('homework_id',chunk);
+      if(qError)throw qError;
+      const {error:sError}=await supabaseClient.from('homework_submissions').delete().in('homework_id',chunk);
+      if(sError)throw sError;
+    }
   }
-  for(const h of db.homework||[]) await syncHomeworkQuestionsCloud(h);
+  await applySyncDeletes('homework_submissions',[...baselineSubmissionIds].filter(id=>!currentSubmissionIds.has(id)));
+  for(const table of ['exam_results','exam_questions','notes','reminders','payments','evaluations','attendance','homework','exams','students','groups']){
+    await applySyncDeletes(table,diffs[table].missing);
+  }
+
+  const previousVocabRows=adminBaseline?.vocabRows;
+  adminBaseline=makeAdminBaseline();
+  if(previousVocabRows)adminBaseline.vocabRows=previousVocabRows;
+  persistSyncBaselines();
 }
 function stableId(value){
   // Deterministic UUID-shaped identifier for child rows without their own local ID.
@@ -6840,7 +7065,7 @@ function restoreStaffPage(){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='dashboard'));
   return true;
 }
-document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);if(nextPage==='vocabulary')refreshVocabularyStats();}));
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();}));
 $('attDate').value=localDateISO();$('reportMonth').value=localMonthISO();
 (async()=>{await restoreOfflineVault();renderAll();await initializeCloudApp();})().catch(err=>{console.error('Application startup failed:',err);renderAll();});
 setInterval(checkReminders,30000);
