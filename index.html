@@ -2080,6 +2080,44 @@ body.cloud-authenticated #dashboard .staff-home-stats>.stat .student-home-stat-i
 @media(prefers-reduced-motion:reduce){#finance *{transition:none!important}}
 </style>
 
+<style id="login-fullscreen-exact">
+/* شاشة الدخول على قد الشاشة بالظبط: لا فراغ يمين ولا تحت */
+html,body{height:100%}
+body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
+#cloudGate{
+  position:fixed!important;inset:0!important;
+  width:100vw!important;width:100dvw!important;
+  height:100vh!important;height:100dvh!important;
+  min-height:100dvh!important;padding:0!important;margin:0!important;
+  background:#fff!important;overflow:hidden!important;
+}
+#cloudGate .cloud-card{
+  width:100%!important;height:100%!important;
+  min-height:100dvh!important;max-height:100dvh!important;
+  margin:0!important;padding:24px 20px!important;
+  overflow:hidden!important;
+  justify-content:flex-start!important;
+}
+#cloudGate .cloud-card>*{
+  width:min(470px,100%)!important;align-self:center!important;flex:none!important;
+}
+#cloudGate .login-brand{margin-top:auto!important}
+#cloudGate #cloudMessage{margin-bottom:auto!important}
+@media(max-height:700px){
+  #cloudGate .cloud-card{padding:14px 18px!important}
+  #cloudGate .login-brand-copy h1{font-size:38px!important}
+  #cloudGate .login-intro{margin-bottom:10px!important}
+  #cloudGate #cloudLogin>div:first-child{margin-bottom:10px!important}
+}
+@media(max-height:560px){
+  #cloudGate .login-brand-copy h1{font-size:30px!important}
+  #cloudGate .login-intro p{display:none!important}
+  #cloudGate #teacherLoginMode,#cloudGate #studentLoginMode{min-height:44px!important}
+  #cloudGate #cloudLogin label:not(.remember-login){margin:6px 0!important}
+  #cloudGate #cloudLogin input:not([type="checkbox"]){height:44px!important}
+  #cloudGate #loginButton,#cloudGate #studentLoginButton{min-height:44px!important;margin-top:6px!important}
+}
+</style>
 </head>
 <body>
 
