@@ -1487,12 +1487,13 @@ body.cloud-authenticated .admin-home-photo {
 #studentVocabularyPanel .sv-top{display:flex;justify-content:flex-end;margin-bottom:8px}
 #studentVocabularyPanel .sv-icon{width:44px;height:44px;border-radius:12px;border:1px solid #cfe4f1;background:#e9f5ff;font-size:19px;cursor:pointer}
 #studentVocabularyPanel .sv-review{width:100%;min-height:56px;border-radius:15px;border:1px solid #f1d6ad;background:#fff5e8;color:#9a5b13;font-weight:800;font-size:16px;margin-bottom:12px;cursor:pointer}
-#studentVocabularyPanel .sv-unit{border:1px solid #dceaf3;border-radius:16px;background:#fff;margin:10px 0;overflow:hidden}
-#studentVocabularyPanel .sv-unit>summary{list-style:none;cursor:pointer;padding:16px;font-weight:850;color:#245b91;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:24px}
-#studentVocabularyPanel .sv-unit>summary::-webkit-details-marker{display:none}
-#studentVocabularyPanel .sv-unit>summary .sv-count{font-size:12px;color:#687d91;font-weight:700;white-space:nowrap}
-#studentVocabularyPanel .sv-unit>summary:after{content:"◀";color:#7aa7c4;font-size:13px}
-#studentVocabularyPanel .sv-unit[open]>summary:after{content:"▼"}
+.sv-unit{border:1px solid #dceaf3;border-radius:16px;background:#fff;margin:10px 0;overflow:hidden}
+.sv-unit>summary{list-style:none;cursor:pointer;padding:16px;font-weight:850;color:#245b91;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:24px}
+.sv-unit>summary::-webkit-details-marker{display:none}
+.sv-unit>summary .sv-count{font-size:12px;color:#687d91;font-weight:700;white-space:nowrap}
+.sv-unit>summary:after{content:"◀";color:#7aa7c4;font-size:13px}
+.sv-unit[open]>summary:after{content:"▼"}
+.sv-unit>.reading-lesson-card{margin:11px}
 #studentVocabularyPanel .sv-lesson{border-top:1px solid #edf3f8;padding:12px 16px}
 #studentVocabularyPanel .sv-lesson-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:6px 0;font:inherit;text-align:right;cursor:pointer;color:#315e83}
 #studentVocabularyPanel .sv-lesson-row b{font-size:16px}
@@ -5392,6 +5393,22 @@ async function loadReadingLessons(){
   db.readingLessons=mapCloudReadingLessons(data||[]);
   try{persistLocalDatabase(true);}catch(e){console.warn('Reading cache save failed:',e);}
 }
+function readingUnitInfo(l){
+  const unitRaw=String(l.unit||'').trim();
+  const unitHead=unitRaw.replace(/\s*-\s*(?:Lesson|الدرس)\s+.+$/i,'').trim();
+  const info=studentVocabUnitInfo({unit:unitHead,title:(unitRaw+' '+(l.title||''))});
+  return info.key==='other'?{...info,title:'موضوعات أخرى'}:info;
+}
+function groupedReadingLessonsHtml(lessons,cardHtml){
+  const groups=new Map();
+  lessons.forEach(l=>{const info=readingUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
+  const units=[...groups.values()].sort((a,b)=>{
+    const rank=g=>g.key==='other'?2:(g.num!==null?0:1);
+    return rank(a)-rank(b)||(a.num??0)-(b.num??0)||a.title.localeCompare(b.title,'ar');
+  });
+  units.forEach(g=>g.lessons.sort((a,b)=>a.order-b.order||String(a.l.title).localeCompare(String(b.l.title),'ar')));
+  return units.map(g=>`<details class="sv-unit"><summary><span>📘 ${esc(g.title)}</span><span class="sv-count">${g.lessons.length} موضوع</span></summary>${g.lessons.map(x=>cardHtml(x.l)).join('')}</details>`).join('');
+}
 function renderReadingManager(){
   const host=$('readingManagerList');if(!host)return;
   const filter=$('readingPublishedGroupFilter');
@@ -5403,7 +5420,7 @@ function renderReadingManager(){
   }
   const selectedGroup=filter?.value||'';
   const lessons=(db.readingLessons||[]).filter(l=>!selectedGroup||l.groupId===selectedGroup);
-  host.innerHTML=lessons.length?lessons.map(l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'بدون تحديد وحدة')} · ${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left;line-height:1.7">${esc((l.content||'').slice(0,220))}${(l.content||'').length>220?'…':''}</p>${currentRole==='admin'?`<div class="reading-manager-actions"><button type="button" onclick="openAdminReading('${l.id}')">🔊 استمع للنص</button><button type="button" class="secondary" onclick="editReadingLesson('${l.id}')">تعديل</button><button type="button" class="red" onclick="deleteReadingLesson('${l.id}')">حذف</button></div>`:''}</article>`).join(''):(selectedGroup?'<p class="empty">لا توجد موضوعات قراءة منشورة لهذه المجموعة.</p>':'<p class="empty">لا توجد موضوعات قراءة منشورة حتى الآن.</p>');
+  host.innerHTML=lessons.length?groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'بدون تحديد وحدة')} · ${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left;line-height:1.7">${esc((l.content||'').slice(0,220))}${(l.content||'').length>220?'…':''}</p>${currentRole==='admin'?`<div class="reading-manager-actions"><button type="button" onclick="openAdminReading('${l.id}')">🔊 استمع للنص</button><button type="button" class="secondary" onclick="editReadingLesson('${l.id}')">تعديل</button><button type="button" class="red" onclick="deleteReadingLesson('${l.id}')">حذف</button></div>`:''}</article>`):(selectedGroup?'<p class="empty">لا توجد موضوعات قراءة منشورة لهذه المجموعة.</p>':'<p class="empty">لا توجد موضوعات قراءة منشورة حتى الآن.</p>');
 }
 function clearReadingForm(){readingEditingId=null;['readingUnit','readingTitle','readingContent','readingFile'].forEach(id=>{const el=$(id);if(el)el.value='';});if($('readingGroup'))$('readingGroup').value='';if($('readingImportStatus'))$('readingImportStatus').textContent='يمكنك كتابة الموضوع أو اختيار ملف PDF أو Word.';}
 function editReadingLesson(id){if(!requireRole(['admin']))return;const l=(db.readingLessons||[]).find(x=>x.id===id);if(!l)return;readingEditingId=id;$('readingUnit').value=l.unit||'';$('readingTitle').value=l.title||'';$('readingGroup').value=l.groupId||'';$('readingContent').value=l.content||'';$('readingImportStatus').textContent='أنت تعدل موضوعًا محفوظًا. راجع النص ثم اضغط حفظ ونشر الموضوع.';$('readingTitle').focus();document.querySelector('#nav button[data-page="reading"]')?.click();}
@@ -5464,7 +5481,7 @@ function showStudentReading(){readingPlaybackContext='student';showStudentSectio
 function renderStudentReadingLessons(){
   const host=$('studentReadingLessonList');if(!host)return;
   const lessons=(db.readingLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
-  host.innerHTML=lessons.length?lessons.map(l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'موضوع قراءة')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left">${esc((l.content||'').slice(0,150))}${(l.content||'').length>150?'…':''}</p><button type="button" onclick="openStudentReading('${l.id}')">📖 افتح الموضوع واستمع</button></article>`).join(''):'<div class="student-home-motivation"><span class="student-home-motivation-icon">📚</span><div><b>موضوعات القراءة ستظهر هنا</b><p>لم يتم نشر موضوع قراءة لمجموعتك حتى الآن.</p></div></div>';
+  host.innerHTML=lessons.length?groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'موضوع قراءة')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left">${esc((l.content||'').slice(0,150))}${(l.content||'').length>150?'…':''}</p><button type="button" onclick="openStudentReading('${l.id}')">📖 افتح الموضوع واستمع</button></article>`):'<div class="student-home-motivation"><span class="student-home-motivation-icon">📚</span><div><b>موضوعات القراءة ستظهر هنا</b><p>لم يتم نشر موضوع قراءة لمجموعتك حتى الآن.</p></div></div>';
   $('studentReadingDetail')?.classList.add('hidden');host.classList.remove('hidden');
 }
 function readingUiElement(id){
@@ -6550,10 +6567,10 @@ function renderStudentExams(){
   const unitsHtml=unitList.map((u,ui)=>{
     const completed=u.lessons.filter(l=>resultMap.has(l.exam.id)).length;
     const pct=u.lessons.length?Math.round(completed/u.lessons.length*100):0;
-    const isOpen=u.unit in window.__studentExamUnitOpen?window.__studentExamUnitOpen[u.unit]:ui===0;
+    const isOpen=u.unit in window.__studentExamUnitOpen?window.__studentExamUnitOpen[u.unit]:false;
     const lessonsHtml=isOpen?u.lessons.map(l=>studentExamCardHtml(l.exam,questions,resultMap,l.info)).join(''):'';
     return '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+encodeURIComponent(u.unit)+'\','+(ui===0?'true':'false')+')">'
+      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+encodeURIComponent(u.unit)+'\',false)">'
       +'<span dir="auto">📚 '+esc(u.unit)+'</span>'
       +'<span class="seexam-unit-meta">'+u.lessons.length+' درس · خلصت '+completed+' من '+u.lessons.length+' '+(isOpen?'▲':'▼')+'</span>'
       +'</button>'
@@ -6561,8 +6578,15 @@ function renderStudentExams(){
       +lessonsHtml
       +'</section>';
   }).join('');
+  const othersOpen=!!window.__studentExamUnitOpen['\u0000others'];
   const othersHtml=others.length
-    ? '<h3 class="seexam-other-head">📋 امتحانات أخرى</h3>'+others.map(exam=>studentExamCardHtml(exam,questions,resultMap,null)).join('')
+    ? '<section class="seexam-unit">'
+      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+encodeURIComponent('\u0000others')+'\',false)">'
+      +'<span dir="auto">📋 امتحانات أخرى</span>'
+      +'<span class="seexam-unit-meta">'+others.length+' درس '+(othersOpen?'▲':'▼')+'</span>'
+      +'</button>'
+      +(othersOpen?others.map(exam=>studentExamCardHtml(exam,questions,resultMap,null)).join(''):'')
+      +'</section>'
     : '';
   host.innerHTML=SEXAM_STYLE+unitsHtml+othersHtml;
   exams.forEach(exam=>{
