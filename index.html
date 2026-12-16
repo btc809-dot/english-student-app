@@ -1494,6 +1494,10 @@ body.cloud-authenticated .admin-home-photo {
 .sv-unit>summary:after{content:"◀";color:#7aa7c4;font-size:13px}
 .sv-unit[open]>summary:after{content:"▼"}
 .sv-unit>.reading-lesson-card{margin:11px}
+.cur-lesson-head{font-weight:850;color:#245b91;padding:12px 16px 2px;font-size:15px}
+.cur-empty{color:#687d91;font-weight:700;padding:6px 16px 12px;margin:0}
+.seexam-unit .cur-lesson-head{padding:12px 2px 2px}
+.seexam-unit .cur-empty{padding:6px 2px 12px}
 #studentVocabularyPanel .sv-lesson{border-top:1px solid #edf3f8;padding:12px 16px}
 #studentVocabularyPanel .sv-lesson-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:6px 0;font:inherit;text-align:right;cursor:pointer;color:#315e83}
 #studentVocabularyPanel .sv-lesson-row b{font-size:16px}
@@ -5373,6 +5377,72 @@ let studentPortalGroupId=null, studentPortalStudentId=null;
 let studentAttendanceRecords=[];
 function changeStudentAttendanceMonth(delta){const input=$('studentAttendanceMonth');if(!input)return;const parts=(input.value||localMonthISO()).split('-').map(Number);const date=new Date(parts[0],parts[1]-1+delta,1);input.value=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;renderStudentAttendance();}
 function renderStudentAttendance(){const monthInput=$('studentAttendanceMonth');if(!monthInput)return;const month=monthInput.value||localMonthISO();const records=(studentAttendanceRecords||[]).filter(x=>String(x.attendance_date||'').startsWith(month));const counts={present:0,absent:0,late:0};records.forEach(r=>{if(r.status==='حاضر')counts.present++;else if(r.status==='غائب')counts.absent++;else if(r.status==='متأخر')counts.late++;});const total=records.length,rate=total?Math.round(counts.present/total*100):0;const summary=$('studentAttendanceSummary');if(summary)summary.innerHTML=`<div class="student-attendance-stat present"><b>${counts.present}</b><span>أيام الحضور</span></div><div class="student-attendance-stat absent"><b>${counts.absent}</b><span>أيام الغياب</span></div><div class="student-attendance-stat late"><b>${counts.late}</b><span>أيام التأخير</span></div><div class="student-attendance-stat rate"><b>${rate}%</b><span>نسبة الالتزام</span></div><div class="student-attendance-progress" style="grid-column:1/-1"><span style="width:${rate}%"></span></div>`;const monthParts=month.split('-').map(Number),year=monthParts[0],monthNo=monthParts[1];const monthLabel=new Intl.DateTimeFormat('ar-EG',{month:'long',year:'numeric'}).format(new Date(year,monthNo-1,1));const label=$('studentAttendanceMonthLabel');if(label)label.textContent=monthLabel;const cal=$('studentAttendanceCalendar');if(cal){const firstDay=new Date(year,monthNo-1,1).getDay(),days=new Date(year,monthNo,0).getDate(),weekdayLabels=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];const perDay={};records.forEach(r=>{const day=Number(String(r.attendance_date).slice(8,10));(perDay[day] ||= []).push(r.status);});const today=new Date(),todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;let cells=weekdayLabels.map(d=>`<div class="weekday">${d.slice(0,2)}</div>`).join('');for(let i=0;i<firstDay;i++)cells+='<div class="student-attendance-day"></div>';for(let d=1;d<=days;d++){const statuses=perDay[d]||[],cls=statuses.length?(statuses.every(s=>s==='حاضر')?'present':statuses.every(s=>s==='غائب')?'absent':statuses.every(s=>s==='متأخر')?'late':'mixed'):'';const dateKey=`${year}-${String(monthNo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const title=statuses.length?statuses.join(' / '):'لا يوجد تسجيل';cells+=`<div class="student-attendance-day ${cls} ${dateKey===todayKey?'today':''}" title="${esc(title)}">${d}${statuses.length?'<i class="day-dot"></i>':''}</div>`;}cal.innerHTML=`<div class="student-attendance-calendar">${cells}</div><div class="student-attendance-legend"><span><i style="background:#36a36b"></i>حاضر</span><span><i style="background:#df6565"></i>غائب</span><span><i style="background:#e5a23d"></i>متأخر</span><span><i style="background:#8981d7"></i>أكثر من حالة</span></div>`;}const rows=$('studentAttendanceRows');if(rows){const dayFormat=new Intl.DateTimeFormat('ar-EG',{weekday:'long'});rows.innerHTML=records.slice().sort((a,b)=>String(b.attendance_date).localeCompare(String(a.attendance_date))).map(r=>{const date=r.attendance_date||'',parts=date.split('-').map(Number),day=parts.length===3&&parts.every(Number.isFinite)?dayFormat.format(new Date(parts[0],parts[1]-1,parts[2],12)):'—';const cls=r.status==='حاضر'?'present':r.status==='غائب'?'absent':r.status==='متأخر'?'late':'other';return `<tr><td>${esc(date||'—')}</td><td>${esc(day)}</td><td><span class="student-attendance-badge ${cls}">${esc(r.status||'—')}</span></td><td>${esc(r.mode||'—')}</td></tr>`;}).join('')||'<tr><td colspan="4"><div class="student-attendance-empty">لا توجد سجلات لهذا الشهر 🌿</div></td></tr>';}}
+
+// Curriculum organization (student sections): 6 units + story, each unit
+// shows its 3 lessons (1&2, 3, 5&6). Display only; data is unchanged.
+const CURRICULUM_SLOTS=[
+ {key:'u1',num:1,label:'الوحدة الأولى'},{key:'u2',num:2,label:'الوحدة الثانية'},
+ {key:'u3',num:3,label:'الوحدة الثالثة'},{key:'u4',num:4,label:'الوحدة الرابعة'},
+ {key:'u5',num:5,label:'الوحدة الخامسة'},{key:'u6',num:6,label:'الوحدة السادسة'},
+ {key:'story',num:null,label:'القصة'}];
+const CURRICULUM_LESSONS=['الدرس 1&2','الدرس 3','الدرس 5&6'];
+function curriculumNorm(t){return String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));}
+function curriculumSlotKey(unitText,fallbackText){
+ const unit=curriculumNorm(unitText).trim(),all=curriculumNorm((unitText||'')+' '+(fallbackText||''));
+ const story=/القصة|قصة|\bstory\b/i;
+ if(story.test(unit)||(!unit&&story.test(all)))return 'story';
+ const m=all.match(/unit\s*(\d+)|الوحدة\s*(\d+)/i);
+ let num=m?Number(m[1]||m[2]):null;
+ if(num===null){
+  const ord={'الأولى':1,'الاولى':1,'الثانية':2,'الثالثة':3,'الرابعة':4,'الخامسة':5,'السادسة':6};
+  const om=all.match(/الوحدة\s+(الأولى|الاولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)/);
+  if(om)num=ord[om[1]];
+ }
+ return num>=1&&num<=6?'u'+num:'other';
+}
+function curriculumLessonIndex(text){
+ const t=curriculumNorm(text);
+ if(/1\s*[&+و]\s*2|الأول\s*والثاني/.test(t))return 0;
+ if(/5\s*[&+و]\s*6|الخامس\s*والسادس/.test(t))return 2;
+ const bare=t.trim().match(/^(\d+)$/);
+ if(bare){const n=Number(bare[1]);return n===3?1:(n===1||n===2)?0:(n===5||n===6)?2:null;}
+ const m=t.match(/lesson\s*(\d+)|الدرس\s*(\d+)/i);
+ if(m){const n=Number(m[1]||m[2]);return n===3?1:(n===1||n===2)?0:(n===5||n===6)?2:null;}
+ if(/الدرس\s+الثالث/.test(t))return 1;
+ if(/الدرس\s+(الأول|الثاني)/.test(t))return 0;
+ if(/الدرس\s+(الخامس|السادس)/.test(t))return 2;
+ return null;
+}
+function curriculumSubtitle(raw){
+ return String(raw||'').trim().replace(/^(?:unit\s*\d+|الوحدة\s*(?:\d+|الأولى|الاولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)|القصة|قصة|story)\s*[-–—:·]?\s*/i,'').trim();
+}
+function curriculumGroups(entries){
+ const slots=CURRICULUM_SLOTS.map(x=>({...x,items:[],lessons:[[],[],[]],rest:[],subtitle:''}));
+ const byKey=new Map(slots.map(x=>[x.key,x]));
+ entries.forEach(e=>{
+  let slot=byKey.get(e.slot);
+  if(!slot){
+   slot={key:'other',num:null,label:'أخرى',items:[],lessons:[[],[],[]],rest:[],subtitle:''};
+   slots.push(slot);byKey.set('other',slot);
+  }
+  slot.items.push(e);
+  if(slot.key!=='other'&&e.subtitle&&e.subtitle.length>slot.subtitle.length)slot.subtitle=e.subtitle;
+  if(slot.key.startsWith('u')&&e.lesson!==null&&e.lesson!==undefined)slot.lessons[e.lesson].push(e);
+  else slot.rest.push(e);
+ });
+ const sort=(a,b)=>(a.order??99)-(b.order??99)||String(a.sortTitle||'').localeCompare(String(b.sortTitle||''),'ar');
+ slots.forEach(x=>{x.lessons.forEach(l=>l.sort(sort));x.rest.sort(sort);x.items.sort(sort);});
+ return slots;
+}
+function curriculumSlotLabel(slot){return slot.label+(slot.subtitle?' · '+slot.subtitle:'');}
+function curriculumLessonsHtml(slot,cardHtml){
+ if(slot.key==='story'||slot.key==='other')
+  return slot.rest.length?slot.rest.map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>';
+ return CURRICULUM_LESSONS.map((label,i)=>
+  `<div class="cur-lesson-head">${label}</div>`+
+  (slot.lessons[i].length?slot.lessons[i].map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>')
+ ).join('')+slot.rest.map(cardHtml).join('');
+}
 // ================= English Reading & Listening =================
 let readingEditingId=null;
 let currentStudentReadingId=null;
@@ -5399,7 +5469,11 @@ function readingUnitInfo(l){
   const info=studentVocabUnitInfo({unit:unitHead,title:(unitRaw+' '+(l.title||''))});
   return info.key==='other'?{...info,title:'موضوعات أخرى'}:info;
 }
-function groupedReadingLessonsHtml(lessons,cardHtml){
+function groupedReadingLessonsHtml(lessons,cardHtml,curriculum){
+  if(curriculum){
+    const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
+    return curriculumGroups(entries).map(g=>`<details class="sv-unit"><summary><span>📘 ${esc(curriculumSlotLabel(g))}</span><span class="sv-count">${g.items.length?g.items.length+' موضوع':'لسه ما نزلش'}</span></summary>${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
+  }
   const groups=new Map();
   lessons.forEach(l=>{const info=readingUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
   const units=[...groups.values()].sort((a,b)=>{
@@ -5481,7 +5555,7 @@ function showStudentReading(){readingPlaybackContext='student';showStudentSectio
 function renderStudentReadingLessons(){
   const host=$('studentReadingLessonList');if(!host)return;
   const lessons=(db.readingLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
-  host.innerHTML=lessons.length?groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'موضوع قراءة')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left">${esc((l.content||'').slice(0,150))}${(l.content||'').length>150?'…':''}</p><button type="button" onclick="openStudentReading('${l.id}')">📖 افتح الموضوع واستمع</button></article>`):'<div class="student-home-motivation"><span class="student-home-motivation-icon">📚</span><div><b>موضوعات القراءة ستظهر هنا</b><p>لم يتم نشر موضوع قراءة لمجموعتك حتى الآن.</p></div></div>';
+  host.innerHTML=groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'موضوع قراءة')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left">${esc((l.content||'').slice(0,150))}${(l.content||'').length>150?'…':''}</p><button type="button" onclick="openStudentReading('${l.id}')">📖 افتح الموضوع واستمع</button></article>`,true);
   $('studentReadingDetail')?.classList.add('hidden');host.classList.remove('hidden');
 }
 function readingUiElement(id){
@@ -5670,13 +5744,7 @@ function renderStudentVocabularyLessons(){
  const allWordProgress=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId);
  const hardWords=allWordProgress.filter(x=>Number(x.wrongCount)>Number(x.correctCount));
  const dueHardWords=hardWords.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=Date.now());
- const groups=new Map();
- lessons.forEach(l=>{const info=studentVocabUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
- const units=[...groups.values()].sort((a,b)=>{
-  const rank=g=>g.key==='other'?2:(g.num!==null?0:1);
-  return rank(a)-rank(b)||(a.num??0)-(b.num??0)||a.title.localeCompare(b.title,'ar');
- });
- units.forEach(g=>g.lessons.sort((a,b)=>a.order-b.order||String(a.l.title).localeCompare(String(b.l.title),'ar')));
+ const slots=curriculumGroups(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};}));
  const lessonRow=({l})=>{
   const words=l.words||[],history=progress.filter(p=>p.lessonId===l.id&&Number(p.total)>0);
   const best=history.length?Math.max(...history.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):null;
@@ -5691,10 +5759,10 @@ function renderStudentVocabularyLessons(){
   `<div class="sv-top"><button class="sv-icon" aria-label="بحث" onclick="const i=$('studentVocabSearch');i.classList.toggle('hidden');if(!i.classList.contains('hidden'))i.focus()">🔎</button></div>`+
   `<input class="student-vocab-search hidden" id="studentVocabSearch" placeholder="🔎 ابحث عن درس أو كلمة..." oninput="filterStudentVocabLessons(this.value)">`+
   (dueHardWords.length?`<button class="sv-review" onclick="startStudentVocabReview()">🧠 عندك ${dueHardWords.length} كلمة للمراجعة</button>`:'')+
-  (units.length?units.map(g=>{const total=g.lessons.reduce((n,x)=>n+(x.l.words||[]).length,0);return `<details class="sv-unit"><summary><span>📘 ${esc(g.title)}</span><span class="sv-count">${total} كلمة</span></summary>${g.lessons.map(lessonRow).join('')}</details>`}).join(''):'<p class="empty">لا توجد دروس كلمات متاحة لمجموعتك حتى الآن.</p>')+
+  slots.map(g=>{const total=g.items.reduce((n,e)=>n+(e.item.words||[]).length,0);return `<details class="sv-unit"><summary><span>📘 ${esc(curriculumSlotLabel(g))}</span><span class="sv-count">${g.items.length?total+' كلمة':'لسه ما نزلش'}</span></summary>${curriculumLessonsHtml(g,e=>lessonRow({l:e.item}))}</details>`}).join('')+
   `<button class="sv-progress-link" onclick="renderStudentVocabProgress()">📊 تقدمي</button>`;
 }
-function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
+function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!!term&&!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
 function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ اختبار مصغر (10 أسئلة): ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
 const VOCAB_SYNC_QUEUE_KEY='student-vocab-sync-queue-v1';
 function readVocabSyncQueue(){try{const q=JSON.parse(localStorage.getItem(VOCAB_SYNC_QUEUE_KEY)||'[]');return Array.isArray(q)?q:[];}catch(_){return [];}}
@@ -6049,31 +6117,26 @@ function renderStudentHomeworkList(){
   const hwCountPending=homeworkRows.filter(x=>!isSubmitted(x)&&!submissionMap.get(x.id)?.corrected_at).length;
   const hwCountSubmitted=homeworkRows.filter(x=>isSubmitted(x)&&!submissionMap.get(x.id)?.corrected_at).length;
   const hwCountCorrected=homeworkRows.filter(x=>!!submissionMap.get(x.id)?.corrected_at).length;
-  if(!homeworkRows.length){host.innerHTML='<div class="student-homework-empty">🎉 لا توجد واجبات مسجلة لمجموعتك حاليًا.</div>';return}
-  const units=new Map(),others=[];
-  homeworkRows.forEach((x,idx)=>{
+  const slots=curriculumGroups(homeworkRows.map(x=>{
     const parsed=parseHomeworkUnitTitle(x.title);
-    if(!parsed){others.push(x);return}
-    if(!units.has(parsed.unit))units.set(parsed.unit,{unit:parsed.unit,firstSeen:idx,lessons:[]});
-    units.get(parsed.unit).lessons.push({x,info:parsed});
-  });
-  const unitList=[...units.values()].sort((a,b)=>examUnitOrder(a.unit)-examUnitOrder(b.unit)||a.unit.localeCompare(b.unit,'ar')||a.firstSeen-b.firstSeen);
-  unitList.forEach(u=>u.lessons.sort((a,b)=>a.info.order-b.info.order||lessonPartOrder(a.info.part)-lessonPartOrder(b.info.part)||String(a.info.lessonLabel).localeCompare(String(b.info.lessonLabel),'en',{numeric:true})||String(a.info.part||'').localeCompare(String(b.info.part||''),'ar')));
+    return parsed
+      ?{item:x,slot:curriculumSlotKey(parsed.unit,x.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:x.title,subtitle:curriculumSubtitle(parsed.unit)}
+      :{item:x,slot:curriculumSlotKey('',x.title),lesson:curriculumLessonIndex(x.title),order:999,sortTitle:x.title,subtitle:''};
+  }));
   window.__studentHomeworkUnitOpen=window.__studentHomeworkUnitOpen||{};
-  const unitsHtml=unitList.map((u,ui)=>{
-    const completed=u.lessons.filter(l=>isSubmitted(l.x)).length;
-    const pct=u.lessons.length?Math.round(completed/u.lessons.length*100):0;
-    const isOpen=u.unit in window.__studentHomeworkUnitOpen?window.__studentHomeworkUnitOpen[u.unit]:ui===0;
+  const unitsHtml=slots.map(g=>{
+    const completed=g.items.filter(e=>isSubmitted(e.item)).length;
+    const pct=g.items.length?Math.round(completed/g.items.length*100):0;
+    const isOpen=!!window.__studentHomeworkUnitOpen[g.key];
     return '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentHomeworkUnit(\''+encodeURIComponent(u.unit)+'\','+(ui===0?'true':'false')+')">'
-      +'<span dir="auto">📚 '+esc(u.unit)+' — واجبات</span>'
-      +'<span class="seexam-unit-meta">'+u.lessons.length+' واجب · خلصت '+completed+' من '+u.lessons.length+' '+(isOpen?'▲':'▼')+'</span></button>'
+      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentHomeworkUnit(\''+g.key+'\',false)">'
+      +'<span dir="auto">📚 '+esc(curriculumSlotLabel(g))+' — واجبات</span>'
+      +'<span class="seexam-unit-meta">'+(g.items.length?g.items.length+' واجب · خلصت '+completed+' من '+g.items.length:'لسه ما نزلش')+' '+(isOpen?'▲':'▼')+'</span></button>'
       +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
-      +(isOpen?u.lessons.map(l=>studentHomeworkCardHtml(l.x,submissionMap)).join(''):'')
+      +(isOpen?curriculumLessonsHtml(g,e=>studentHomeworkCardHtml(e.item,submissionMap)):'')
       +'</section>';
   }).join('');
-  const othersHtml=others.length?'<h3 class="seexam-other-head">📝 واجبات أخرى</h3>'+others.map(x=>studentHomeworkCardHtml(x,submissionMap)).join(''):'';
-  host.innerHTML=SEXAM_STYLE+`<div class="student-homework-summary"><div class="student-homework-summary-item"><b>${hwCountPending}</b><span>لم تُسلّم</span></div><div class="student-homework-summary-item"><b>${hwCountSubmitted}</b><span>تم التسليم</span></div><div class="student-homework-summary-item"><b>${hwCountCorrected}</b><span>تم التصحيح</span></div></div>`+unitsHtml+othersHtml;
+  host.innerHTML=SEXAM_STYLE+`<div class="student-homework-summary"><div class="student-homework-summary-item"><b>${hwCountPending}</b><span>لم تُسلّم</span></div><div class="student-homework-summary-item"><b>${hwCountSubmitted}</b><span>تم التسليم</span></div><div class="student-homework-summary-item"><b>${hwCountCorrected}</b><span>تم التصحيح</span></div></div>`+unitsHtml;
   homeworkRows.forEach(x=>{
     const pid=homeworkPlayerId(x.id);
     if((window.__studentExamState||{})[pid]?.started&&document.getElementById('studentHomeworkBody_'+x.id))renderStudentExamPlayer(pid);
@@ -6543,52 +6606,27 @@ function renderStudentExams(){
   const host=$('studentExamList');if(!host)return;
   const exams=window.__studentExams||[],results=window.__studentExamResults||[],questions=window.__studentExamQuestions||[];
   const resultMap=new Map(results.map(x=>[x.exam_id,x]));
-  if(!exams.length){
-    host.innerHTML=SEXAM_STYLE+'<p class="hint">لا توجد امتحانات متاحة لمجموعتك حاليًا.</p>';
-    return;
-  }
-  const units=new Map();
-  const others=[];
-  exams.forEach((exam,idx)=>{
+  const slots=curriculumGroups(exams.map(exam=>{
     const parsed=parseExamUnitTitle(exam.title);
-    if(!parsed){others.push(exam);return}
-    if(!units.has(parsed.unit))units.set(parsed.unit,{unit:parsed.unit,firstSeen:idx,lessons:[]});
-    units.get(parsed.unit).lessons.push({exam,info:parsed});
-  });
-  const unitList=[...units.values()].sort((a,b)=>
-    examUnitOrder(a.unit)-examUnitOrder(b.unit)
-    ||a.unit.localeCompare(b.unit,'ar')
-    ||a.firstSeen-b.firstSeen);
-  unitList.forEach(u=>u.lessons.sort((a,b)=>
-    a.info.order-b.info.order
-    ||String(a.info.lessonLabel).localeCompare(String(b.info.lessonLabel),'en',{numeric:true})
-    ||String(a.exam.title).localeCompare(String(b.exam.title),'ar')));
+    return parsed
+      ?{item:exam,info:parsed,slot:curriculumSlotKey(parsed.unit,exam.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order,sortTitle:exam.title,subtitle:curriculumSubtitle(parsed.unit)}
+      :{item:exam,info:null,slot:curriculumSlotKey('',exam.title),lesson:curriculumLessonIndex(exam.title),order:999,sortTitle:exam.title,subtitle:''};
+  }));
   window.__studentExamUnitOpen=window.__studentExamUnitOpen||{};
-  const unitsHtml=unitList.map((u,ui)=>{
-    const completed=u.lessons.filter(l=>resultMap.has(l.exam.id)).length;
-    const pct=u.lessons.length?Math.round(completed/u.lessons.length*100):0;
-    const isOpen=u.unit in window.__studentExamUnitOpen?window.__studentExamUnitOpen[u.unit]:false;
-    const lessonsHtml=isOpen?u.lessons.map(l=>studentExamCardHtml(l.exam,questions,resultMap,l.info)).join(''):'';
+  const unitsHtml=slots.map(g=>{
+    const completed=g.items.filter(e=>resultMap.has(e.item.id)).length;
+    const pct=g.items.length?Math.round(completed/g.items.length*100):0;
+    const isOpen=!!window.__studentExamUnitOpen[g.key];
     return '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+encodeURIComponent(u.unit)+'\',false)">'
-      +'<span dir="auto">📚 '+esc(u.unit)+'</span>'
-      +'<span class="seexam-unit-meta">'+u.lessons.length+' درس · خلصت '+completed+' من '+u.lessons.length+' '+(isOpen?'▲':'▼')+'</span>'
+      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+g.key+'\',false)">'
+      +'<span dir="auto">📚 '+esc(curriculumSlotLabel(g))+'</span>'
+      +'<span class="seexam-unit-meta">'+(g.items.length?g.items.length+' درس · خلصت '+completed+' من '+g.items.length:'لسه ما نزلش')+' '+(isOpen?'▲':'▼')+'</span>'
       +'</button>'
       +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
-      +lessonsHtml
+      +(isOpen?curriculumLessonsHtml(g,e=>studentExamCardHtml(e.item,questions,resultMap,e.info)):'')
       +'</section>';
   }).join('');
-  const othersOpen=!!window.__studentExamUnitOpen['\u0000others'];
-  const othersHtml=others.length
-    ? '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+encodeURIComponent('\u0000others')+'\',false)">'
-      +'<span dir="auto">📋 امتحانات أخرى</span>'
-      +'<span class="seexam-unit-meta">'+others.length+' درس '+(othersOpen?'▲':'▼')+'</span>'
-      +'</button>'
-      +(othersOpen?others.map(exam=>studentExamCardHtml(exam,questions,resultMap,null)).join(''):'')
-      +'</section>'
-    : '';
-  host.innerHTML=SEXAM_STYLE+unitsHtml+othersHtml;
+  host.innerHTML=SEXAM_STYLE+unitsHtml;
   exams.forEach(exam=>{
     if((window.__studentExamState||{})[exam.id]?.started&&document.getElementById('studentExamBody_'+exam.id))renderStudentExamPlayer(exam.id);
   });
