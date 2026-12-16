@@ -1501,6 +1501,9 @@ body.cloud-authenticated .admin-home-photo {
 #studentVocabularyPanel .sv-actions button{min-height:56px;border-radius:14px;font-size:16px;font-weight:850;cursor:pointer}
 #studentVocabularyPanel .sv-actions .sv-learn{background:#e3f3ff;color:#216c9f;border:1px solid #c5e5f8}
 #studentVocabularyPanel .sv-actions .sv-quiz{background:linear-gradient(120deg,#35bd78,#209b5c);color:#fff;border:1px solid #209b5c}
+#studentVocabularyPanel .sv-actions .sv-cards{background:#f1eaff;color:#6547a8;border:1px solid #ddd0f7}
+#studentVocabularyPanel .sv-actions .sv-spelling{background:#fff3d9;color:#96650d;border:1px solid #f3ddab}
+#studentVocabularyPanel .sv-actions .sv-mini{grid-column:1/-1;background:#ffe9e2;color:#a34a2e;border:1px solid #f6cdbd}
 #studentVocabularyPanel .sv-progress-link{display:block;margin:16px auto 4px;background:none;border:0;color:#55738e;font-weight:700;cursor:pointer;padding:10px}
 @media(max-width:420px){#studentVocabularyPanel .sv-actions{grid-template-columns:1fr}}
 </style>
@@ -4448,8 +4451,8 @@ function updateVocabVoiceStatus(){
   const el=document.getElementById('vocabVoiceStatus');
   const voice=getSelectedVocabVoice();
   if(el)el.textContent=voice===AZURE_BRITISH_VOICE?'النطق السحابي البريطاني بصوت Sonia Neural محدد.':'النطق السحابي الأمريكي بصوت Jenny Neural محدد.';
-  ['vocabVoicePicker','studentReadingVoicePicker','adminReadingVoicePicker'].forEach(id=>{const picker=document.getElementById(id);if(picker&&picker.value!==voice)picker.value=voice;});
-  ['readingVoiceStatus','adminReadingVoiceStatus'].forEach(id=>{const status=document.getElementById(id);if(status)status.textContent=voice===AZURE_BRITISH_VOICE?'اللهجة المحددة: بريطاني — Sonia.':'اللهجة المحددة: أمريكي — Jenny.';});
+  ['vocabVoicePicker','studentVocabVoicePicker','studentReadingVoicePicker','adminReadingVoicePicker'].forEach(id=>{const picker=document.getElementById(id);if(picker&&picker.value!==voice)picker.value=voice;});
+  ['studentVocabVoiceStatus','readingVoiceStatus','adminReadingVoiceStatus'].forEach(id=>{const status=document.getElementById(id);if(status)status.textContent=voice===AZURE_BRITISH_VOICE?'اللهجة المحددة: بريطاني — Sonia.':'اللهجة المحددة: أمريكي — Jenny.';});
 }
 function openVocabAudioDB(){
   return new Promise((resolve,reject)=>{
@@ -4569,7 +4572,7 @@ async function playOnlineVocabVoice(phrase,options={}){
 function speakVocab(text){
   const phrase=String(text||'').trim();
   if(!phrase)return;
-  const status=document.getElementById('studentVocabAudioStatus')||document.getElementById('vocabVoiceStatus');
+  const status=document.getElementById('studentVocabAudioStatus')||document.getElementById('studentVocabVoiceStatus')||document.getElementById('vocabVoiceStatus');
   if(status)status.textContent='جارٍ تجهيز النطق للكلمة…';
   // Vocabulary and reading share the same Azure Jenny Neural voice and local fallback.
   playOnlineVocabVoice(phrase);
@@ -5662,9 +5665,11 @@ function renderStudentVocabularyLessons(){
   const started=allWordProgress.some(x=>x.lessonId===l.id);
   const status=best!==null?`✅ أفضل نتيجة ${best}%`:(started?'▶️ أكمل':'جديد');
   const search=((l.unit||'')+' '+l.title+' '+words.map(w=>w.english+' '+w.arabic).join(' ')).toLowerCase();
-  return `<div class="sv-lesson" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','cards')">📖 احفظ الكلمات</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 اختبر نفسك</button></div></div>`;
+  return `<div class="sv-lesson" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','learn')">📖 التعلم والاستماع</button><button class="sv-cards" onclick="startStudentVocab('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="sv-spelling" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="sv-mini" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button></div></div>`;
  };
+ const voice=getSelectedVocabVoice();
  host.innerHTML=
+  `<div class="toolbar" style="justify-content:flex-start;margin:10px 0;padding:10px;background:#f7f5ff;border:1px solid #e8e0ff;border-radius:10px;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700">اختيار اللهجة <select id="studentVocabVoicePicker" onchange="setSelectedVocabVoice(this.value)" style="min-width:170px;min-height:44px"><option value="en-US-JennyNeural"${voice===AZURE_VOCAB_VOICE?' selected':''}>🇺🇸 أمريكي — Jenny</option><option value="en-GB-SoniaNeural"${voice===AZURE_BRITISH_VOICE?' selected':''}>🇬🇧 بريطاني — Sonia</option></select></label><button type="button" class="secondary" onclick="testVocabVoice()">🎧 تجربة الصوت المحدد</button><span id="studentVocabVoiceStatus" class="hint" aria-live="polite">${voice===AZURE_BRITISH_VOICE?'اللهجة المحددة: بريطاني — Sonia.':'اللهجة المحددة: أمريكي — Jenny.'}</span></div>`+
   `<div class="sv-top"><button class="sv-icon" aria-label="بحث" onclick="const i=$('studentVocabSearch');i.classList.toggle('hidden');if(!i.classList.contains('hidden'))i.focus()">🔎</button></div>`+
   `<input class="student-vocab-search hidden" id="studentVocabSearch" placeholder="🔎 ابحث عن درس أو كلمة..." oninput="filterStudentVocabLessons(this.value)">`+
   (dueHardWords.length?`<button class="sv-review" onclick="startStudentVocabReview()">🧠 عندك ${dueHardWords.length} كلمة للمراجعة</button>`:'')+
@@ -5672,7 +5677,7 @@ function renderStudentVocabularyLessons(){
   `<button class="sv-progress-link" onclick="renderStudentVocabProgress()">📊 تقدمي</button>`;
 }
 function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
-function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'تعلم الكلمات: ',cards:'احفظ الكلمات: ',spelling:'تحدي كتابة الكلمات: ',quiz:'اختبار شامل: ',miniQuiz:'اختبار مصغر: ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
+function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ اختبار مصغر (10 أسئلة): ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
 const VOCAB_SYNC_QUEUE_KEY='student-vocab-sync-queue-v1';
 function readVocabSyncQueue(){try{const q=JSON.parse(localStorage.getItem(VOCAB_SYNC_QUEUE_KEY)||'[]');return Array.isArray(q)?q:[];}catch(_){return [];}}
 function writeVocabSyncQueue(queue){try{localStorage.setItem(VOCAB_SYNC_QUEUE_KEY,JSON.stringify(queue));}catch(err){console.error('تعذر حفظ قائمة مزامنة الكلمات محليًا',err);}}
