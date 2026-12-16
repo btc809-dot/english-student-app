@@ -1483,6 +1483,27 @@ body.cloud-authenticated .admin-home-photo {
 
 
 
+<style id="student-vocab-units">
+#studentVocabularyPanel .sv-top{display:flex;justify-content:flex-end;margin-bottom:8px}
+#studentVocabularyPanel .sv-icon{width:44px;height:44px;border-radius:12px;border:1px solid #cfe4f1;background:#e9f5ff;font-size:19px;cursor:pointer}
+#studentVocabularyPanel .sv-review{width:100%;min-height:56px;border-radius:15px;border:1px solid #f1d6ad;background:#fff5e8;color:#9a5b13;font-weight:800;font-size:16px;margin-bottom:12px;cursor:pointer}
+#studentVocabularyPanel .sv-unit{border:1px solid #dceaf3;border-radius:16px;background:#fff;margin:10px 0;overflow:hidden}
+#studentVocabularyPanel .sv-unit>summary{list-style:none;cursor:pointer;padding:16px;font-weight:850;color:#245b91;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:24px}
+#studentVocabularyPanel .sv-unit>summary::-webkit-details-marker{display:none}
+#studentVocabularyPanel .sv-unit>summary .sv-count{font-size:12px;color:#687d91;font-weight:700;white-space:nowrap}
+#studentVocabularyPanel .sv-unit>summary:after{content:"◀";color:#7aa7c4;font-size:13px}
+#studentVocabularyPanel .sv-unit[open]>summary:after{content:"▼"}
+#studentVocabularyPanel .sv-lesson{border-top:1px solid #edf3f8;padding:12px 16px}
+#studentVocabularyPanel .sv-lesson-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:6px 0;font:inherit;text-align:right;cursor:pointer;color:#315e83}
+#studentVocabularyPanel .sv-lesson-row b{font-size:16px}
+#studentVocabularyPanel .sv-meta{font-size:12px;color:#687d91;white-space:nowrap;font-weight:700}
+#studentVocabularyPanel .sv-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#studentVocabularyPanel .sv-actions button{min-height:56px;border-radius:14px;font-size:16px;font-weight:850;cursor:pointer}
+#studentVocabularyPanel .sv-actions .sv-learn{background:#e3f3ff;color:#216c9f;border:1px solid #c5e5f8}
+#studentVocabularyPanel .sv-actions .sv-quiz{background:linear-gradient(120deg,#35bd78,#209b5c);color:#fff;border:1px solid #209b5c}
+#studentVocabularyPanel .sv-progress-link{display:block;margin:16px auto 4px;background:none;border:0;color:#55738e;font-weight:700;cursor:pointer;padding:10px}
+@media(max-width:420px){#studentVocabularyPanel .sv-actions{grid-template-columns:1fr}}
+</style>
 <style id="admin-vocabulary-kids-palette">
 /* نفس لوحة الألوان المبهجة في صفحة الطالب، مطبقة على معمل الكلمات للمدير */
 #vocabulary{--vocab-blue:#279bd2;--vocab-blue-soft:#e4f5ff;--vocab-green:#2eae70;--vocab-green-soft:#e5f8ed;--vocab-yellow:#f2b83f;--vocab-yellow-soft:#fff5d9;--vocab-purple:#8c68c8;--vocab-purple-soft:#f2ecff;--vocab-coral:#ed8b70;--vocab-ink:#34465c}
@@ -5609,22 +5630,49 @@ function showStudentVocabulary(){showStudentSection('vocabulary');renderStudentV
 function hideStudentVocabulary(){showStudentSection('profile');}
 function studentVocabBackToLessons(){ $('studentVocabPractice').classList.add('hidden'); $('studentVocabLessonList').classList.remove('hidden');renderStudentVocabularyLessons();}
 function vocabWordProgressFor(wordId){return (db.vocabWordProgress||[]).find(x=>x.wordId===wordId&&x.studentId===studentPortalStudentId)||null;}
+function studentVocabUnitInfo(l){
+ const norm=t=>String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+ const unitText=norm(l.unit).trim(),all=norm((l.unit||'')+' '+(l.title||''));
+ const m=all.match(/unit\s*(\d+)|الوحدة\s*(\d+)/i),num=m?Number(m[1]||m[2]):null;
+ let order=99;const t=norm(l.title);
+ if(/1\s*[&+]\s*2|1\s*و\s*2|الأول\s*والثاني/.test(t))order=0;
+ else if(/5\s*[&+]\s*6|5\s*و\s*6|الخامس\s*والسادس/.test(t))order=2;
+ else{const lm=t.match(/lesson\s*(\d+)|الدرس\s*(\d+)/i);if(lm){const n=Number(lm[1]||lm[2]);order=n===3?1:n;}}
+ if(num!==null)return{key:'u'+num,num,title:unitText||('Unit '+num),order};
+ if(unitText)return{key:'t:'+unitText.toLowerCase(),num:null,title:unitText,order};
+ return{key:'other',num:null,title:'دروس أخرى',order};
+}
 function renderStudentVocabularyLessons(){
  const host=$('studentVocabLessonList');if(!host)return;
  const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
  const progress=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId);
- const totalWords=lessons.reduce((n,l)=>n+(l.words||[]).length,0);
- const completed=lessons.filter(l=>progress.some(p=>p.lessonId===l.id&&Number(p.total)>0)).length;
  const allWordProgress=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId);
- const hardWords=allWordProgress.filter(x=>Number(x.wrongCount)>Number(x.correctCount));const dueHardWords=hardWords.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=Date.now());
- const mastered=allWordProgress.filter(x=>Number(x.correctCount)>=3&&Number(x.correctCount)>Number(x.wrongCount)).length;
- host.innerHTML=`<div class="student-vocab-stats"><div class="student-vocab-stat"><b>${lessons.length}</b><span>درس متاح</span></div><div class="student-vocab-stat"><b>${totalWords}</b><span>كلمة للتعلم</span></div><div class="student-vocab-stat"><b>${mastered}</b><span>كلمات أتقنتها</span></div></div>
- <div class="student-vocab-tools"><button class="student-vocab-tool" onclick="startStudentVocabReview()">🧠 مراجعة الكلمات الصعبة<small>${dueHardWords.length} كلمة مستحقة للمراجعة من أصل ${hardWords.length}</small></button><button class="student-vocab-tool" onclick="renderStudentVocabProgress()">📊 سجل تقدمي<small>نتائجك وإحصائياتك</small></button></div>
- <input class="student-vocab-search" id="studentVocabSearch" placeholder="🔎 ابحث عن درس..." oninput="filterStudentVocabLessons(this.value)">`+
- (lessons.length?`<div id="studentVocabCards">${lessons.slice().reverse().map(l=>{const words=l.words||[],history=progress.filter(p=>p.lessonId===l.id&&Number(p.total)>0),best=history.length?Math.max(...history.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):null;return `<article class="student-vocab-lesson" data-vocab-search="${esc(((l.unit||'')+' '+l.title+' '+words.map(w=>w.english+' '+w.arabic).join(' ')).toLowerCase())}"><div class="student-vocab-card-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b style="font-size:17px;color:#165e45">📘 ${esc(l.title)}</b></div><span class="student-vocab-pill">${words.length} كلمة</span></div><p class="hint">👥 ${esc(db.groups.find(g=>g.id===l.groupId)?.name||'متاح للمجموعات')}</p><div class="student-vocab-preview">${words.slice(0,4).map(w=>esc(w.english)+' · '+esc(w.arabic)).join('　 |　 ')}${words.length>4?'　…':''}</div>${best!==null?`<div class="hint">أفضل نتيجة سابقة: <b>${best}%</b></div><div class="student-vocab-progress"><span style="width:${best}%"></span></div>`:`<div class="hint">ابدأ التعلم لتحفظ الكلمات ثم اختبر نفسك 💪</div>`}<div class="actions"><button onclick="startStudentVocab('${l.id}','learn')">📖 تعلم الكلمات</button><button class="secondary" onclick="startStudentVocab('${l.id}','cards')">🃏 كروت تفاعلية</button><button class="green" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startStudentVocab('${l.id}','quiz')">🎯 اختبار شامل</button><button class="green" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button></div></article>`}).join('')}</div>`:'<p class="empty">لا توجد دروس كلمات متاحة لمجموعتك حتى الآن.</p>');
+ const hardWords=allWordProgress.filter(x=>Number(x.wrongCount)>Number(x.correctCount));
+ const dueHardWords=hardWords.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=Date.now());
+ const groups=new Map();
+ lessons.forEach(l=>{const info=studentVocabUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
+ const units=[...groups.values()].sort((a,b)=>{
+  const rank=g=>g.key==='other'?2:(g.num!==null?0:1);
+  return rank(a)-rank(b)||(a.num??0)-(b.num??0)||a.title.localeCompare(b.title,'ar');
+ });
+ units.forEach(g=>g.lessons.sort((a,b)=>a.order-b.order||String(a.l.title).localeCompare(String(b.l.title),'ar')));
+ const lessonRow=({l})=>{
+  const words=l.words||[],history=progress.filter(p=>p.lessonId===l.id&&Number(p.total)>0);
+  const best=history.length?Math.max(...history.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):null;
+  const started=allWordProgress.some(x=>x.lessonId===l.id);
+  const status=best!==null?`✅ أفضل نتيجة ${best}%`:(started?'▶️ أكمل':'جديد');
+  const search=((l.unit||'')+' '+l.title+' '+words.map(w=>w.english+' '+w.arabic).join(' ')).toLowerCase();
+  return `<div class="sv-lesson" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','cards')">📖 احفظ الكلمات</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 اختبر نفسك</button></div></div>`;
+ };
+ host.innerHTML=
+  `<div class="sv-top"><button class="sv-icon" aria-label="بحث" onclick="const i=$('studentVocabSearch');i.classList.toggle('hidden');if(!i.classList.contains('hidden'))i.focus()">🔎</button></div>`+
+  `<input class="student-vocab-search hidden" id="studentVocabSearch" placeholder="🔎 ابحث عن درس أو كلمة..." oninput="filterStudentVocabLessons(this.value)">`+
+  (dueHardWords.length?`<button class="sv-review" onclick="startStudentVocabReview()">🧠 عندك ${dueHardWords.length} كلمة للمراجعة</button>`:'')+
+  (units.length?units.map(g=>{const total=g.lessons.reduce((n,x)=>n+(x.l.words||[]).length,0);return `<details class="sv-unit"><summary><span>📘 ${esc(g.title)}</span><span class="sv-count">${total} كلمة</span></summary>${g.lessons.map(lessonRow).join('')}</details>`}).join(''):'<p class="empty">لا توجد دروس كلمات متاحة لمجموعتك حتى الآن.</p>')+
+  `<button class="sv-progress-link" onclick="renderStudentVocabProgress()">📊 تقدمي</button>`;
 }
-function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabCards [data-vocab-search]').forEach(card=>card.classList.toggle('hidden',term&&!card.dataset.vocabSearch.includes(term)));}
-function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'تعلم الكلمات: ',cards:'كروت الكلمات: ',spelling:'تحدي كتابة الكلمات: ',quiz:'اختبار شامل: ',miniQuiz:'اختبار مصغر: ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
+function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
+function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'تعلم الكلمات: ',cards:'احفظ الكلمات: ',spelling:'تحدي كتابة الكلمات: ',quiz:'اختبار شامل: ',miniQuiz:'اختبار مصغر: ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
 const VOCAB_SYNC_QUEUE_KEY='student-vocab-sync-queue-v1';
 function readVocabSyncQueue(){try{const q=JSON.parse(localStorage.getItem(VOCAB_SYNC_QUEUE_KEY)||'[]');return Array.isArray(q)?q:[];}catch(_){return [];}}
 function writeVocabSyncQueue(queue){try{localStorage.setItem(VOCAB_SYNC_QUEUE_KEY,JSON.stringify(queue));}catch(err){console.error('تعذر حفظ قائمة مزامنة الكلمات محليًا',err);}}
