@@ -1494,10 +1494,34 @@ body.cloud-authenticated .admin-home-photo {
 .sv-unit>summary:after{content:"◀";color:#7aa7c4;font-size:13px}
 .sv-unit[open]>summary:after{content:"▼"}
 .sv-unit>.reading-lesson-card{margin:11px}
-.cur-lesson-head{font-weight:850;color:#245b91;padding:12px 16px 2px;font-size:15px}
-.cur-empty{color:#687d91;font-weight:700;padding:6px 16px 12px;margin:0}
-.seexam-unit .cur-lesson-head{padding:12px 2px 2px}
-.seexam-unit .cur-empty{padding:6px 2px 12px}
+/* Curriculum units — site purple, student sections only */
+.cur-unit{--cur-deep:#35215f;--cur-mid:#563a9a;--cur-bright:#7650dc;--cur-soft:#f3efff;--cur-line:#e3d7f8;border:1px solid var(--cur-line);border-radius:20px;background:linear-gradient(180deg,#fff,#fcfaff);margin:12px auto;overflow:hidden;box-shadow:0 6px 20px rgba(53,33,95,.07);box-sizing:border-box}
+details.cur-unit{max-width:560px;width:100%}
+.cur-unit>summary,.cur-unit.seexam-unit>.seexam-unit-head{list-style:none;cursor:pointer;display:flex;align-items:center;gap:13px;width:100%;box-sizing:border-box;min-height:66px;padding:11px 15px;background:linear-gradient(120deg,#f6f1ff,#efe8ff);color:var(--cur-deep);font-size:18px;font-weight:900;text-align:right;border:0;border-radius:0;transition:background .2s}
+.cur-unit>summary::-webkit-details-marker{display:none}
+.cur-unit>summary:after{content:none}
+.cur-unit-badge{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,var(--cur-mid),var(--cur-bright));color:#fff;font-size:19px;font-weight:900;box-shadow:0 5px 13px rgba(86,58,154,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.cur-unit-title{flex:1;letter-spacing:.2px}
+.cur-unit-chevron{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--cur-mid);font-size:12px;border:1px solid var(--cur-line);transition:transform .2s}
+details.cur-unit[open],.cur-unit.seexam-unit.cur-unit-open{border-color:#c9b3f2;box-shadow:0 10px 26px rgba(53,33,95,.13)}
+details.cur-unit[open]>summary,.cur-unit.seexam-unit.cur-unit-open>.seexam-unit-head{background:linear-gradient(115deg,var(--cur-deep),var(--cur-mid) 58%,var(--cur-bright));color:#fff}
+details.cur-unit[open] .cur-unit-badge,.cur-unit-open .cur-unit-badge{background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+details.cur-unit[open] .cur-unit-chevron{transform:rotate(180deg)}
+.cur-unit-empty>summary,.cur-unit-empty.seexam-unit>.seexam-unit-head{background:#faf8fd;color:#8a7ca8}
+.cur-unit-empty .cur-unit-badge{background:linear-gradient(140deg,#b7a8d4,#cdbfe8);box-shadow:none}
+.cur-unit .seexam-unit-progress{height:6px;background:#ece4fa;margin:0}
+.cur-unit .seexam-unit-progress>div{background:linear-gradient(90deg,var(--cur-mid),var(--cur-bright))}
+.cur-lesson{position:relative;margin:0 14px;padding:14px 0 6px 0;border-inline-start:2px solid #e9e0fa;padding-inline-start:16px}
+.cur-lesson:last-child{padding-bottom:14px}
+.cur-lesson-head{display:flex;align-items:center;gap:9px;font-weight:900;color:var(--cur-deep,#35215f);font-size:16px;margin-bottom:8px}
+.cur-lesson-dot{flex:0 0 auto;width:11px;height:11px;border-radius:50%;background:var(--cur-bright,#7650dc);box-shadow:0 0 0 4px #efe8ff;margin-inline-start:-22.5px}
+.cur-lesson-empty .cur-lesson-head{color:#9a8ab8}
+.cur-lesson-empty .cur-lesson-dot{background:#d8ccef;box-shadow:0 0 0 4px #f6f2fd}
+.cur-empty{color:#6b5b8f;font-weight:700;font-size:14px;background:#f7f3ff;border:1px dashed #ddd0f5;border-radius:12px;padding:10px 14px;margin:0 0 8px;text-align:center}
+.cur-unit .reading-lesson-card{margin:0 0 10px}
+#studentVocabularyPanel .cur-unit .sv-lesson{border:1px solid #eee6fb;border-radius:14px;background:#fff;padding:6px 14px;margin-bottom:10px}
+@media(max-width:420px){.cur-unit>summary,.cur-unit.seexam-unit>.seexam-unit-head{min-height:62px;padding:10px 12px;font-size:17px}.cur-unit-badge{width:41px;height:41px}.cur-lesson{margin:0 10px;padding-inline-start:14px}.cur-lesson-dot{margin-inline-start:-20.5px}}
+@media(prefers-reduced-motion:reduce){.cur-unit>summary,.cur-unit-chevron{transition:none}}
 #studentVocabularyPanel .sv-lesson{border-top:1px solid #edf3f8;padding:12px 16px}
 #studentVocabularyPanel .sv-lesson-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:6px 0;font:inherit;text-align:right;cursor:pointer;color:#315e83}
 #studentVocabularyPanel .sv-lesson-row b{font-size:16px}
@@ -5434,14 +5458,18 @@ function curriculumGroups(entries){
  slots.forEach(x=>{x.lessons.forEach(l=>l.sort(sort));x.rest.sort(sort);x.items.sort(sort);});
  return slots;
 }
-function curriculumSlotLabel(slot){return slot.label+(slot.subtitle?' · '+slot.subtitle:'');}
+function curriculumSlotLabel(slot){return slot.label;}
+function curriculumUnitHeadHtml(slot,open){
+ const badge=slot.num??(slot.key==='story'?'📖':'…');
+ return `<span class="cur-unit-badge" aria-hidden="true">${badge}</span><span class="cur-unit-title">${esc(slot.label)}</span><span class="cur-unit-chevron" aria-hidden="true">${open?'▲':'▼'}</span>`;
+}
 function curriculumLessonsHtml(slot,cardHtml){
  if(slot.key==='story'||slot.key==='other')
-  return slot.rest.length?slot.rest.map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>';
+  return slot.rest.length?`<div class="cur-lesson cur-lesson-rest">${slot.rest.map(cardHtml).join('')}</div>`:'<p class="cur-empty">لسه ما نزلش</p>';
  return CURRICULUM_LESSONS.map((label,i)=>
-  `<div class="cur-lesson-head">${label}</div>`+
-  (slot.lessons[i].length?slot.lessons[i].map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>')
- ).join('')+slot.rest.map(cardHtml).join('');
+  `<div class="cur-lesson${slot.lessons[i].length?'':' cur-lesson-empty'}"><div class="cur-lesson-head"><span class="cur-lesson-dot" aria-hidden="true"></span>${label}</div>`+
+  (slot.lessons[i].length?slot.lessons[i].map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>')+'</div>'
+ ).join('')+(slot.rest.length?`<div class="cur-lesson cur-lesson-rest">${slot.rest.map(cardHtml).join('')}</div>`:'');
 }
 // ================= English Reading & Listening =================
 let readingEditingId=null;
@@ -5472,7 +5500,7 @@ function readingUnitInfo(l){
 function groupedReadingLessonsHtml(lessons,cardHtml,curriculum){
   if(curriculum){
     const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
-    return curriculumGroups(entries).map(g=>`<details class="sv-unit"><summary><span>📘 ${esc(curriculumSlotLabel(g))}</span><span class="sv-count">${g.items.length?g.items.length+' موضوع':'لسه ما نزلش'}</span></summary>${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
+    return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
   }
   const groups=new Map();
   lessons.forEach(l=>{const info=readingUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
@@ -5759,7 +5787,7 @@ function renderStudentVocabularyLessons(){
   `<div class="sv-top"><button class="sv-icon" aria-label="بحث" onclick="const i=$('studentVocabSearch');i.classList.toggle('hidden');if(!i.classList.contains('hidden'))i.focus()">🔎</button></div>`+
   `<input class="student-vocab-search hidden" id="studentVocabSearch" placeholder="🔎 ابحث عن درس أو كلمة..." oninput="filterStudentVocabLessons(this.value)">`+
   (dueHardWords.length?`<button class="sv-review" onclick="startStudentVocabReview()">🧠 عندك ${dueHardWords.length} كلمة للمراجعة</button>`:'')+
-  slots.map(g=>{const total=g.items.reduce((n,e)=>n+(e.item.words||[]).length,0);return `<details class="sv-unit"><summary><span>📘 ${esc(curriculumSlotLabel(g))}</span><span class="sv-count">${g.items.length?total+' كلمة':'لسه ما نزلش'}</span></summary>${curriculumLessonsHtml(g,e=>lessonRow({l:e.item}))}</details>`}).join('')+
+  slots.map(g=>`<details class="sv-unit cur-unit${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${curriculumLessonsHtml(g,e=>lessonRow({l:e.item}))}</details>`).join('')+
   `<button class="sv-progress-link" onclick="renderStudentVocabProgress()">📊 تقدمي</button>`;
 }
 function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!!term&&!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
@@ -6128,10 +6156,9 @@ function renderStudentHomeworkList(){
     const completed=g.items.filter(e=>isSubmitted(e.item)).length;
     const pct=g.items.length?Math.round(completed/g.items.length*100):0;
     const isOpen=!!window.__studentHomeworkUnitOpen[g.key];
-    return '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentHomeworkUnit(\''+g.key+'\',false)">'
-      +'<span dir="auto">📚 '+esc(curriculumSlotLabel(g))+' — واجبات</span>'
-      +'<span class="seexam-unit-meta">'+(g.items.length?g.items.length+' واجب · خلصت '+completed+' من '+g.items.length:'لسه ما نزلش')+' '+(isOpen?'▲':'▼')+'</span></button>'
+    return '<section class="seexam-unit cur-unit'+(g.items.length?'':' cur-unit-empty')+(isOpen?' cur-unit-open':'')+'">'
+      +'<button type="button" class="seexam-unit-head" aria-expanded="'+isOpen+'" onclick="toggleStudentHomeworkUnit(\''+g.key+'\',false)">'
+      +curriculumUnitHeadHtml(g,isOpen)+'</button>'
       +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
       +(isOpen?curriculumLessonsHtml(g,e=>studentHomeworkCardHtml(e.item,submissionMap)):'')
       +'</section>';
@@ -6617,10 +6644,9 @@ function renderStudentExams(){
     const completed=g.items.filter(e=>resultMap.has(e.item.id)).length;
     const pct=g.items.length?Math.round(completed/g.items.length*100):0;
     const isOpen=!!window.__studentExamUnitOpen[g.key];
-    return '<section class="seexam-unit">'
-      +'<button type="button" class="seexam-unit-head" onclick="toggleStudentExamUnit(\''+g.key+'\',false)">'
-      +'<span dir="auto">📚 '+esc(curriculumSlotLabel(g))+'</span>'
-      +'<span class="seexam-unit-meta">'+(g.items.length?g.items.length+' درس · خلصت '+completed+' من '+g.items.length:'لسه ما نزلش')+' '+(isOpen?'▲':'▼')+'</span>'
+    return '<section class="seexam-unit cur-unit'+(g.items.length?'':' cur-unit-empty')+(isOpen?' cur-unit-open':'')+'">'
+      +'<button type="button" class="seexam-unit-head" aria-expanded="'+isOpen+'" onclick="toggleStudentExamUnit(\''+g.key+'\',false)">'
+      +curriculumUnitHeadHtml(g,isOpen)
       +'</button>'
       +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
       +(isOpen?curriculumLessonsHtml(g,e=>studentExamCardHtml(e.item,questions,resultMap,e.info)):'')
