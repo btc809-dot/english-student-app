@@ -3582,6 +3582,7 @@ async function showHomework(id){
   <div class="hw-detail-section"><h3>📝 تسليمات الطلاب وتصحيحها</h3><p class="hint">تظهر التسليمات هنا. ابدأ بالحالات التي لم تُصحح بعد، ثم احفظ الدرجة والملاحظة لكل طالب.</p><div id="hwSubmissionReview"><div class="hw-empty">جارٍ تحميل التسليمات...</div></div></div>
   <div class="hw-detail-section"><h3>👥 متابعة حالة التسليم</h3><div class="hw-manager-meta"><span class="hw-manager-chip">تم تسجيل التسليم: ${submittedCount} من ${ss.length}</span><span class="hw-manager-chip">لم يسلم: ${Math.max(0,ss.length-submittedCount)}</span></div><div class="formgrid">${ss.map(s=>`<label style="display:flex;align-items:center;gap:8px;padding:9px;border:1px solid #e5eee8;border-radius:10px;background:#fbfdfb"><input type="checkbox" ${(h.done||[]).includes(s.id)?'checked':''} onchange="toggleHomework('${h.id}','${s.id}')"> <span>${esc(s.name)} <small class="hint">— ${(h.done||[]).includes(s.id)?'تم التسليم':'لم يسلم'}</small></span></label>`).join('')||'<p class="hint">لا يوجد طلاب بهذه المجموعة.</p>'}</div></div>
   <div id="hwQuestionEditor" class="hidden" style="margin-top:14px"></div>`;
+  $('hwDetails').scrollIntoView({behavior:'smooth',block:'start'});
   if(supabaseClient&&currentSession)await renderHomeworkSubmissions(id);
 }
 function toggleHomework(hid,sid){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===hid);h.done||=[];h.done.includes(sid)?h.done=h.done.filter(x=>x!==sid):h.done.push(sid);save();showHomework(hid)}
@@ -6322,6 +6323,7 @@ function startStudentHomework(homeworkId){
   const body=examPlayerBody(pid);
   if(body)body.classList.remove('hidden');
   renderStudentExamPlayer(pid);
+  if(body)body.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function renderStudentHomeworkQuiz(homeworkId,title){
   const rows=(window.__studentHomeworkQuestions||[]).filter(q=>q.homework_id===homeworkId).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
