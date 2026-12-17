@@ -2432,7 +2432,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
   <div id="hwManagerStats" class="hw-manager-stats"></div>
   <section class="hw-manager-create"><h3>📥 استيراد واجب وحدة جاهز</h3>
   <p class="hint">اختر ملف واجبات الوحدة اللي بعتهولك، وكل درس هيبقى واجب تفاعلي لوحده بالترتيب، وتنشره لمجموعاتك مرة واحدة. أسئلة تدريبات الدرس هنا، وأسئلة الـPractice في قسم الامتحانات.</p>
-  <div class="formgrid"><label>ملف الواجب<input id="hwImportFile" type="file" onchange="importHomeworkFile(this)"></label><label>آخر موعد للتسليم (اختياري)<input id="hwImportDue" type="date"></label></div>
+  <div class="formgrid"><label>ملف الواجب<input id="hwImportFile" type="file" accept=".json,application/json" onchange="importHomeworkFile(this)"></label><label>آخر موعد للتسليم (اختياري)<input id="hwImportDue" type="date"></label></div>
   <div id="hwImportReview" style="margin-top:10px"></div>
   <div id="hwImportGroupPicker"></div>
   <p id="hwImportSummary" class="hint"></p>
@@ -2611,7 +2611,7 @@ let offlineVaultPending=false;
 let offlineVaultWriteChain=Promise.resolve();
 function persistLocalDatabase(writeVault=false,pending=null){
   let ok=false;
-  try{persistLocalDatabase(true);localStorage.setItem(LOCAL_SAVED_AT_KEY,String(Date.now()));ok=true;}
+  try{localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(LOCAL_SAVED_AT_KEY,String(Date.now()));ok=true;}
   catch(err){console.error('Local database write failed:',err);}
   if(writeVault)queueOfflineVaultWrite(pending===null?hasPendingAppSync():pending);
   return ok;
@@ -3449,15 +3449,17 @@ function updateHomeworkImportSummary(){
   const lessons=pendingHomeworkImport.lessons.length;
   summary.textContent='سيتم نشر واجب «'+pendingHomeworkImport.unit+'»: '+lessons+' درس/جزء ('+pendingHomeworkImport.totalQuestions+' سؤال) لـ '+groups+' مجموعة'+(groups?' ('+lessons+' × '+groups+' = '+(lessons*groups)+' واجب)':'')+'. كل درس/جزء واجب لوحده بدرجته.';
 }
-function publishImportedHomework(){
+async function publishImportedHomework(){
+  const summary=$('hwImportSummary');
+  const say=msg=>{if(summary)summary.textContent=msg;alert(msg);};
   if(!requireRole(['admin','assistant']))return false;
-  if(!pendingHomeworkImport)return alert('اختر ملف الواجب الأول');
+  if(!pendingHomeworkImport){say('اختر ملف الواجب الأول من خانة «ملف الواجب» فوق، وبعدين اختر المجموعات ودوس نشر.');$('hwImportFile')?.focus();return false;}
   const groupIds=[...(window.__examPickers?.homework?.selected||[])];
-  if(!groupIds.length)return alert('اختر مجموعة واحدة على الأقل');
+  if(!groupIds.length){say('الملف جاهز، بس لسه ما اخترتش مجموعات. دوس «👥 اختر المجموعات»، علّم على مجموعات ثالثة إعدادي، دوس «تم»، وبعدين دوس نشر تاني.');return false;}
   const due=$('hwImportDue')?.value||'';
   const titles=pendingHomeworkImport.lessons.map(l=>pendingHomeworkImport.single?l.title:homeworkLessonTitle(l.unit||pendingHomeworkImport.unit,l));
   const duplicateGroups=groupIds.filter(gid=>(db.homework||[]).some(h=>String(h.groupId)===String(gid)&&titles.some(t=>String(h.title||'').startsWith(t))));
-  if(duplicateGroups.length&&!confirm('الواجب ده منشور قبل كده لـ '+duplicateGroups.length+' من المجموعات المختارة. تنشر نسخة تانية؟'))return false;
+  if(duplicateGroups.length&&!confirm('الواجب ده منشور قبل كده لـ '+duplicateGroups.length+' من المجموعات المختارة. تنشر نسخة تانية؟')){if(summary)summary.textContent='ما اتنشرش حاجة عشان دوست إلغاء في رسالة التكرار. احذف الواجب القديم الأول من زر «حذف الوحدة كلها» أو شيل المجموعات دي من الاختيار، وبعدين دوس نشر.';return false;}
   let created=0;
   groupIds.forEach(groupId=>{
     pendingHomeworkImport.lessons.forEach((lesson,li)=>{
@@ -3481,9 +3483,11 @@ function publishImportedHomework(){
   pendingHomeworkImport=null;
   if(window.__examPickers?.homework)window.__examPickers.homework.open=false;
   renderHomeworkImportReview();
+  if(summary)summary.textContent='جاري نشر '+created+' واجب وحفظهم... استنى لحد ما تظهر رسالة النجاح، ما تقفلش الصفحة.';
+  const saved=await save();
   updateHomeworkImportSummary();
-  save();
-  alert('تم نشر واجب «'+unitName+'»: '+lessonsCount+' درس/جزء × '+groupIds.length+' مجموعة = '+created+' واجب.');
+  if(summary)summary.textContent=saved?('✅ تم نشر واجب «'+unitName+'»: '+lessonsCount+' درس/جزء × '+groupIds.length+' مجموعة = '+created+' واجب، واتحفظ سحابيًا.'):('⚠️ اتنشر '+created+' واجب على الجهاز ده، بس الحفظ السحابي ما كملش. سيب الصفحة مفتوحة واتأكد من النت، والمزامنة هتكمل لوحدها.');
+  alert(summary?summary.textContent:('تم نشر '+created+' واجب.'));
   return true;
 }
 
@@ -7467,12 +7471,25 @@ async function syncDatabase(){
   await applySyncUpserts('homework_submissions',currentSubmissions.filter(x=>!baselineSubmissionIds.has(x.id)));
 
   // Homework questions sync only for homework whose questions actually changed.
+  // Brand-new homework (e.g. importing 108 parts to several groups) is batched:
+  // one upsert per 500 question rows instead of 3 sequential requests per homework.
   const baselineHashes=adminBaseline?.homeworkQuestionHashes||{};
-  for(const h of db.homework||[]){
-    if(!adminBaseline||baselineHashes[h.id]!==hashSyncValue(JSON.stringify(h.questions||[]))){
-      await syncHomeworkQuestionsCloud(h);
+  const changedHomework=(db.homework||[]).filter(h=>!adminBaseline||baselineHashes[h.id]!==hashSyncValue(JSON.stringify(h.questions||[])));
+  const newHomework=changedHomework.filter(h=>adminBaseline&&!(h.id in baselineHashes));
+  const editedHomework=changedHomework.filter(h=>!newHomework.includes(h));
+  if(newHomework.length){
+    const rows=newHomework.flatMap(h=>(h.questions||[]).map((q,i)=>homeworkQuestionToRow(h.id,q,i)));
+    for(let i=0;i<rows.length;i+=500){
+      const {error}=await supabaseClient.from('homework_questions').upsert(rows.slice(i,i+500),{onConflict:'id'});
+      if(error)throw error;
+    }
+    const keys=newHomework.flatMap(h=>(h.questions||[]).filter(q=>examQuestionType(q)==='mcq'&&Number.isFinite(Number(q.correct))).map(q=>({question_id:q.id,correct_index:Number(q.correct)})));
+    for(let i=0;i<keys.length;i+=500){
+      const {error}=await supabaseClient.from('homework_question_keys').upsert(keys.slice(i,i+500),{onConflict:'question_id'});
+      if(error)throw error;
     }
   }
+  for(const h of editedHomework)await syncHomeworkQuestionsCloud(h);
 
   // Deletions are baseline rows that disappeared locally, children before parents.
   const deletedHomeworkIds=diffs.homework.missing;
