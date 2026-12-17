@@ -3399,8 +3399,8 @@ function homeworkQuestionAnswerLine(q){
 }
 function lessonPartOrder(part){
   const text=String(part||'').trim();
-  const order={'قراءة':0,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
-  const rangedPart=text.match(/^(قراءة|Synonyms and Antonyms|Prefixes & Suffixes|قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*(?:\((\d+)(?:–\d+)?\)|سؤال\s+(\d+)))?$/);
+  const order={'قراءة':0,'Synonyms and Antonyms + Prefixes & Suffixes':1,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
+  const rangedPart=text.match(/^(قراءة|Synonyms and Antonyms \+ Prefixes & Suffixes|Synonyms and Antonyms|Prefixes & Suffixes|قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*(?:\((\d+)(?:–\d+)?\)|سؤال\s+(\d+)))?$/);
   if(rangedPart)return order[rangedPart[1]]+((rangedPart[2]||rangedPart[3])?Number(rangedPart[2]||rangedPart[3])/1000:0);
   return text in order?order[text]:(text?6:0);
 }
