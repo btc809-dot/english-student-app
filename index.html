@@ -2448,9 +2448,9 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
     <div class="formgrid">
       <label>الوحدة / الدرس<input id="readingUnit" placeholder="Unit 2 - Lesson 1"></label>
       <label>عنوان موضوع القراءة<input id="readingTitle" placeholder="A visit to the museum"></label>
-      <label>المجموعة المستهدفة<select id="readingGroup"><option value="">كل المجموعات</option></select></label>
       <label>استيراد ملف وحدة TXT أو PDF أو Word<input id="readingFile" type="file" accept=".txt,text/plain,application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
     </div>
+    <div id="readingGroupPicker" style="margin:0 0 12px"></div>
     <div class="toolbar"><button type="button" class="secondary" onclick="extractReadingFile()">📥 استخراج النص من الملف</button><span id="readingImportStatus" class="hint" aria-live="polite">يمكنك أيضًا كتابة النص مباشرة في المربع التالي.</span></div>
     <label style="display:block;margin:12px 0 7px">نص القراءة باللغة الإنجليزية</label>
     <textarea id="readingContent" rows="12" dir="ltr" lang="en" style="width:100%;border:1px solid #d8e4de;border-radius:12px;padding:14px;font:16px/2 Arial,sans-serif;text-align:left;resize:vertical" placeholder="Write or paste the reading passage here..."></textarea>
@@ -2521,9 +2521,9 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
   <div class="formgrid">
     <label>الوحدة<input id="vocabUnit" placeholder="مثلاً: Unit 1 - My family"></label>
     <label>اسم الدرس<input id="vocabTitle" placeholder="Lesson 3 - At the market"></label>
-    <label>المجموعة المستهدفة<select id="vocabGroup"><option value="">كل المجموعات (محلياً)</option></select></label>
     <label>ملف الوحدة أو الدرس TXT أو PDF أو صور<input id="vocabFiles" type="file" accept=".txt,text/plain,application/pdf,image/*" multiple></label>
   </div>
+  <div id="vocabGroupPicker" style="margin:0 0 12px"></div>
   <div class="toolbar"><button type="button" onclick="extractVocabFiles()">📥 استخراج الكلمات من الملفات</button><button type="button" class="secondary" onclick="addVocabRow()">+ إضافة كلمة يدوياً</button></div>
   <p id="vocabImportStatus" class="hint" aria-live="polite">يدعم ملف وحدة TXT واحد فيه عناوين الدروس (Unit 1 ثم Lesson 1 وLesson 2 وLesson 3 وLesson 5&amp;6، وكل سطر: Word - المعنى) فيتوزع كل درس في مكانه، ويدعم ملف درس واحد وPDF والصور. بعد الاستخراج راجع الكلمات قبل الحفظ.</p>
   <div class="toolbar" style="justify-content:flex-start;margin:10px 0;padding:10px;background:#f7f5ff;border:1px solid #e8e0ff;border-radius:10px">
@@ -3005,6 +3005,8 @@ async function delItem(type,id){
       db.homework = (db.homework||[]).filter(x=>x.groupId!==id).map(h=>({...h,done:(h.done||[]).filter(sid=>!studentSet.has(sid))}));
       db.exams = (db.exams||[]).filter(x=>x.groupId!==id);
       db.reminders = (db.reminders||[]).filter(x=>x.groupId!==id);
+      db.vocabLessons = (db.vocabLessons||[]).filter(x=>x.groupId!==id);
+      db.readingLessons = (db.readingLessons||[]).filter(x=>x.groupId!==id);
       db.groups = db.groups.filter(x=>x.id!==id);
       persistLocalDatabase(true);
       renderAll();
@@ -3037,6 +3039,17 @@ async function delItem(type,id){
     alert('تعذر حذف السجل من Supabase، ولم يتم تأكيد الحذف في التطبيق.\n'+(err.message||err));
   }
 }
+function purgeDeletedFromBaselines(type,ids){
+  const set=new Set(ids);
+  if(adminBaseline){
+    if(adminBaseline.rows&&Array.isArray(adminBaseline.rows[type]))adminBaseline.rows[type]=adminBaseline.rows[type].filter(x=>!set.has(x.id));
+    if(type==='vocabLessons'&&Array.isArray(adminBaseline.vocabRows))adminBaseline.vocabRows=adminBaseline.vocabRows.filter(x=>!set.has(x.id));
+    if(type==='homework'){ids.forEach(id=>{if(adminBaseline.homeworkQuestionHashes)delete adminBaseline.homeworkQuestionHashes[id];if(adminBaseline.homeworkDone)delete adminBaseline.homeworkDone[id];});}
+    if(type==='exams'&&adminBaseline.rows){['exam_questions','exam_results'].forEach(t=>{if(Array.isArray(adminBaseline.rows[t]))adminBaseline.rows[t]=adminBaseline.rows[t].filter(x=>!set.has(x.exam_id));});}
+  }
+  if(assistantBaseline&&Array.isArray(assistantBaseline[type]))assistantBaseline[type]=assistantBaseline[type].filter(x=>!set.has(x.id));
+  persistSyncBaselines();
+}
 async function deleteRecord(type,id){
   const assistantAllowed = ['homework','notes','reminders'].includes(type);
   if(!(currentRole==='admin' || (currentRole==='assistant' && assistantAllowed)))
@@ -3052,25 +3065,34 @@ async function deleteRecord(type,id){
   }[type];
   if(!config)return alert('نوع السجل غير مدعوم للحذف.');
   const item=(db[type]||[]).find(x=>x.id===id); if(!item)return alert('السجل غير موجود.');
-  if(!confirm(`هل تريد حذف ${config.label} نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`))return;
+  // الواجب والامتحان بيتنشروا نسخة لكل مجموعة بنفس العنوان؛ حذف نسخة واحدة
+  // كان بيخلي الدرس ظاهر من باقي المجموعات وكأنه ما اتحذفش. احذف كل النسخ.
+  const normTitle=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const copies=['homework','exams'].includes(type)?(db[type]||[]).filter(x=>normTitle(x.title)===normTitle(item.title)):[item];
+  const ids=copies.map(x=>x.id), idSet=new Set(ids);
+  const copiesNote=copies.length>1?`\n\n${config.label} ده منشور نسخة لـ ${copies.length} مجموعة، وهيتحذف من كل المجموعات.`:'';
+  if(!confirm(`هل تريد حذف ${config.label} نهائياً؟ لا يمكن التراجع عن هذا الإجراء.${copiesNote}`))return;
   if(!supabaseClient || !currentSession)return alert('يجب تسجيل الدخول إلى الحساب السحابي قبل الحذف.');
   try{
     if(type==='homework'){
-      const {error:childError}=await supabaseClient.from('homework_submissions').delete().eq('homework_id',id);
-      if(childError)throw childError;
+      for(const childTable of ['homework_submissions','homework_student_answers','homework_questions']){
+        const {error:childError}=await supabaseClient.from(childTable).delete().in('homework_id',ids);
+        if(childError)throw childError;
+      }
     }
     if(type==='exams'){
-      const {error:resultError}=await supabaseClient.from('exam_results').delete().eq('exam_id',id);
+      const {error:resultError}=await supabaseClient.from('exam_results').delete().in('exam_id',ids);
       if(resultError)throw resultError;
-      const {error:questionError}=await supabaseClient.from('exam_questions').delete().eq('exam_id',id);
+      const {error:questionError}=await supabaseClient.from('exam_questions').delete().in('exam_id',ids);
       if(questionError)throw questionError;
     }
-    const {data,error}=await supabaseClient.from(config.table).delete().eq('id',id).select('id');
+    const {data,error}=await supabaseClient.from(config.table).delete().in('id',ids).select('id');
     if(error)throw error;
-    if(!data || !data.length)throw new Error('لم تحذف قاعدة البيانات أي سجل. تحقق من صلاحيات المدير وسياسة DELETE.');
-    db[type]=db[type].filter(x=>x.id!==id);
+    if(!data || data.length!==ids.length)throw new Error('لم تحذف قاعدة البيانات كل النسخ ('+((data||[]).length)+' من '+ids.length+'). تحقق من صلاحيات المدير وسياسة DELETE.');
+    db[type]=db[type].filter(x=>!idSet.has(x.id));
     if(type==='homework' && $('hwDetails'))$('hwDetails').textContent='تم حذف الواجب.';
-    if(type==='exams')db.examResults=(db.examResults||[]).filter(x=>x.examId!==id);
+    if(type==='exams')db.examResults=(db.examResults||[]).filter(x=>!idSet.has(x.examId));
+    purgeDeletedFromBaselines(type,ids);
     persistLocalDatabase(true); renderAll();
     setCloudStatus('متصل - تم الحذف من Supabase');
   }catch(err){console.error('Record delete failed:',err);alert('تعذر حذف السجل من Supabase، ولم يتم حذفه من التطبيق.\n'+(err.message||err));}
@@ -3771,8 +3793,8 @@ async function importExamQuestionsFile(input){
   input.value='';
 }
 /* Multi-group publishing: one copy per group; picker is a single button that expands to choose groups. */
-window.__examPickers=window.__examPickers||{main:{selected:new Set(),exclude:new Set(),open:false},other:{selected:new Set(),exclude:new Set(),examId:null,open:false},homework:{selected:new Set(),exclude:new Set(),open:false}};window.__examPickers.homework=window.__examPickers.homework||{selected:new Set(),exclude:new Set(),open:false};
-function examPickerHost(ctx){return $(ctx==='main'?'examGroupPicker':ctx==='homework'?'hwImportGroupPicker':'examPublishPicker')}
+window.__examPickers=window.__examPickers||{main:{selected:new Set(),exclude:new Set(),open:false},other:{selected:new Set(),exclude:new Set(),examId:null,open:false},homework:{selected:new Set(),exclude:new Set(),open:false},vocab:{selected:new Set(),exclude:new Set(),open:false},reading:{selected:new Set(),exclude:new Set(),open:false}};window.__examPickers.homework=window.__examPickers.homework||{selected:new Set(),exclude:new Set(),open:false};window.__examPickers.vocab=window.__examPickers.vocab||{selected:new Set(),exclude:new Set(),open:false};window.__examPickers.reading=window.__examPickers.reading||{selected:new Set(),exclude:new Set(),open:false};
+function examPickerHost(ctx){return $({main:'examGroupPicker',homework:'hwImportGroupPicker',vocab:'vocabGroupPicker',reading:'readingGroupPicker'}[ctx]||'examPublishPicker')}
 function examPickerAvailableGroups(ctx){const st=window.__examPickers[ctx];return (db.groups||[]).filter(g=>!st.exclude.has(String(g.id)))}
 function renderGroupPicker(ctx){
   const host=examPickerHost(ctx);if(!host)return;
@@ -3823,6 +3845,8 @@ function closeGroupPicker(ctx){window.__examPickers[ctx].open=false;updateGroupP
 function toggleGroupPick(ctx,id,checked){const st=window.__examPickers[ctx];if(checked)st.selected.add(String(id));else st.selected.delete(String(id));updateGroupPicker(ctx)}
 function selectAllGroupPick(ctx){const st=window.__examPickers[ctx];examPickerAvailableGroups(ctx).forEach(g=>st.selected.add(String(g.id)));updateGroupPicker(ctx)}
 function clearGroupPick(ctx){window.__examPickers[ctx].selected.clear();updateGroupPicker(ctx)}
+function selectedGroupIds(ctx){const st=window.__examPickers[ctx];if(!st)return[];const valid=new Set((db.groups||[]).map(g=>String(g.id)));return [...st.selected].map(String).filter(id=>valid.has(id))}
+function setGroupPickerSelection(ctx,ids){const st=window.__examPickers[ctx];if(!st)return;st.selected=new Set((ids||[]).filter(Boolean).map(String));st.open=false;renderGroupPicker(ctx)}
 function updateExamPublishSummary(){
   const summary=$('examPublishSummary');if(!summary)return;
   const groups=window.__examPickers.main.selected.size;
@@ -4242,8 +4266,8 @@ const selectedEvaluationHistoryGroup=$('evalHistoryGroup')?.value||'';
 const selectedStudentsGroup=$('studentsGroupFilter')?.value||'';
 if(page==='reading')renderReadingManager();
 if(page==='students')options('studentGroup',db.groups,'بدون مجموعة');
-if(page==='vocabulary')options('vocabGroup',db.groups,'كل المجموعات');
-if(page==='reading')options('readingGroup',db.groups,'كل المجموعات');
+if(page==='vocabulary')renderGroupPicker('vocab');
+if(page==='reading')renderGroupPicker('reading');
 if(page==='attendance'){options('attGroup',db.groups,'كل المجموعات');if($('attGroup'))$('attGroup').value=db.groups.some(g=>String(g.id)===String(selectedAttendanceGroup))?selectedAttendanceGroup:'';renderAttendance();}
 if(page==='evaluations'){options('evalGroup',db.groups,'اختر المجموعة');if($('evalGroup'))$('evalGroup').value=db.groups.some(g=>String(g.id)===String(selectedEvaluationGroup))?selectedEvaluationGroup:'';updateEvaluationStudents();if($('evalStudent')&&db.students.some(st=>String(st.id)===String(selectedEvaluationStudent)&&String(st.groupId)===String(selectedEvaluationGroup)))$('evalStudent').value=selectedEvaluationStudent;}
 if(page==='finance'){options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();}
@@ -4441,39 +4465,56 @@ function cleanVocabWords(words){
 }
 async function saveVocabLesson(){
   if(!requireRole(['admin','assistant']))return;
-  const unit=$('vocabUnit').value.trim()||vocabDraftUnit;const groupId=$('vocabGroup').value;
-  // ملف وحدة واحد: كل درس يتحفظ لوحده في مكانه، بحفظة واحدة للمجموعة المختارة
+  const unit=$('vocabUnit').value.trim()||vocabDraftUnit;
+  const groupIds=selectedGroupIds('vocab');
+  const groupName=id=>db.groups.find(g=>String(g.id)===String(id))?.name||'مجموعة';
+  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const existingOf=(d,groupId,exceptId)=>(db.vocabLessons||[]).find(x=>x.id!==exceptId&&norm(x.unit)===norm(d.unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
+  // ملف وحدة/ترم واحد: كل درس يتحفظ نسخة لكل مجموعة مختارة، في مكانه بالوحدة والدرس
   if(vocabDraftLessons&&vocabDraftLessons.length){
+    if(!groupIds.length)return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ. مش هيتحفظ حاجة من غير اختيار مجموعات.');
     const drafts=vocabDraftLessons.map(l=>({unit:l.unit||unit,title:l.title,words:cleanVocabWords(l.words)})).filter(l=>l.words.length);
-    if(!unit)return alert('اكتب اسم الوحدة، مثلاً: Unit 1');
+    if(drafts.some(d=>!d.unit))return alert('اكتب اسم الوحدة، مثلاً: Unit 1');
     if(!drafts.length)return alert('أضف كلمة واحدة على الأقل وتأكد من وجود معناها العربي.');
-    const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
-    const existingOf=d=>(db.vocabLessons||[]).find(x=>norm(x.unit)===norm(d.unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
-    const duplicates=drafts.filter(d=>existingOf(d));
-    if(duplicates.length&&!confirm(`الدروس دي موجودة أصلاً في ${unit} لنفس المجموعة:\n${duplicates.map(d=>d.title).join('، ')}\n\nلو دوست موافق هتستبدل بكلمات الملف الجديد، ولو إلغاء مش هيتحفظ حاجة.`))return;
-    for(const d of drafts){
-      const old=existingOf(d);
-      const lesson={id:old?.id||crypto.randomUUID(),unit:d.unit,title:d.title,groupId,words:d.words,createdAt:old?.createdAt||new Date().toISOString()};
-      db.vocabLessons=(db.vocabLessons||[]).filter(x=>x.id!==lesson.id);
-      db.vocabLessons.push(lesson);
+    const duplicates=[];
+    groupIds.forEach(groupId=>drafts.forEach(d=>{if(existingOf(d,groupId))duplicates.push(groupName(groupId)+': '+d.unit+' - '+d.title);}));
+    if(duplicates.length&&!confirm('الدروس دي موجودة أصلاً لنفس المجموعات:\n'+duplicates.slice(0,30).join('\n')+(duplicates.length>30?'\n…و'+(duplicates.length-30)+' درس تاني':'')+'\n\nلو دوست موافق هتستبدل بكلمات الملف الجديد، ولو إلغاء مش هيتحفظ حاجة.'))return;
+    let saved=0;
+    for(const groupId of groupIds){
+      for(const d of drafts){
+        const old=existingOf(d,groupId);
+        const lesson={id:old?.id||crypto.randomUUID(),unit:d.unit,title:d.title,groupId,words:d.words.map(w=>({id:crypto.randomUUID(),english:w.english,arabic:w.arabic})),createdAt:old?.createdAt||new Date().toISOString()};
+        db.vocabLessons=(db.vocabLessons||[]).filter(x=>x.id!==lesson.id);
+        db.vocabLessons.push(lesson);saved++;
+      }
     }
     const total=drafts.reduce((n,l)=>n+l.words.length,0);
+    const units=[...new Set(drafts.map(d=>d.unit))];
     vocabDraftLessons=null;vocabDraftUnit='';vocabEditingId=null;
     $('vocabUnit').value='';$('vocabTitle').value='';$('vocabRawText').value='';$('vocabFiles').value='';vocabDraftWords=[];renderVocabReview();await save();
-    $('vocabImportStatus').textContent=`تم حفظ ${drafts.length} دروس (${total} كلمة) في ${unit}، كل درس في مكانه: ${drafts.map(l=>`${l.title} (${l.words.length})`).join('، ')}.`;
+    $('vocabImportStatus').textContent='تم حفظ '+drafts.length+' درس ('+total+' كلمة) في '+units.join('، ')+' لـ '+groupIds.length+' مجموعة ('+saved+' نسخة)، كل درس في مكانه: '+drafts.map(l=>l.unit+' '+l.title+' ('+l.words.length+')').join('، ')+'.';
     return;
   }
   const title=$('vocabTitle').value.trim();
   const words=cleanVocabWords(vocabDraftWords);
   if(!title)return alert('اكتب اسم الدرس.');if(!words.length)return alert('أضف كلمة واحدة على الأقل وتأكد من وجود معناها العربي.');
-  const lessonId=vocabEditingId||crypto.randomUUID();
-  const oldLesson=db.vocabLessons.find(x=>x.id===lessonId);
-  const lesson={id:lessonId,unit,title,groupId,words,createdAt:oldLesson?.createdAt||new Date().toISOString()};
-  db.vocabLessons=db.vocabLessons.filter(x=>x.id!==lessonId);
-  db.vocabLessons.push(lesson);
+  const oldLesson=vocabEditingId?db.vocabLessons.find(x=>x.id===vocabEditingId):null;
+  // تعديل درس قديم كان لكل المجموعات ولسه مخترتش مجموعات: يفضل زي ما هو لكل المجموعات
+  if(!groupIds.length&&!(oldLesson&&!oldLesson.groupId))return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ.');
+  const targetGroupIds=groupIds.length?groupIds:[''];
+  const duplicates=targetGroupIds.filter(groupId=>existingOf({unit,title},groupId,oldLesson?.id));
+  if(duplicates.length&&!confirm('في درس بنفس الوحدة والاسم موجود أصلاً لـ: '+duplicates.map(groupName).join('، ')+'\n\nلو دوست موافق هيستبدل بالكلمات الجديدة، ولو إلغاء مش هيتحفظ حاجة.'))return;
+  const primaryGroupId=oldLesson&&targetGroupIds.map(String).includes(String(oldLesson.groupId||''))?String(oldLesson.groupId||''):targetGroupIds[0];
+  for(const groupId of targetGroupIds){
+    const isPrimary=String(groupId)===String(primaryGroupId);
+    const existing=isPrimary?oldLesson:existingOf({unit,title},groupId,oldLesson?.id);
+    const lesson={id:existing?.id||crypto.randomUUID(),unit,title,groupId,words:words.map(w=>({id:crypto.randomUUID(),english:w.english,arabic:w.arabic})),createdAt:existing?.createdAt||new Date().toISOString()};
+    db.vocabLessons=db.vocabLessons.filter(x=>x.id!==lesson.id);
+    db.vocabLessons.push(lesson);
+  }
   vocabEditingId=null;
   $('vocabUnit').value='';$('vocabTitle').value='';$('vocabRawText').value='';$('vocabFiles').value='';vocabDraftWords=[];renderVocabReview();await save();
-  $('vocabImportStatus').textContent=`تم حفظ الدرس بنجاح (${words.length} كلمة) ومزامنته عند الاتصال بالسحابة.`;
+  $('vocabImportStatus').textContent=targetGroupIds.length>1?'تم حفظ الدرس بنجاح ('+words.length+' كلمة) لـ '+targetGroupIds.length+' مجموعة ومزامنته عند الاتصال بالسحابة.':'تم حفظ الدرس بنجاح ('+words.length+' كلمة) ومزامنته عند الاتصال بالسحابة.';
 }
 function renderVocabulary(){
   const host=$('vocabLessonList');if(!host)return;
@@ -4551,8 +4592,27 @@ function renderVocabularyStats(){
   const lessonActivity=lessons.map(l=>({title:l.title,count:sessions.filter(x=>x.lessonId===l.id).length,words:(l.words||[]).length})).sort((a,b)=>b.count-a.count).slice(0,5);
   activityHost.innerHTML=`<div class="vocab-manager-activity-grid"><section><h3>🏅 أكثر الطلاب تفاعلاً</h3>${ranking.length?`<div class="vocab-manager-table">${ranking.map((x,i)=>`<div class="vocab-manager-row"><b>${i+1}. ${esc(x.name)}</b><span>${esc(x.group)}</span><span>${x.count} اختبار · ${x.reviewed} كلمة</span><strong>${x.count?x.avg+'%':'—'}</strong></div>`).join('')}</div>`:'<p class="hint">لا يوجد نشاط طلابي مسجل حتى الآن.</p>'}</section><section><h3>📈 نشاط الدروس</h3>${lessonActivity.length?`<div class="vocab-manager-table">${lessonActivity.map(x=>`<div class="vocab-manager-row"><b>${esc(x.title)}</b><span>${x.words} كلمة</span><strong>${x.count} محاولة</strong></div>`).join('')}</div>`:'<p class="hint">أضف أول درس لتظهر إحصائياته هنا.</p>'}</section></div><p class="hint">عدد الكلمات التي راجعها الطلاب: ${attemptedWords.toLocaleString('ar-EG')} سجل متابعة. الإحصائيات مبنية على البيانات المتاحة على هذا الجهاز بعد آخر مزامنة.</p>`;
 }
-function editVocabLesson(id){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;vocabDraftLessons=null;vocabDraftUnit='';vocabEditingId=id;$('vocabUnit').value=l.unit||'';$('vocabTitle').value=l.title;$('vocabGroup').value=l.groupId||'';vocabDraftWords=(l.words||[]).map(w=>({...w}));$('vocabRawText').value=vocabDraftWords.map(w=>w.english+' | '+w.arabic).join('\n');renderVocabReview();$('vocabTitle').focus();}
-async function deleteVocabLesson(id,silent=false){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;if(!silent&&!confirm(`حذف درس "${l.title}"؟`))return;db.vocabLessons=db.vocabLessons.filter(x=>x.id!==id);db.vocabProgress=(db.vocabProgress||[]).filter(x=>x.lessonId!==id);if(!silent){await save();if(supabaseClient&&currentSession&&['admin','assistant'].includes(currentRole)){const {error}=await supabaseClient.from('vocab_lessons').delete().eq('id',id);if(error){console.error('Cloud vocabulary delete failed:',error);alert('تم الحذف من هذا الجهاز، لكن تعذر حذف الدرس من السحابة: '+error.message);}}}else renderVocabulary();}
+function editVocabLesson(id){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;vocabDraftLessons=null;vocabDraftUnit='';vocabEditingId=id;$('vocabUnit').value=l.unit||'';$('vocabTitle').value=l.title;setGroupPickerSelection('vocab',l.groupId?[l.groupId]:[]);vocabDraftWords=(l.words||[]).map(w=>({...w}));$('vocabRawText').value=vocabDraftWords.map(w=>w.english+' | '+w.arabic).join('\n');renderVocabReview();$('vocabTitle').focus();}
+async function deleteVocabLesson(id,silent=false){
+  const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l)return;
+  // الدرس بيتنشر نسخة لكل مجموعة؛ احذف كل نسخ نفس الوحدة والعنوان عشان ما يفضلش ظاهر.
+  const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const copies=(db.vocabLessons||[]).filter(x=>norm(x.unit)===norm(l.unit)&&norm(x.title)===norm(l.title));
+  const ids=copies.map(x=>x.id),idSet=new Set(ids);
+  if(!silent&&!confirm(`حذف درس "${l.title}"؟`+(copies.length>1?`\n\nالدرس ده منشور نسخة لـ ${copies.length} مجموعة، وهيتحذف من كل المجموعات.`:'')))return;
+  if(!silent&&supabaseClient&&currentSession&&['admin','assistant'].includes(currentRole)&&navigator.onLine){
+    const baselineIds=new Set((currentRole==='admin'?(adminBaseline?.vocabRows||[]):(assistantBaseline?.vocabLessons||[])).map(x=>x.id));
+    const expected=ids.filter(x=>baselineIds.has(x)).length;
+    const {data,error}=await supabaseClient.from('vocab_lessons').delete().in('id',ids).select('id');
+    if(error){console.error('Cloud vocabulary delete failed:',error);alert('تعذر حذف الدرس من السحابة، فما اتحذفش من التطبيق: '+error.message);return;}
+    if(expected&&(data||[]).length<expected){alert('السحابة ما حذفتش كل نسخ الدرس، فما اتحذفش من التطبيق. تحقق من صلاحيات الحذف في Supabase.');return;}
+  }
+  db.vocabLessons=db.vocabLessons.filter(x=>!idSet.has(x.id));
+  db.vocabProgress=(db.vocabProgress||[]).filter(x=>!idSet.has(x.lessonId));
+  purgeDeletedFromBaselines('vocabLessons',ids);
+  if(silent){renderVocabulary();return;}
+  await save();renderVocabulary();
+}
 // Azure Neural TTS (en-US-JennyNeural) shared by vocabulary and reading, with IndexedDB audio caching.
 let vocabFallbackAudio=null, vocabAudioObjectUrl=null, vocabPlaybackToken=0, vocabPlaybackResolve=null;
 const VOCAB_AUDIO_DB='mr-ibrahim-vocab-audio-v2', VOCAB_AUDIO_STORE='clips';
@@ -5641,45 +5701,69 @@ function renderReadingManager(){
   const lessons=(db.readingLessons||[]).filter(l=>!selectedGroup||l.groupId===selectedGroup);
   host.innerHTML=groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'بدون تحديد وحدة')} · ${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left;line-height:1.7">${esc((l.content||'').slice(0,220))}${(l.content||'').length>220?'…':''}</p>${currentRole==='admin'?`<div class="reading-manager-actions"><button type="button" onclick="openAdminReading('${l.id}')">🔊 استمع للنص</button><button type="button" class="secondary" onclick="editReadingLesson('${l.id}')">تعديل</button><button type="button" class="red" onclick="deleteReadingLesson('${l.id}')">حذف</button></div>`:''}</article>`,true,true);
 }
-function clearReadingForm(){readingEditingId=null;readingDraftTopics=null;renderReadingImportPreview();['readingUnit','readingTitle','readingContent','readingFile'].forEach(id=>{const el=$(id);if(el)el.value='';});if($('readingGroup'))$('readingGroup').value='';if($('readingImportStatus'))$('readingImportStatus').textContent='يمكنك كتابة الموضوع أو اختيار ملف وحدة TXT أو PDF أو Word.';}
-function editReadingLesson(id){if(!requireRole(['admin']))return;const l=(db.readingLessons||[]).find(x=>x.id===id);if(!l)return;readingDraftTopics=null;renderReadingImportPreview();readingEditingId=id;$('readingUnit').value=l.unit||'';$('readingTitle').value=l.title||'';$('readingGroup').value=l.groupId||'';$('readingContent').value=l.content||'';$('readingImportStatus').textContent='أنت تعدل موضوعًا محفوظًا. راجع النص ثم اضغط حفظ ونشر الموضوع.';$('readingTitle').focus();document.querySelector('#nav button[data-page="reading"]')?.click();}
+function clearReadingForm(){readingEditingId=null;readingDraftTopics=null;renderReadingImportPreview();['readingUnit','readingTitle','readingContent','readingFile'].forEach(id=>{const el=$(id);if(el)el.value='';});setGroupPickerSelection('reading',[]);if($('readingImportStatus'))$('readingImportStatus').textContent='يمكنك كتابة الموضوع أو اختيار ملف وحدة TXT أو PDF أو Word.';}
+function editReadingLesson(id){if(!requireRole(['admin']))return;const l=(db.readingLessons||[]).find(x=>x.id===id);if(!l)return;readingDraftTopics=null;renderReadingImportPreview();readingEditingId=id;$('readingUnit').value=l.unit||'';$('readingTitle').value=l.title||'';setGroupPickerSelection('reading',l.groupId?[l.groupId]:[]);$('readingContent').value=l.content||'';$('readingImportStatus').textContent='أنت تعدل موضوعًا محفوظًا. راجع النص ثم اضغط حفظ ونشر الموضوع.';$('readingTitle').focus();document.querySelector('#nav button[data-page="reading"]')?.click();}
 async function saveReadingLesson(){
   if(!requireRole(['admin']))return;
   if(!supabaseClient||!currentSession)return alert('يجب الاتصال بحساب المدير السحابي أولاً.');
+  const groupIds=selectedGroupIds('reading');
+  const groupName=id=>db.groups.find(g=>String(g.id)===String(id))?.name||'مجموعة';
+  const existingOf=(t,groupId,exceptId)=>(db.readingLessons||[]).find(l=>l.id!==exceptId&&l.title===t.title&&(l.unit||'')===(t.unit||'')&&String(l.groupId||'')===String(groupId||''));
+  const upsertRows=async rows=>{for(let i=0;i<rows.length;i+=200){const {error}=await supabaseClient.from('reading_lessons').upsert(rows.slice(i,i+200),{onConflict:'id'});if(error)return error;}return null;};
   if(readingDraftTopics?.length){
-    const groupId=$('readingGroup').value||null;
+    if(!groupIds.length)return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ. مش هيتحفظ حاجة من غير اختيار مجموعات.');
     const topics=readingDraftTopics.map((t,i)=>({...t,content:(document.querySelector(`[data-reading-draft="${i}"]`)?.value||t.content).trim()}));
     if(topics.some(t=>!t.title||splitReadingSentences(t.content).length===0))return alert('في موضوع قراءة ناقص عنوان أو نص، راجع القائمة قبل الحفظ.');
-    const existing=topics.map(t=>(db.readingLessons||[]).find(l=>l.title===t.title&&(l.unit||'')===(t.unit||'')&&(l.groupId||'')===(groupId||'')));
-    const dupCount=existing.filter(Boolean).length;
-    if(dupCount&&!confirm(dupCount+' موضوع من دول موجود أصلًا لنفس المجموعة. تستبدلهم بالنص الجديد؟'))return;
-    const rows=topics.map((t,i)=>({id:existing[i]?.id||crypto.randomUUID(),unit:t.unit||null,title:t.title,group_id:groupId,content:t.content,created_at:existing[i]?.createdAt||new Date().toISOString()}));
-    const {error}=await supabaseClient.from('reading_lessons').upsert(rows,{onConflict:'id'});
+    const duplicates=[];
+    groupIds.forEach(groupId=>topics.forEach(t=>{if(existingOf(t,groupId))duplicates.push(groupName(groupId)+': '+(t.unit?t.unit+' — ':'')+t.title);}));
+    if(duplicates.length&&!confirm('الموضوعات دي موجودة أصلاً لنفس المجموعات:\n'+duplicates.slice(0,30).join('\n')+(duplicates.length>30?'\n…و'+(duplicates.length-30)+' موضوع تاني':'')+'\n\nتستبدلهم بالنص الجديد؟ لو دوست إلغاء مش هيتحفظ حاجة.'))return;
+    const rows=[];
+    groupIds.forEach(groupId=>topics.forEach(t=>{const old=existingOf(t,groupId);rows.push({id:old?.id||crypto.randomUUID(),unit:t.unit||null,title:t.title,group_id:groupId,content:t.content,created_at:old?.createdAt||new Date().toISOString()});}));
+    const error=await upsertRows(rows);
     if(error){alert('تعذر حفظ موضوعات القراءة في السحابة: '+error.message);return;}
     const ids=new Set(rows.map(r=>r.id));
     db.readingLessons=[...rows.map(r=>({id:r.id,unit:r.unit||'',title:r.title,groupId:r.group_id||'',content:r.content,createdAt:r.created_at})),...(db.readingLessons||[]).filter(x=>!ids.has(x.id))];
     try{persistLocalDatabase(true);}catch(e){console.warn(e);}
-    clearReadingForm();renderReadingManager();alert('تم حفظ ونشر '+rows.length+' موضوع قراءة، كل موضوع في درسه.');
+    const topicCount=topics.length,groupCount=groupIds.length;
+    clearReadingForm();renderReadingManager();alert('تم حفظ ونشر '+topicCount+' موضوع قراءة لـ '+groupCount+' مجموعة ('+rows.length+' نسخة)، كل موضوع في درسه.');
     return;
   }
-  const title=$('readingTitle').value.trim(),content=$('readingContent').value.trim(),unit=$('readingUnit').value.trim(),groupId=$('readingGroup').value||null;
+  const title=$('readingTitle').value.trim(),content=$('readingContent').value.trim(),unit=$('readingUnit').value.trim();
   if(!title)return alert('اكتب عنوان موضوع القراءة.');
   if(splitReadingSentences(content).length===0)return alert('اكتب نص القراءة باللغة الإنجليزية أو استخرجه من ملف.');
-  const id=readingEditingId||crypto.randomUUID();
-  const old=(db.readingLessons||[]).find(x=>x.id===id);
-  const row={id,unit:unit||null,title,group_id:groupId,content,created_at:old?.createdAt||new Date().toISOString()};
-  const {error}=await supabaseClient.from('reading_lessons').upsert(row,{onConflict:'id'});
+  const old=readingEditingId?(db.readingLessons||[]).find(x=>x.id===readingEditingId):null;
+  // تعديل موضوع قديم كان لكل المجموعات ولسه مخترتش مجموعات: يفضل زي ما هو لكل المجموعات
+  if(!groupIds.length&&!(old&&!old.groupId))return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ.');
+  const targetGroupIds=groupIds.length?groupIds:[''];
+  const duplicates=targetGroupIds.filter(groupId=>existingOf({unit,title},groupId,old?.id));
+  if(duplicates.length&&!confirm('في موضوع بنفس الوحدة والعنوان موجود أصلاً لـ: '+duplicates.map(groupName).join('، ')+'\n\nلو دوست موافق هيستبدل بالنص الجديد، ولو إلغاء مش هيتحفظ حاجة.'))return;
+  const primaryGroupId=old&&targetGroupIds.map(String).includes(String(old.groupId||''))?String(old.groupId||''):targetGroupIds[0];
+  const rows=targetGroupIds.map(groupId=>{
+    const isPrimary=String(groupId)===String(primaryGroupId);
+    const existing=isPrimary?old:existingOf({unit,title},groupId,old?.id);
+    return{id:existing?.id||crypto.randomUUID(),unit:unit||null,title,group_id:groupId||null,content,created_at:existing?.createdAt||new Date().toISOString()};
+  });
+  const error=await upsertRows(rows);
   if(error){alert('تعذر حفظ موضوع القراءة في السحابة: '+error.message);return;}
-  db.readingLessons=(db.readingLessons||[]).filter(x=>x.id!==id);db.readingLessons.unshift({id,unit,title,groupId,content,createdAt:row.created_at});
+  const ids=new Set(rows.map(r=>r.id));
+  db.readingLessons=[...rows.map(r=>({id:r.id,unit:r.unit||'',title:r.title,groupId:r.group_id||'',content:r.content,createdAt:r.created_at})),...(db.readingLessons||[]).filter(x=>!ids.has(x.id))];
   try{persistLocalDatabase(true);}catch(e){console.warn(e);}
-  clearReadingForm();renderReadingManager();alert('تم حفظ موضوع القراءة ونشره بنجاح.');
+  const groupCount=targetGroupIds.length;
+  clearReadingForm();renderReadingManager();alert(groupCount>1?'تم حفظ موضوع القراءة ونشره بنجاح لـ '+groupCount+' مجموعة.':'تم حفظ موضوع القراءة ونشره بنجاح.');
 }
 async function deleteReadingLesson(id){
   if(!requireRole(['admin']))return;
-  const lesson=(db.readingLessons||[]).find(x=>x.id===id);if(!lesson||!confirm(`هل تريد حذف موضوع "${lesson.title}"؟`))return;
-  const {error}=await supabaseClient.from('reading_lessons').delete().eq('id',id);
+  const lesson=(db.readingLessons||[]).find(x=>x.id===id);if(!lesson)return;
+  // الموضوع بيتنشر نسخة لكل مجموعة؛ احذف كل نسخ نفس الوحدة والعنوان.
+  const norm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const copies=(db.readingLessons||[]).filter(x=>norm(x.unit)===norm(lesson.unit)&&norm(x.title)===norm(lesson.title));
+  const ids=copies.map(x=>x.id),idSet=new Set(ids);
+  if(!confirm(`هل تريد حذف موضوع "${lesson.title}"؟`+(copies.length>1?`\n\nالموضوع ده منشور نسخة لـ ${copies.length} مجموعة، وهيتحذف من كل المجموعات.`:'')))return;
+  if(!supabaseClient||!currentSession)return alert('يجب تسجيل الدخول إلى الحساب السحابي قبل الحذف.');
+  const {data,error}=await supabaseClient.from('reading_lessons').delete().in('id',ids).select('id');
   if(error){alert('تعذر حذف الموضوع من السحابة: '+error.message);return;}
-  db.readingLessons=db.readingLessons.filter(x=>x.id!==id);try{persistLocalDatabase(true);}catch(_){}renderReadingManager();
+  if(!data||data.length!==ids.length){alert('السحابة ما حذفتش كل نسخ الموضوع ('+((data||[]).length)+' من '+ids.length+')، فما اتحذفش من التطبيق. تحقق من صلاحيات الحذف في Supabase.');return;}
+  db.readingLessons=db.readingLessons.filter(x=>!idSet.has(x.id));try{persistLocalDatabase(true);}catch(_){}renderReadingManager();
 }
 async function extractReadingFile(){
   if(!requireRole(['admin']))return;
@@ -5693,7 +5777,7 @@ async function extractReadingFile(){
       if(topics.length){
         readingDraftTopics=topics;renderReadingImportPreview();
         $('readingUnit').value=topics[0].unit;$('readingTitle').value=topics[0].title;$('readingContent').value=topics[0].content;
-        status.textContent='تم استيراد '+topics.length+' موضوع قراءة متقسمين دروس. اختر المجموعة المستهدفة ثم دوس حفظ كل موضوعات القراءة.';
+        status.textContent='تم استيراد '+topics.length+' موضوع قراءة متقسمين دروس. اختر المجموعات من زرار «👥 اختر المجموعات» ثم دوس حفظ كل موضوعات القراءة.';
         return;
       }
       readingDraftTopics=null;renderReadingImportPreview();
