@@ -3400,8 +3400,8 @@ function homeworkQuestionAnswerLine(q){
 function lessonPartOrder(part){
   const text=String(part||'').trim();
   const order={'قراءة':0,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
-  const grammarPart=text.match(/^(قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*\((\d+)–\d+\))?$/);
-  if(grammarPart)return order[grammarPart[1]]+(grammarPart[2]?Number(grammarPart[2])/100:0);
+  const rangedPart=text.match(/^(قراءة|Synonyms and Antonyms|Prefixes & Suffixes|قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*(?:\((\d+)(?:–\d+)?\)|سؤال\s+(\d+)))?$/);
+  if(rangedPart)return order[rangedPart[1]]+((rangedPart[2]||rangedPart[3])?Number(rangedPart[2]||rangedPart[3])/1000:0);
   return text in order?order[text]:(text?6:0);
 }
 function homeworkLessonTitle(unitName,lesson){
@@ -3439,7 +3439,20 @@ async function importHomeworkFile(input){
 function renderHomeworkImportReview(){
   const host=$('hwImportReview');if(!host)return;
   if(!pendingHomeworkImport){host.innerHTML='<p class="hint">لسه ما اخترتش ملف واجب.</p>';return}
-  host.innerHTML='<h4 style="margin:8px 0" dir="auto">📚 '+esc(pendingHomeworkImport.unit)+'</h4>'
+  const head='<h4 style="margin:8px 0" dir="auto">📚 '+esc(pendingHomeworkImport.unit)+'</h4>';
+  // ملف كبير (كل سؤال واجب لوحده): ملخص مجمع بدل مئات اللوحات حتى لا تثقل الصفحة.
+  if(!pendingHomeworkImport.single&&pendingHomeworkImport.lessons.length>60){
+    const byUnitLesson=new Map();
+    pendingHomeworkImport.lessons.forEach(l=>{
+      const key=(l.unit||pendingHomeworkImport.unit)+'|'+l.label;
+      const row=byUnitLesson.get(key)||{unit:l.unit||pendingHomeworkImport.unit,label:l.label,parts:0,questions:0};
+      row.parts++;row.questions+=l.questions.length;byUnitLesson.set(key,row);
+    });
+    host.innerHTML=head+'<p class="hint">'+pendingHomeworkImport.lessons.length+' واجب/جزء · '+pendingHomeworkImport.totalQuestions+' سؤال. الملخص بالوحدة والدرس:</p>'
+      +[...byUnitLesson.values()].map(r=>'<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">📘 '+esc(r.unit)+' - Lesson '+esc(r.label)+'</b><p class="hint">'+r.parts+' واجب/جزء · '+r.questions+' سؤال</p></div>').join('');
+    return;
+  }
+  host.innerHTML=head
     +pendingHomeworkImport.lessons.map(l=>'<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">'+(pendingHomeworkImport.single?esc(l.title) : '📘 '+(l.unit?esc(l.unit)+' - ':'')+'Lesson '+esc(l.label)+(l.part?' - '+esc(l.part):''))+'</b><p class="hint">'+l.questions.length+' شاشة · الدرجة النهائية '+esc(l.max)+' · '+esc(examQuestionTypesSummary(l.questions))+'</p></div>').join('');
 }
 function updateHomeworkImportSummary(){
@@ -3458,7 +3471,9 @@ async function publishImportedHomework(){
   if(!groupIds.length){say('الملف جاهز، بس لسه ما اخترتش مجموعات. دوس «👥 اختر المجموعات»، علّم على مجموعات ثالثة إعدادي، دوس «تم»، وبعدين دوس نشر تاني.');return false;}
   const due=$('hwImportDue')?.value||'';
   const titles=pendingHomeworkImport.lessons.map(l=>pendingHomeworkImport.single?l.title:homeworkLessonTitle(l.unit||pendingHomeworkImport.unit,l));
-  const duplicateGroups=groupIds.filter(gid=>(db.homework||[]).some(h=>String(h.groupId)===String(gid)&&titles.some(t=>String(h.title||'').startsWith(t))));
+  const titleSet=new Set(titles);
+  const duplicateGroupSet=new Set((db.homework||[]).filter(h=>titleSet.has(String(h.title||''))).map(h=>String(h.groupId)));
+  const duplicateGroups=groupIds.filter(gid=>duplicateGroupSet.has(String(gid)));
   if(duplicateGroups.length&&!confirm('الواجب ده منشور قبل كده لـ '+duplicateGroups.length+' من المجموعات المختارة. تنشر نسخة تانية؟')){if(summary)summary.textContent='ما اتنشرش حاجة عشان دوست إلغاء في رسالة التكرار. احذف الواجب القديم الأول من زر «حذف الوحدة كلها» أو شيل المجموعات دي من الاختيار، وبعدين دوس نشر.';return false;}
   let created=0;
   groupIds.forEach(groupId=>{
@@ -3549,12 +3564,14 @@ function renderHomeworkManager(){
   const host=$('hwRows');if(!host)return;
   renderHomeworkGroupFilter();
   const all=db.homework||[],today=localDateISO();
+  const groupNameById=new Map((db.groups||[]).map(g=>[g.id,g.name]));
+  const studentCountByGroup=new Map();(db.students||[]).forEach(st=>studentCountByGroup.set(st.groupId,(studentCountByGroup.get(st.groupId)||0)+1));
   const stats={total:all.length,open:0,late:0,done:0};
-  all.forEach(h=>{const total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size;if(total>0&&submitted>=total)stats.done++;else if(h.due&&h.due<today)stats.late++;else stats.open++;});
+  all.forEach(h=>{const total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size;if(total>0&&submitted>=total)stats.done++;else if(h.due&&h.due<today)stats.late++;else stats.open++;});
   const statHost=$('hwManagerStats');if(statHost)statHost.innerHTML=`<div class="hw-manager-stat"><small>إجمالي الواجبات</small><b>${stats.total}</b></div><div class="hw-manager-stat"><small>قيد المتابعة</small><b>${stats.open}</b></div><div class="hw-manager-stat"><small>انتهى موعدها</small><b>${stats.late}</b></div><div class="hw-manager-stat"><small>مكتملة التسليم</small><b>${stats.done}</b></div>`;
   const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
   const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
-  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')};}),h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'مجموعة غير محددة',total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
+  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')};}),h=>{const group=groupNameById.get(h.groupId)||'مجموعة غير محددة',total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
 function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');h.title=title.trim();h.due=due.trim();h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
   if(!requireRole(['admin','assistant']))return;
@@ -6425,8 +6442,8 @@ function toggleStudentHomeworkUnit(encodedKey,defaultOpen){
   window.__studentHomeworkUnitOpen[key]=!current;
   renderStudentHomeworkList();
 }
-function studentHomeworkCardHtml(x,submissionMap){
-  const sub=submissionMap.get(x.id),corrected=sub?.grade!==null&&sub?.grade!==undefined,submitted=!!sub?.submitted||(window.__studentHomeworkAnswers||[]).some(a=>a.homework_id===x.id);
+function studentHomeworkCardHtml(x,submissionMap,answeredIds){
+  const sub=submissionMap.get(x.id),corrected=sub?.grade!==null&&sub?.grade!==undefined,submitted=!!sub?.submitted||(answeredIds?answeredIds.has(x.id):(window.__studentHomeworkAnswers||[]).some(a=>a.homework_id===x.id));
   const todayISO=localDateISO();
   const overdue=!corrected&&!submitted&&x.due_date&&x.due_date<todayISO;
   const status=corrected?'تم التصحيح':submitted?'تم التسليم':overdue?'متأخر — لم يُسلّم':'مطلوب';
@@ -6468,7 +6485,7 @@ function renderStudentHomeworkList(){
       +'<button type="button" class="seexam-unit-head" aria-expanded="'+isOpen+'" onclick="toggleStudentHomeworkUnit(\''+g.key+'\',false)">'
       +curriculumUnitHeadHtml(g,isOpen)+'</button>'
       +'<div class="seexam-unit-progress"><div style="width:'+pct+'%"></div></div>'
-      +(isOpen?curriculumLessonsHtml(g,e=>studentHomeworkCardHtml(e.item,submissionMap)):'')
+      +(isOpen?curriculumLessonsHtml(g,e=>studentHomeworkCardHtml(e.item,submissionMap,answeredIds)):'')
       +'</section>';
   }).join('');
   host.innerHTML=SEXAM_STYLE+`<div class="student-homework-summary"><div class="student-homework-summary-item"><b>${hwCountPending}</b><span>لم تُسلّم</span></div><div class="student-homework-summary-item"><b>${hwCountSubmitted}</b><span>تم التسليم</span></div><div class="student-homework-summary-item"><b>${hwCountCorrected}</b><span>تم التصحيح</span></div></div>`+unitsHtml;
