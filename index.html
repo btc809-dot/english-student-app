@@ -5231,29 +5231,88 @@ if(supabaseClient?.auth?.onAuthStateChange){
 function isValidUuid(value){
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+let lastPendingSyncError=null;
+let pendingLocalAlertShown=false;
+function localDbRowCount(){
+  return ['students','groups','attendance','evaluations','payments','homework','exams','examResults','notes','reminders','vocabLessons','readingLessons']
+    .reduce((n,k)=>n+(Array.isArray(db[k])?db[k].length:0),0);
+}
+function hasUnsyncedLocalChanges(){
+  // True unless we can prove the local database is identical to the last
+  // cloud baseline. Only then is a pending marker provably stale.
+  try{
+    loadPersistedSyncBaselines();
+    if(currentRole==='admin'){
+      if(!adminBaseline?.rows)return true;
+      const current=syncRowMappers(db);
+      for(const table of Object.keys(current)){
+        const diff=diffSyncRows(current[table],adminBaseline.rows[table]||[]);
+        if(diff.changed.length||diff.missing.length)return true;
+      }
+      const hashes=adminBaseline.homeworkQuestionHashes||{};
+      if((db.homework||[]).some(h=>hashes[h.id]!==hashSyncValue(JSON.stringify(h.questions||[]))))return true;
+      const done=adminBaseline.homeworkDone||{};
+      if((db.homework||[]).some(h=>JSON.stringify([...(h.done||[])].sort())!==JSON.stringify([...(done[h.id]||[])].sort())))return true;
+      const strip=rows=>(rows||[]).map(({created_at,...rest})=>rest);
+      const vocabDiff=diffSyncRows(strip(vocabLessonRows(db)),strip(adminBaseline.vocabRows||[]));
+      if(vocabDiff.changed.length||vocabDiff.missing.length)return true;
+      return false;
+    }
+    if(currentRole==='assistant'){
+      if(!assistantBaseline)return true;
+      for(const key of ['students','attendance','evaluations','payments','homework','notes','reminders','vocabLessons']){
+        if(JSON.stringify(db[key]||[])!==JSON.stringify(assistantBaseline[key]||[]))return true;
+      }
+      return false;
+    }
+  }catch(err){console.warn('Could not compare local data with sync baseline:',err);}
+  return true;
+}
+async function clearStalePendingSyncIfSafe(){
+  if(!hasPendingAppSync())return false;
+  // An empty local database holds no edits to protect; loading the cloud is
+  // the safe recovery and must not trigger baseline deletions.
+  if(localDbRowCount()===0 || !hasUnsyncedLocalChanges()){
+    clearAppSyncPending();
+    await markOfflineVaultSynced();
+    console.warn('Cleared a stale pending-sync marker after verifying there were no unsynced local changes.');
+    return true;
+  }
+  return false;
+}
 async function flushPendingAppSync(){
   if(!hasPendingAppSync() || !navigator.onLine || !supabaseClient || !currentSession || !currentRole)return false;
   try{
-    if(currentRole==='admin'){
-      await syncDatabase();
-    }else if(currentRole==='assistant'){
-      if(!assistantBaseline){
-        loadPersistedSyncBaselines();
-      }
+    if(await clearStalePendingSyncIfSafe())return true;
+    if(currentRole==='assistant'){
+      loadPersistedSyncBaselines();
       if(!assistantBaseline)throw new Error('التعديلات المحلية للمساعد محفوظة، لكن نسخة المقارنة السابقة غير متاحة. أوقفنا المزامنة لتجنب الكتابة فوق بيانات السحابة.');
-      await syncAssistantChanges();
-    }else return false;
-    await syncVocabLessons();
+    }else if(currentRole!=='admin')return false;
+    // Includes token refresh + one retry on an expired session.
+    await syncCloudChangesWithAuthRetry();
     clearAppSyncPending();
     await markOfflineVaultSynced();
     persistSyncBaselines();
+    lastPendingSyncError=null;
     setCloudStatus('تمت مزامنة التعديلات المحفوظة محلياً');
     return true;
   }catch(err){
+    lastPendingSyncError=err;
     console.error('Pending application sync remains queued:',err);
     setCloudStatus('التعديلات محفوظة على الجهاز - المزامنة ستُعاد تلقائياً');
     return false;
   }
+}
+function enterWithPendingLocalData(){
+  // Role was already verified against the cloud. Keep the local database and
+  // the pending marker exactly as they are: no cloud load may overwrite them.
+  loadPersistedSyncBaselines();
+  studentAccountStatusLoaded=false;
+  studentAccountIds=new Set();
+  applyRoleUI();hideGate();updateBiometricButton();renderAll();restoreStaffPage();
+  const detail=String(lastPendingSyncError?.message||lastPendingSyncError||'تعذر الاتصال بالسحابة');
+  setCloudStatus('داخل بالبيانات المحفوظة على الجهاز - المزامنة معلّقة');
+  if(!pendingLocalAlertShown){pendingLocalAlertShown=true;alert('دخلت بالبيانات المحفوظة على هذا الجهاز، ولم نمسح أو نستبدل أي حاجة.\n\nالمزامنة لسه ما كملتش، والسبب:\n'+detail+'\n\nما تمسحش بيانات الموقع من المتصفح. نزّل نسخة احتياطية من قسم النسخ الاحتياطي، وبعدين دوس «💾 حفظ الآن» لإعادة المزامنة.');}
 }
 async function enterCloudApp(){
   try{
@@ -5307,12 +5366,14 @@ async function enterCloudApp(){
     // Flush pending local edits BEFORE loading cloud rows, otherwise a cloud read
     // could replace the only copy of work created while the device was offline.
     if(hasPendingAppSync()){
-      if(currentRole==='assistant'){
-        loadPersistedSyncBaselines();
-      }
+      loadPersistedSyncBaselines();
       const flushed=await flushPendingAppSync();
       if(!flushed && hasPendingAppSync()){
-        throw new Error('توجد تعديلات محفوظة محلياً لم تكتمل مزامنتها. احتفظنا بها ولم نحمّل نسخة السحابة حتى لا تضيع. أعد الاتصال بالإنترنت ثم حاول مرة أخرى.');
+        // Never lock a verified staff member out over a stuck sync, and never
+        // load cloud rows over unsynced local work. Enter with local data,
+        // keep the pending marker, and let "حفظ الآن" retry the sync.
+        enterWithPendingLocalData();
+        return;
       }
     }
     await loadDatabase();
