@@ -2521,10 +2521,10 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
     <label>الوحدة<input id="vocabUnit" placeholder="مثلاً: Unit 1 - My family"></label>
     <label>اسم الدرس<input id="vocabTitle" placeholder="Lesson 3 - At the market"></label>
     <label>المجموعة المستهدفة<select id="vocabGroup"><option value="">كل المجموعات (محلياً)</option></select></label>
-    <label>ملف الدرس PDF أو صور<input id="vocabFiles" type="file" accept="application/pdf,image/*" multiple></label>
+    <label>ملف الدرس TXT أو PDF أو صور<input id="vocabFiles" type="file" accept=".txt,text/plain,application/pdf,image/*" multiple></label>
   </div>
   <div class="toolbar"><button type="button" onclick="extractVocabFiles()">📥 استخراج الكلمات من الملفات</button><button type="button" class="secondary" onclick="addVocabRow()">+ إضافة كلمة يدوياً</button></div>
-  <p id="vocabImportStatus" class="hint" aria-live="polite">يدعم ملفات PDF والصور. بعد الاستخراج راجع النص لأن جودة الصور أو وضوح الطباعة قد يؤثران على القراءة.</p>
+  <p id="vocabImportStatus" class="hint" aria-live="polite">يدعم ملف كلمات TXT جاهز (كل سطر: Word - المعنى) وملفات PDF والصور. بعد الاستخراج راجع الكلمات قبل الحفظ.</p>
   <div class="toolbar" style="justify-content:flex-start;margin:10px 0;padding:10px;background:#f7f5ff;border:1px solid #e8e0ff;border-radius:10px">
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700">اختيار اللهجة
       <select id="vocabVoicePicker" onchange="setSelectedVocabVoice(this.value)" style="min-width:170px">
@@ -2535,8 +2535,8 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
     <button type="button" class="secondary" onclick="testVocabVoice()">🎧 تجربة الصوت المحدد</button>
     <span id="vocabVoiceStatus" class="hint" aria-live="polite">جارٍ تجهيز الصوت…</span><small class="hint" style="display:block">يُحفظ كل صوت بشكل مستقل بعد أول تشغيل على هذا الجهاز.</small>
   </div>
-  <label style="display:block;font-size:13px;color:var(--muted);margin:12px 0 7px">مراجعة الكلمات والمعاني — كل سطر: English | المعنى العربي</label>
-  <textarea id="vocabRawText" rows="9" style="width:100%;border:1px solid #e2d9ef;border-radius:12px;padding:12px;font:14px/1.9 Tahoma,Arial;resize:vertical" placeholder="apple | تفاحة&#10;market | سوق&#10;How much? | بكم؟"></textarea>
+  <label style="display:block;font-size:13px;color:var(--muted);margin:12px 0 7px">مراجعة الكلمات والمعاني — كل سطر: English - المعنى العربي</label>
+  <textarea id="vocabRawText" rows="9" style="width:100%;border:1px solid #e2d9ef;border-radius:12px;padding:12px;font:14px/1.9 Tahoma,Arial;resize:vertical" placeholder="Apple - تفاحة&#10;Market - سوق&#10;How much? - بكم؟"></textarea>
   <div class="toolbar" style="margin-top:12px"><button type="button" class="secondary" onclick="parseVocabText()">تحويل النص إلى قائمة كلمات</button><button type="button" class="green" onclick="saveVocabLesson()">💾 حفظ الدرس</button></div>
   <div id="vocabReview" class="table-wrap"></div>
   <p class="hint">تُحفظ دروس الكلمات في السحابة لتظهر للطلاب على أجهزتهم المختلفة بعد إعداد جدول vocab_lessons في Supabase.</p>
@@ -4338,10 +4338,9 @@ let vocabEditingId=null;
 let vocabActive={lessonId:null,index:0,mode:'learn',score:0,answered:0,cardRevealed:false};
 function parseVocabLines(text){
   return String(text||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-    let parts=line.split(/\s*[|;\t]\s*/);
-    if(parts.length<2) parts=line.split(/\s+[–—-]\s+/);
-    if(parts.length<2) return null;
-    const english=parts.shift().trim(),arabic=parts.join(' ').trim();
+    const m=line.match(/^(.+?)\s*(?:\||;|\t|\s[–—-]\s)\s*(.+)$/);
+    if(!m) return null;
+    const english=m[1].trim(),arabic=m[2].trim();
     return english&&arabic?{id:crypto.randomUUID(),english,arabic}:null;
   }).filter(Boolean);
 }
@@ -4349,7 +4348,7 @@ function parseVocabText(){
   vocabDraftWords=parseVocabLines($('vocabRawText').value);
   renderVocabReview();
   $('vocabImportStatus').textContent=`تم التعرف على ${vocabDraftWords.length} كلمة/تعبير. راجعها قبل الحفظ.`;
-  if(!vocabDraftWords.length) alert('لم أتعرف على كلمات. اكتب كل سطر بالشكل: English | المعنى العربي');
+  if(!vocabDraftWords.length) alert('لم أتعرف على كلمات. اكتب كل سطر بالشكل: English - المعنى العربي');
 }
 function addVocabRow(){vocabDraftWords.push({id:crypto.randomUUID(),english:'',arabic:''});renderVocabReview()}
 function renderVocabReview(){
@@ -4358,11 +4357,17 @@ function renderVocabReview(){
 function updateVocabWord(i,key,value){if(vocabDraftWords[i])vocabDraftWords[i][key]=value}
 function removeVocabWord(i){vocabDraftWords.splice(i,1);renderVocabReview()}
 async function extractVocabFiles(){
-  const files=[...($('vocabFiles').files||[])];if(!files.length)return alert('اختر ملف PDF أو صورة أولاً.');
+  const files=[...($('vocabFiles').files||[])];if(!files.length)return alert('اختر ملف كلمات TXT أو PDF أو صورة أولاً.');
   const status=$('vocabImportStatus');status.textContent='جاري قراءة الملفات…';let chunks=[];
   try{
     for(const file of files){
-      if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')){
+      if(file.type==='text/plain'||file.name.toLowerCase().endsWith('.txt')){
+        status.textContent=`جاري قراءة ملف الكلمات ${file.name}…`;
+        chunks.push(await file.text());
+        const unitMatch=file.name.match(/unit[-_ ]?(\d+)/i),lessonMatch=file.name.match(/lesson[-_ ]?(\d+)(?:[-_&](\d+))?/i);
+        if(unitMatch&&!$('vocabUnit').value.trim())$('vocabUnit').value='Unit '+unitMatch[1];
+        if(lessonMatch&&!$('vocabTitle').value.trim())$('vocabTitle').value='Lesson '+lessonMatch[1]+(lessonMatch[2]?'&'+lessonMatch[2]:'');
+      }else if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')){
         if(!window.pdfjsLib){await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
         const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
         for(let n=1;n<=pdf.numPages;n++){status.textContent=`قراءة PDF: صفحة ${n} من ${pdf.numPages}…`;const page=await pdf.getPage(n),content=await page.getTextContent();chunks.push(content.items.map(x=>x.str).join(' '));}
@@ -4373,8 +4378,8 @@ async function extractVocabFiles(){
         chunks.push(result.data.text||'');
       }else{status.textContent=`تم تجاهل الملف غير المدعوم: ${file.name}`;}
     }
-    $('vocabRawText').value=chunks.join('\n');parseVocabText();status.textContent+=(chunks.some(x=>x.trim())?' — راجع النص المستخرج وصحح أي أخطاء OCR.':' لم يتم العثور على نص واضح.');
-  }catch(err){console.error(err);status.textContent='تعذر استخراج النص: '+(err.message||err);alert('تعذر قراءة الملف. جرّب صورة أو PDF أوضح.');}
+    $('vocabRawText').value=chunks.join('\n');parseVocabText();status.textContent+=(chunks.some(x=>x.trim())?' — راجع الكلمات قبل الحفظ.':' لم يتم العثور على نص واضح.');
+  }catch(err){console.error(err);status.textContent='تعذر استخراج النص: '+(err.message||err);alert('تعذر قراءة الملف. جرّب ملف TXT أو صورة أو PDF أوضح.');}
 }
 function loadExternalScript(src){return new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){existing.addEventListener('load',resolve,{once:true});if(window.pdfjsLib||window.Tesseract)return resolve();existing.addEventListener('error',reject,{once:true});return;}const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error('فشل تحميل مكتبة قراءة الملفات'));document.head.appendChild(script);});}
 async function saveVocabLesson(){
