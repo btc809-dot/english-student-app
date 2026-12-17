@@ -3376,7 +3376,7 @@ function homeworkLessonTitle(unitName,lesson){
 function applyImportedHomework(data){
   if(!requireRole(['admin','assistant']))return false;
   let parsed=null;
-  if(data&&!Array.isArray(data)&&Array.isArray(data.lessons)){
+  if(data&&!Array.isArray(data)&&(Array.isArray(data.lessons)||Array.isArray(data.units))){
     const unitResult=normalizeImportedUnit(data);
     if(!unitResult||!unitResult.unit||!unitResult.lessons.length){alert('الملف ده مش ملف واجب صحيح، اختر ملف واجبات الوحدة اللي بعتهولك');return false}
     parsed={unit:unitResult.unit,lessons:unitResult.lessons,skipped:unitResult.skipped,totalQuestions:unitResult.totalQuestions};
@@ -3405,7 +3405,7 @@ function renderHomeworkImportReview(){
   const host=$('hwImportReview');if(!host)return;
   if(!pendingHomeworkImport){host.innerHTML='<p class="hint">لسه ما اخترتش ملف واجب.</p>';return}
   host.innerHTML='<h4 style="margin:8px 0" dir="auto">📚 '+esc(pendingHomeworkImport.unit)+'</h4>'
-    +pendingHomeworkImport.lessons.map(l=>'<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">'+(pendingHomeworkImport.single?esc(l.title):'📘 Lesson '+esc(l.label)+(l.part?' - '+esc(l.part):''))+'</b><p class="hint">'+l.questions.length+' شاشة · الدرجة النهائية '+esc(l.max)+' · '+esc(examQuestionTypesSummary(l.questions))+'</p></div>').join('');
+    +pendingHomeworkImport.lessons.map(l=>'<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">'+(pendingHomeworkImport.single?esc(l.title) : '📘 '+(l.unit?esc(l.unit)+' - ':'')+'Lesson '+esc(l.label)+(l.part?' - '+esc(l.part):''))+'</b><p class="hint">'+l.questions.length+' شاشة · الدرجة النهائية '+esc(l.max)+' · '+esc(examQuestionTypesSummary(l.questions))+'</p></div>').join('');
 }
 function updateHomeworkImportSummary(){
   const summary=$('hwImportSummary');if(!summary)return;
@@ -3420,7 +3420,7 @@ function publishImportedHomework(){
   const groupIds=[...(window.__examPickers?.homework?.selected||[])];
   if(!groupIds.length)return alert('اختر مجموعة واحدة على الأقل');
   const due=$('hwImportDue')?.value||'';
-  const titles=pendingHomeworkImport.lessons.map(l=>pendingHomeworkImport.single?l.title:homeworkLessonTitle(pendingHomeworkImport.unit,l));
+  const titles=pendingHomeworkImport.lessons.map(l=>pendingHomeworkImport.single?l.title:homeworkLessonTitle(l.unit||pendingHomeworkImport.unit,l));
   const duplicateGroups=groupIds.filter(gid=>(db.homework||[]).some(h=>String(h.groupId)===String(gid)&&titles.some(t=>String(h.title||'').startsWith(t))));
   if(duplicateGroups.length&&!confirm('الواجب ده منشور قبل كده لـ '+duplicateGroups.length+' من المجموعات المختارة. تنشر نسخة تانية؟'))return false;
   let created=0;
@@ -3638,7 +3638,7 @@ function renderPendingExamQuestions(){
       +'<p class="hint">الدروس بالترتيب زي ما الطالب هيشوفها جوه الوحدة. راجع كل درس، واحذف أي درس مش عاوزه قبل النشر.</p>'
       +pendingExamUnit.lessons.map((lesson,li)=>
         '<div class="panel" style="padding:12px;margin:12px 0;border:2px solid var(--line)">'
-        +'<h4 style="margin:0 0 4px" dir="auto">📘 Lesson '+esc(lesson.label)+(lesson.title&&lesson.title.toLowerCase()!==('lesson '+String(lesson.label).toLowerCase())?' — '+esc(lesson.title):'')+'</h4>'
+        +'<h4 style="margin:0 0 4px" dir="auto">📘 '+(lesson.unit?esc(lesson.unit)+' - ':'')+'Lesson '+esc(lesson.label)+(lesson.title&&lesson.title.toLowerCase()!==('lesson '+String(lesson.label).toLowerCase())?' — '+esc(lesson.title):'')+'</h4>'
         +'<p class="hint">'+lesson.questions.length+' سؤال · الدرجة النهائية '+esc(lesson.max)+' · '+esc(examQuestionTypesSummary(lesson.questions))+'</p>'
         +lesson.questions.map((q,i)=>pendingExamQuestionHtml(q,i,'')).join('')
         +'<button type="button" class="red" onclick="removePendingExamLesson('+li+')">🗑️ حذف الدرس ده من الوحدة</button>'
@@ -3710,6 +3710,7 @@ function normalizeImportedExamQuestions(data){
   return{questions,skipped,title:!Array.isArray(data)&&data?.title?String(data.title).trim():'',max:!Array.isArray(data)?Number(data?.max):NaN};
 }
 function normalizeImportedUnit(data){
+  if(data&&!Array.isArray(data)&&Array.isArray(data.units)){const parts=data.units.map(u=>normalizeImportedUnit(u)).filter(Boolean);const lessons=parts.flatMap(x=>x.lessons);return{unit:parts.map(x=>x.unit).join(' + '),lessons,skipped:parts.reduce((n,x)=>n+x.skipped,0),totalQuestions:lessons.reduce((n,l)=>n+l.questions.length,0)};}
   if(!data||Array.isArray(data)||!Array.isArray(data.lessons))return null;
   const unit=String(data.unit??data.title??'').trim();
   const lessons=[];let skipped=0;
@@ -3728,14 +3729,14 @@ function normalizeImportedUnit(data){
     const labelNum=label.match(/\d+/);
     const order=Number(item?.order)>0?Number(item.order):(labelNum?Number(labelNum[0]):idx+1);
     const part=String(item?.part??'').trim();
-    lessons.push({label,title,order,max,questions:result.questions,...(part?{part}:{})});
+    lessons.push({label,title,order,max,unit,questions:result.questions,...(part?{part}:{})});
   });
-  lessons.sort((a,b)=>a.order-b.order||lessonPartOrder(a.part)-lessonPartOrder(b.part)||String(a.label).localeCompare(String(b.label),'en',{numeric:true})||String(a.part||'').localeCompare(String(b.part||''),'ar'));
+  if(new Set(lessons.map(l=>l.unit)).size<=1)lessons.sort((a,b)=>a.order-b.order||lessonPartOrder(a.part)-lessonPartOrder(b.part)||String(a.label).localeCompare(String(b.label),'en',{numeric:true}));
   return{unit,lessons,skipped,totalQuestions:lessons.reduce((n,l)=>n+l.questions.length,0)};
 }
 function applyImportedExamQuestions(data){
   if(!requireRole(['admin']))return;
-  if(data&&!Array.isArray(data)&&Array.isArray(data.lessons)){
+  if(data&&!Array.isArray(data)&&(Array.isArray(data.lessons)||Array.isArray(data.units))){
     const unitResult=normalizeImportedUnit(data);
     if(!unitResult||!unitResult.unit)return alert('ملف الوحدة ناقص اسم الوحدة. اكتب اسم الوحدة في الملف وحاول تاني.');
     if(!unitResult.lessons.length)return alert('الملف ده مش ملف أسئلة صحيح، اختر ملف الوحدة أو الامتحان اللي بعتهولك');
@@ -3934,12 +3935,12 @@ function addExam(){
   if(pendingExamUnit&&pendingExamUnit.lessons.length){
     if(!title)return alert('اكتب اسم الوحدة');
     if(!groupIds.length)return alert('اختر مجموعة واحدة على الأقل من قائمة المجموعات');
-    const prefixes=[title+' - Lesson ',title+' - الدرس '];
+    const prefixes=[...new Set(pendingExamUnit.lessons.map(l=>l.unit||title))].flatMap(u=>[u+' - Lesson ',u+' - الدرس ']);
     const duplicateGroups=groupIds.filter(groupId=>(db.exams||[]).some(e=>String(e.groupId)===String(groupId)&&prefixes.some(prefix=>String(e.title).startsWith(prefix)))).length;
     if(duplicateGroups&&!confirm('الوحدة دي منشورة قبل كده لـ '+duplicateGroups+' من المجموعات المختارة، تنشر نسخة تانية من دروسها؟'))return;
-    const lessons=pendingExamUnit.lessons.slice().sort((a,b)=>a.order-b.order);
+    const lessons=pendingExamUnit.lessons.slice();
     lessons.forEach(lesson=>{
-      publishExamCopies(lessonExamTitle(title,lesson),lesson.max,lesson.questions,groupIds);
+      publishExamCopies(lessonExamTitle(lesson.unit||title,lesson),lesson.max,lesson.questions,groupIds);
     });
     const lessonCount=lessons.length;
     pendingExamUnit=null;
@@ -4356,12 +4357,12 @@ function parseVocabUnitText(text){
   for(const raw of String(text||'').split(/\r?\n/)){
     const line=raw.trim();if(!line)continue;
     const um=line.match(unitHead);
-    if(um&&!current){unit='Unit '+um[1]+(um[2]?' - '+um[2].trim():'');continue;}
+    if(um){unit='Unit '+um[1]+(um[2]?' - '+um[2].trim():'');current=null;continue;}
     const lm=line.match(lessonHead);
     if(lm){
       const title='Lesson '+lm[1]+(lm[2]?'&'+lm[2]:'')+(lm[3]?' - '+lm[3].trim():'');
-      current=lessons.find(l=>l.title.toLowerCase()===title.toLowerCase());
-      if(!current){current={title,words:[]};lessons.push(current);}
+      current=lessons.find(l=>l.unit===unit&&l.title.toLowerCase()===title.toLowerCase());
+      if(!current){current={unit,title,words:[]};lessons.push(current);}
       continue;
     }
     if(!current)continue; // كلمات قبل أول عنوان درس لا تنتمي لدرس محدد
@@ -4399,7 +4400,7 @@ function renderVocabReview(){
   const saveBtn=$('vocabSaveBtn');
   if(vocabDraftLessons&&vocabDraftLessons.length){
     if(saveBtn)saveBtn.textContent=`💾 حفظ كل الدروس (${vocabDraftLessons.length})`;
-    $('vocabReview').innerHTML=vocabDraftLessons.map((l,li)=>`<div style="padding:12px 14px;border-bottom:1px solid #edf2f6"><b>${esc(l.title)}</b> <span class="hint">— ${l.words.length} كلمة</span></div>`+vocabReviewTable(l.words,`updateVocabUnitWord.bind(null,${li})`,`removeVocabUnitWord.bind(null,${li})`)).join('');
+    $('vocabReview').innerHTML=vocabDraftLessons.map((l,li)=>`<div style="padding:12px 14px;border-bottom:1px solid #edf2f6"><b>${esc(l.unit?l.unit+' - ':'')}${esc(l.title)}</b> <span class="hint">— ${l.words.length} كلمة</span></div>`+vocabReviewTable(l.words,`updateVocabUnitWord.bind(null,${li})`,`removeVocabUnitWord.bind(null,${li})`)).join('');
     return;
   }
   if(saveBtn)saveBtn.textContent='💾 حفظ الدرس';
@@ -4443,16 +4444,16 @@ async function saveVocabLesson(){
   const unit=$('vocabUnit').value.trim()||vocabDraftUnit;const groupId=$('vocabGroup').value;
   // ملف وحدة واحد: كل درس يتحفظ لوحده في مكانه، بحفظة واحدة للمجموعة المختارة
   if(vocabDraftLessons&&vocabDraftLessons.length){
-    const drafts=vocabDraftLessons.map(l=>({title:l.title,words:cleanVocabWords(l.words)})).filter(l=>l.words.length);
+    const drafts=vocabDraftLessons.map(l=>({unit:l.unit||unit,title:l.title,words:cleanVocabWords(l.words)})).filter(l=>l.words.length);
     if(!unit)return alert('اكتب اسم الوحدة، مثلاً: Unit 1');
     if(!drafts.length)return alert('أضف كلمة واحدة على الأقل وتأكد من وجود معناها العربي.');
     const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
-    const existingOf=d=>(db.vocabLessons||[]).find(x=>norm(x.unit)===norm(unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
+    const existingOf=d=>(db.vocabLessons||[]).find(x=>norm(x.unit)===norm(d.unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
     const duplicates=drafts.filter(d=>existingOf(d));
     if(duplicates.length&&!confirm(`الدروس دي موجودة أصلاً في ${unit} لنفس المجموعة:\n${duplicates.map(d=>d.title).join('، ')}\n\nلو دوست موافق هتستبدل بكلمات الملف الجديد، ولو إلغاء مش هيتحفظ حاجة.`))return;
     for(const d of drafts){
       const old=existingOf(d);
-      const lesson={id:old?.id||crypto.randomUUID(),unit,title:d.title,groupId,words:d.words,createdAt:old?.createdAt||new Date().toISOString()};
+      const lesson={id:old?.id||crypto.randomUUID(),unit:d.unit,title:d.title,groupId,words:d.words,createdAt:old?.createdAt||new Date().toISOString()};
       db.vocabLessons=(db.vocabLessons||[]).filter(x=>x.id!==lesson.id);
       db.vocabLessons.push(lesson);
     }
@@ -5582,7 +5583,7 @@ function parseReadingUnitText(text){
     const unitMatch=line.match(/^Unit\s+(\d+[^:]*)$/i);
     const lessonMatch=line.match(/^Lesson\s+([\d&]+)$/i);
     const titleMatch=line.match(/^Title:\s*(.+)$/i);
-    if(unitMatch&&!current){unit='Unit '+unitMatch[1].trim();return;}
+    if(unitMatch){push();unit='Unit '+unitMatch[1].trim();lesson='';return;}
     if(lessonMatch){push();lesson=lessonMatch[1];return;}
     if(titleMatch){push();current={unit:unit+(lesson?' - Lesson '+lesson:''),title:titleMatch[1].trim(),lines:[]};return;}
     if(current)current.lines.push(raw.replace(/\s+$/,''));
