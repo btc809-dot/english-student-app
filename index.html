@@ -3075,6 +3075,14 @@ async function deleteRecord(type,id){
   if(!supabaseClient || !currentSession)return alert('يجب تسجيل الدخول إلى الحساب السحابي قبل الحذف.');
   try{
     if(type==='homework'){
+      // مفاتيح الإجابات مرتبطة بالأسئلة، احذفها أولًا حتى لا تمنع حذف الأسئلة.
+      const {data:questionRows,error:questionReadError}=await supabaseClient.from('homework_questions').select('id').in('homework_id',ids);
+      if(questionReadError)throw questionReadError;
+      const questionIds=(questionRows||[]).map(q=>q.id);
+      for(let i=0;i<questionIds.length;i+=500){
+        const {error:keyError}=await supabaseClient.from('homework_question_keys').delete().in('question_id',questionIds.slice(i,i+500));
+        if(keyError)throw keyError;
+      }
       for(const childTable of ['homework_submissions','homework_student_answers','homework_questions']){
         const {error:childError}=await supabaseClient.from(childTable).delete().in('homework_id',ids);
         if(childError)throw childError;
@@ -3329,7 +3337,11 @@ async function syncHomeworkQuestionsCloud(homework){
   if(readError)throw readError;
   const keep=new Set(questions.map(q=>q.id));
   const removed=(existing||[]).filter(q=>!keep.has(q.id)).map(q=>q.id);
-  if(removed.length){const {error}=await supabaseClient.from('homework_questions').delete().in('id',removed);if(error)throw error;}
+  if(removed.length){
+    const {error:keyError}=await supabaseClient.from('homework_question_keys').delete().in('question_id',removed);
+    if(keyError)throw keyError;
+    const {error}=await supabaseClient.from('homework_questions').delete().in('id',removed);if(error)throw error;
+  }
 }
 
 /* Interactive homework: full question payload encoded in question_text (HWQ2:), no schema change. */
@@ -3537,8 +3549,7 @@ function renderHomeworkManager(){
   const statHost=$('hwManagerStats');if(statHost)statHost.innerHTML=`<div class="hw-manager-stat"><small>إجمالي الواجبات</small><b>${stats.total}</b></div><div class="hw-manager-stat"><small>قيد المتابعة</small><b>${stats.open}</b></div><div class="hw-manager-stat"><small>انتهى موعدها</small><b>${stats.late}</b></div><div class="hw-manager-stat"><small>مكتملة التسليم</small><b>${stats.done}</b></div>`;
   const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
   const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
-  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')};}),h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'مجموعة غير محددة',total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;});
-}
+  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(db.groups.find(g=>g.id===h.groupId)?.name||'')};}),h=>{const group=db.groups.find(g=>g.id===h.groupId)?.name||'مجموعة غير محددة',total=db.students.filter(st=>st.groupId===h.groupId).length,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
 function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');h.title=title.trim();h.due=due.trim();h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
   if(!requireRole(['admin','assistant']))return;
@@ -3919,8 +3930,7 @@ function renderExamRows(){
   const visible=selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted;
   const count=$('examPublishedCount');
   if(count)count.textContent=visible.length+' امتحان منشور';
-  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order,sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`);
-}
+  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order,sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
 function showPublishToOtherGroups(examId){
   if(!requireRole(['admin','assistant']))return;
   const source=(db.exams||[]).find(e=>String(e.id)===String(examId));
@@ -4528,7 +4538,7 @@ function renderVocabulary(){
   }
   const selectedGroup=filter?.value||'';
   const lessons=selectedGroup?allLessons.filter(l=>String(l.groupId||'')===String(selectedGroup)):allLessons;
-  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order,sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`);
+  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order,sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
   renderVocabularyStats();
 }
 let vocabStatsRefreshInFlight=false;
@@ -5622,8 +5632,74 @@ function curriculumLessonsHtml(slot,cardHtml){
   (slot.lessons[i].length?slot.lessons[i].map(cardHtml).join(''):'<p class="cur-empty">لسه ما نزلش</p>')+'</div>'
  ).join('')+(slot.rest.length?`<div class="cur-lesson cur-lesson-rest">${slot.rest.map(cardHtml).join('')}</div>`:'');
 }
-function curriculumAdminHtml(entries,cardHtml){
- return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit cur-admin-unit${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
+function curriculumUnitDeleteBar(section,g){
+ if(!section||currentRole!=='admin'||!g.items.length)return '';
+ return `<div style="display:flex;justify-content:flex-end;padding:8px 4px 0"><button type="button" class="red" onclick="deleteWholeUnit('${section}','${g.key}')">🗑️ حذف الوحدة كلها</button></div>`;
+}
+function curriculumAdminHtml(entries,cardHtml,section){
+ return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit cur-admin-unit${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${curriculumUnitDeleteBar(section,g)}${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
+}
+// حذف وحدة كاملة: كل دروسها وكل نسخها في كل المجموعات، مهما كان فلتر المجموعة الحالي.
+function wholeUnitItems(section,slotKey){
+ const slotOf={
+  vocabulary:l=>curriculumSlotKey(l.unit,l.title),
+  reading:l=>curriculumSlotKey(l.unit,l.title),
+  homework:h=>{const parsed=parseHomeworkUnitTitle(h.title);return curriculumSlotKey(parsed?parsed.unit:'',h.title);},
+  exams:e=>{const parsed=parseExamUnitTitle(e.title);return curriculumSlotKey(parsed?parsed.unit:'',e.title);}
+ }[section];
+ const list={vocabulary:db.vocabLessons,reading:db.readingLessons,homework:db.homework,exams:db.exams}[section]||[];
+ return list.filter(x=>slotOf(x)===slotKey);
+}
+async function deleteWholeUnit(section,slotKey){
+ if(currentRole!=='admin')return alert('حذف الوحدة كلها متاح للمدير فقط.');
+ const items=wholeUnitItems(section,slotKey);
+ if(!items.length)return alert('الوحدة دي فاضية أصلًا.');
+ const sectionLabel={vocabulary:'الكلمات',reading:'القراءة',homework:'الواجب',exams:'الامتحانات'}[section];
+ const unitLabel=(CURRICULUM_SLOTS.find(x=>x.key===slotKey)||{label:'أخرى'}).label;
+ const distinct=new Set(items.map(x=>String(x.title||'').trim().toLowerCase())).size;
+ const groups=new Set(items.map(x=>String(x.groupId||''))).size;
+ if(!confirm(`حذف ${unitLabel} كلها من قسم ${sectionLabel} نهائيًا؟\n\nهيتحذف ${distinct} درس/موضوع، بإجمالي ${items.length} نسخة منشورة لـ ${groups} مجموعة، ومعاهم أسئلتهم وتسليمات الطلاب المرتبطة.\n\nلا يمكن التراجع عن هذا الإجراء.`))return;
+ if(!supabaseClient||!currentSession)return alert('يجب تسجيل الدخول إلى حساب المدير السحابي قبل الحذف.');
+ const ids=items.map(x=>x.id),idSet=new Set(ids);
+ const chunkDelete=async(table,column,values,selectId)=>{
+  let deleted=0;
+  for(let i=0;i<values.length;i+=500){
+   const chunk=values.slice(i,i+500);
+   let query=supabaseClient.from(table).delete().in(column,chunk);
+   if(selectId)query=query.select('id');
+   const {data,error}=await query;
+   if(error)throw error;
+   deleted+=(data||[]).length;
+  }
+  return deleted;
+ };
+ try{
+  if(section==='homework'){
+   const questionIds=[];
+   for(let i=0;i<ids.length;i+=500){
+    const {data,error}=await supabaseClient.from('homework_questions').select('id').in('homework_id',ids.slice(i,i+500));
+    if(error)throw error;
+    (data||[]).forEach(q=>questionIds.push(q.id));
+   }
+   await chunkDelete('homework_question_keys','question_id',questionIds,false);
+   await chunkDelete('homework_submissions','homework_id',ids,false);
+   await chunkDelete('homework_student_answers','homework_id',ids,false);
+   await chunkDelete('homework_questions','homework_id',ids,false);
+  }
+  if(section==='exams'){
+   await chunkDelete('exam_results','exam_id',ids,false);
+   await chunkDelete('exam_questions','exam_id',ids,false);
+  }
+  const table={vocabulary:'vocab_lessons',reading:'reading_lessons',homework:'homework',exams:'exams'}[section];
+  const deleted=await chunkDelete(table,'id',ids,true);
+  if(deleted!==ids.length)throw new Error('لم تحذف قاعدة البيانات كل النسخ ('+deleted+' من '+ids.length+'). شغّل ملف supabase-admin-delete-policies.sql في Supabase ثم حاول تاني.');
+  if(section==='vocabulary'){db.vocabLessons=db.vocabLessons.filter(x=>!idSet.has(x.id));db.vocabProgress=(db.vocabProgress||[]).filter(x=>!idSet.has(x.lessonId));purgeDeletedFromBaselines('vocabLessons',ids);}
+  if(section==='reading')db.readingLessons=db.readingLessons.filter(x=>!idSet.has(x.id));
+  if(section==='homework'){db.homework=db.homework.filter(x=>!idSet.has(x.id));purgeDeletedFromBaselines('homework',ids);}
+  if(section==='exams'){db.exams=db.exams.filter(x=>!idSet.has(x.id));db.examResults=(db.examResults||[]).filter(x=>!idSet.has(x.examId));purgeDeletedFromBaselines('exams',ids);}
+  persistLocalDatabase(true);renderAll();
+  alert('تم حذف '+unitLabel+' كلها من قسم '+sectionLabel+' ('+items.length+' نسخة).');
+ }catch(err){console.error('Whole unit delete failed:',err);alert('تعذر حذف الوحدة من Supabase، ولم يتم حذفها من التطبيق.\n'+(err.message||err));}
 }
 // ================= English Reading & Listening =================
 let readingEditingId=null;
@@ -5677,7 +5753,7 @@ function readingUnitInfo(l){
 function groupedReadingLessonsHtml(lessons,cardHtml,curriculum,admin){
   if(curriculum){
     const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
-    return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit${admin?' cur-admin-unit':''}${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
+    return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit${admin?' cur-admin-unit':''}${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${admin?curriculumUnitDeleteBar('reading',g):''}${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
   }
   const groups=new Map();
   lessons.forEach(l=>{const info=readingUnitInfo(l);if(!groups.has(info.key))groups.set(info.key,{...info,lessons:[]});const g=groups.get(info.key);if(info.title.length>g.title.length)g.title=info.title;g.lessons.push({l,order:info.order});});
