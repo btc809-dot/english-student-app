@@ -3399,9 +3399,10 @@ function homeworkQuestionAnswerLine(q){
 }
 function lessonPartOrder(part){
   const text=String(part||'').trim();
-  if(text==='قراءة')return 0;
-  if(text==='قواعد')return 1;
-  return text?2:0;
+  const order={'قراءة':0,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
+  const grammarPart=text.match(/^(قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*\((\d+)–\d+\))?$/);
+  if(grammarPart)return order[grammarPart[1]]+(grammarPart[2]?Number(grammarPart[2])/100:0);
+  return text in order?order[text]:(text?6:0);
 }
 function homeworkLessonTitle(unitName,lesson){
   const part=String(lesson?.part||'').trim();
