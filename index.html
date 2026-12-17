@@ -2521,10 +2521,10 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
     <label>الوحدة<input id="vocabUnit" placeholder="مثلاً: Unit 1 - My family"></label>
     <label>اسم الدرس<input id="vocabTitle" placeholder="Lesson 3 - At the market"></label>
     <label>المجموعة المستهدفة<select id="vocabGroup"><option value="">كل المجموعات (محلياً)</option></select></label>
-    <label>ملف الدرس TXT أو PDF أو صور<input id="vocabFiles" type="file" accept=".txt,text/plain,application/pdf,image/*" multiple></label>
+    <label>ملف الوحدة أو الدرس TXT أو PDF أو صور<input id="vocabFiles" type="file" accept=".txt,text/plain,application/pdf,image/*" multiple></label>
   </div>
   <div class="toolbar"><button type="button" onclick="extractVocabFiles()">📥 استخراج الكلمات من الملفات</button><button type="button" class="secondary" onclick="addVocabRow()">+ إضافة كلمة يدوياً</button></div>
-  <p id="vocabImportStatus" class="hint" aria-live="polite">يدعم ملف كلمات TXT جاهز (كل سطر: Word - المعنى) وملفات PDF والصور. بعد الاستخراج راجع الكلمات قبل الحفظ.</p>
+  <p id="vocabImportStatus" class="hint" aria-live="polite">يدعم ملف وحدة TXT واحد فيه عناوين الدروس (Unit 1 ثم Lesson 1 وLesson 2 وLesson 3 وLesson 5&amp;6، وكل سطر: Word - المعنى) فيتوزع كل درس في مكانه، ويدعم ملف درس واحد وPDF والصور. بعد الاستخراج راجع الكلمات قبل الحفظ.</p>
   <div class="toolbar" style="justify-content:flex-start;margin:10px 0;padding:10px;background:#f7f5ff;border:1px solid #e8e0ff;border-radius:10px">
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700">اختيار اللهجة
       <select id="vocabVoicePicker" onchange="setSelectedVocabVoice(this.value)" style="min-width:170px">
@@ -2537,7 +2537,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
   </div>
   <label style="display:block;font-size:13px;color:var(--muted);margin:12px 0 7px">مراجعة الكلمات والمعاني — كل سطر: English - المعنى العربي</label>
   <textarea id="vocabRawText" rows="9" style="width:100%;border:1px solid #e2d9ef;border-radius:12px;padding:12px;font:14px/1.9 Tahoma,Arial;resize:vertical" placeholder="Apple - تفاحة&#10;Market - سوق&#10;How much? - بكم؟"></textarea>
-  <div class="toolbar" style="margin-top:12px"><button type="button" class="secondary" onclick="parseVocabText()">تحويل النص إلى قائمة كلمات</button><button type="button" class="green" onclick="saveVocabLesson()">💾 حفظ الدرس</button></div>
+  <div class="toolbar" style="margin-top:12px"><button type="button" class="secondary" onclick="parseVocabText()">تحويل النص إلى قائمة كلمات</button><button type="button" class="green" id="vocabSaveBtn" onclick="saveVocabLesson()">💾 حفظ الدرس</button></div>
   <div id="vocabReview" class="table-wrap"></div>
   <p class="hint">تُحفظ دروس الكلمات في السحابة لتظهر للطلاب على أجهزتهم المختلفة بعد إعداد جدول vocab_lessons في Supabase.</p>
 </div>
@@ -4334,6 +4334,8 @@ if(page==='vocabulary')renderVocabulary();checkReminders();
 
 // ================= Vocabulary Lab =================
 let vocabDraftWords=[];
+let vocabDraftLessons=null; // [{title,words:[...]}] عند استيراد ملف وحدة واحد بدروسه
+let vocabDraftUnit='';
 let vocabEditingId=null;
 let vocabActive={lessonId:null,index:0,mode:'learn',score:0,answered:0,cardRevealed:false};
 function parseVocabLines(text){
@@ -4344,18 +4346,68 @@ function parseVocabLines(text){
     return english&&arabic?{id:crypto.randomUUID(),english,arabic}:null;
   }).filter(Boolean);
 }
+// ملف وحدة واحد: سطر Unit 1 ثم عنوان كل درس (Lesson 1 / Lesson 2 / Lesson 3 / Lesson 5&6)
+// وتحت كل عنوان كلماته. يرجع null لو مفيش عنوانين دروس على الأقل (ملف درس واحد عادي).
+function parseVocabUnitText(text){
+  const unitHead=/^(?:unit|الوحدة)\s*(\d+)\s*(?:[:：\-–—]\s*(.*))?$/i;
+  const lessonHead=/^(?:lesson|الدرس)\s*(\d+)\s*(?:[&+\/\-–—]|and|و)?\s*(\d+)?\s*(?:[:：\-–—]\s*(.*))?$/i;
+  let unit='',lessons=[],current=null;
+  for(const raw of String(text||'').split(/\r?\n/)){
+    const line=raw.trim();if(!line)continue;
+    const um=line.match(unitHead);
+    if(um&&!current){unit='Unit '+um[1]+(um[2]?' - '+um[2].trim():'');continue;}
+    const lm=line.match(lessonHead);
+    if(lm){
+      const title='Lesson '+lm[1]+(lm[2]?'&'+lm[2]:'')+(lm[3]?' - '+lm[3].trim():'');
+      current=lessons.find(l=>l.title.toLowerCase()===title.toLowerCase());
+      if(!current){current={title,words:[]};lessons.push(current);}
+      continue;
+    }
+    if(!current)continue; // كلمات قبل أول عنوان درس لا تنتمي لدرس محدد
+    current.words.push(...parseVocabLines(line));
+  }
+  lessons=lessons.filter(l=>l.words.length);
+  return lessons.length>=2?{unit,lessons}:null;
+}
 function parseVocabText(){
+  const parsed=parseVocabUnitText($('vocabRawText').value);
+  if(parsed){
+    vocabDraftLessons=parsed.lessons;vocabDraftUnit=parsed.unit;vocabDraftWords=[];vocabEditingId=null;
+    if(parsed.unit)$('vocabUnit').value=parsed.unit;
+    renderVocabReview();
+    const total=parsed.lessons.reduce((n,l)=>n+l.words.length,0);
+    $('vocabImportStatus').textContent=`تم التعرف على ${parsed.lessons.length} دروس و${total} كلمة: ${parsed.lessons.map(l=>`${l.title} (${l.words.length})`).join('، ')}. راجعها ثم احفظ، وكل درس هيروح مكانه.`;
+    return;
+  }
+  vocabDraftLessons=null;vocabDraftUnit='';
   vocabDraftWords=parseVocabLines($('vocabRawText').value);
   renderVocabReview();
   $('vocabImportStatus').textContent=`تم التعرف على ${vocabDraftWords.length} كلمة/تعبير. راجعها قبل الحفظ.`;
   if(!vocabDraftWords.length) alert('لم أتعرف على كلمات. اكتب كل سطر بالشكل: English - المعنى العربي');
 }
-function addVocabRow(){vocabDraftWords.push({id:crypto.randomUUID(),english:'',arabic:''});renderVocabReview()}
+function addVocabRow(){
+  const row={id:crypto.randomUUID(),english:'',arabic:''};
+  if(vocabDraftLessons&&vocabDraftLessons.length)vocabDraftLessons[vocabDraftLessons.length-1].words.push(row);
+  else vocabDraftWords.push(row);
+  renderVocabReview();
+}
+function vocabReviewTable(words,updateFn,removeFn){
+  return `<table><thead><tr><th>الكلمة الإنجليزية</th><th>المعنى العربي</th><th>حذف</th></tr></thead><tbody>${words.map((w,i)=>`<tr><td><input dir="ltr" value="${esc(w.english)}" aria-label="الكلمة الإنجليزية" onchange="${updateFn}(${i},'english',this.value)"></td><td><input value="${esc(w.arabic)}" aria-label="المعنى العربي" onchange="${updateFn}(${i},'arabic',this.value)"></td><td><button class="red word-delete" onclick="${removeFn}(${i})">×</button></td></tr>`).join('')}</tbody></table>`;
+}
 function renderVocabReview(){
-  $('vocabReview').innerHTML=vocabDraftWords.length?`<table><thead><tr><th>الكلمة الإنجليزية</th><th>المعنى العربي</th><th>حذف</th></tr></thead><tbody>${vocabDraftWords.map((w,i)=>`<tr><td><input dir="ltr" value="${esc(w.english)}" aria-label="الكلمة الإنجليزية" onchange="updateVocabWord(${i},'english',this.value)"></td><td><input value="${esc(w.arabic)}" aria-label="المعنى العربي" onchange="updateVocabWord(${i},'arabic',this.value)"></td><td><button class="red word-delete" onclick="removeVocabWord(${i})">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">لم يتم استخراج كلمات بعد. ارفع ملفاً أو أضف الكلمات يدوياً.</p>';
+  const saveBtn=$('vocabSaveBtn');
+  if(vocabDraftLessons&&vocabDraftLessons.length){
+    if(saveBtn)saveBtn.textContent=`💾 حفظ كل الدروس (${vocabDraftLessons.length})`;
+    $('vocabReview').innerHTML=vocabDraftLessons.map((l,li)=>`<div style="padding:12px 14px;border-bottom:1px solid #edf2f6"><b>${esc(l.title)}</b> <span class="hint">— ${l.words.length} كلمة</span></div>`+vocabReviewTable(l.words,`updateVocabUnitWord.bind(null,${li})`,`removeVocabUnitWord.bind(null,${li})`)).join('');
+    return;
+  }
+  if(saveBtn)saveBtn.textContent='💾 حفظ الدرس';
+  $('vocabReview').innerHTML=vocabDraftWords.length?vocabReviewTable(vocabDraftWords,'updateVocabWord','removeVocabWord'):'<p class="empty">لم يتم استخراج كلمات بعد. ارفع ملفاً أو أضف الكلمات يدوياً.</p>';
 }
 function updateVocabWord(i,key,value){if(vocabDraftWords[i])vocabDraftWords[i][key]=value}
 function removeVocabWord(i){vocabDraftWords.splice(i,1);renderVocabReview()}
+function updateVocabUnitWord(li,i,key,value){const w=vocabDraftLessons?.[li]?.words[i];if(w)w[key]=value}
+function removeVocabUnitWord(li,i){vocabDraftLessons?.[li]?.words.splice(i,1);renderVocabReview()}
 async function extractVocabFiles(){
   const files=[...($('vocabFiles').files||[])];if(!files.length)return alert('اختر ملف كلمات TXT أو PDF أو صورة أولاً.');
   const status=$('vocabImportStatus');status.textContent='جاري قراءة الملفات…';let chunks=[];
@@ -4382,10 +4434,35 @@ async function extractVocabFiles(){
   }catch(err){console.error(err);status.textContent='تعذر استخراج النص: '+(err.message||err);alert('تعذر قراءة الملف. جرّب ملف TXT أو صورة أو PDF أوضح.');}
 }
 function loadExternalScript(src){return new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){existing.addEventListener('load',resolve,{once:true});if(window.pdfjsLib||window.Tesseract)return resolve();existing.addEventListener('error',reject,{once:true});return;}const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error('فشل تحميل مكتبة قراءة الملفات'));document.head.appendChild(script);});}
+function cleanVocabWords(words){
+  return (words||[]).map(w=>({id:w.id||crypto.randomUUID(),english:String(w.english||'').trim(),arabic:String(w.arabic||'').trim()})).filter(w=>w.english&&w.arabic);
+}
 async function saveVocabLesson(){
   if(!requireRole(['admin','assistant']))return;
-  const unit=$('vocabUnit').value.trim();const title=$('vocabTitle').value.trim();const groupId=$('vocabGroup').value;
-  const words=vocabDraftWords.map(w=>({id:w.id||crypto.randomUUID(),english:w.english.trim(),arabic:w.arabic.trim()})).filter(w=>w.english&&w.arabic);
+  const unit=$('vocabUnit').value.trim()||vocabDraftUnit;const groupId=$('vocabGroup').value;
+  // ملف وحدة واحد: كل درس يتحفظ لوحده في مكانه، بحفظة واحدة للمجموعة المختارة
+  if(vocabDraftLessons&&vocabDraftLessons.length){
+    const drafts=vocabDraftLessons.map(l=>({title:l.title,words:cleanVocabWords(l.words)})).filter(l=>l.words.length);
+    if(!unit)return alert('اكتب اسم الوحدة، مثلاً: Unit 1');
+    if(!drafts.length)return alert('أضف كلمة واحدة على الأقل وتأكد من وجود معناها العربي.');
+    const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+    const existingOf=d=>(db.vocabLessons||[]).find(x=>norm(x.unit)===norm(unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
+    const duplicates=drafts.filter(d=>existingOf(d));
+    if(duplicates.length&&!confirm(`الدروس دي موجودة أصلاً في ${unit} لنفس المجموعة:\n${duplicates.map(d=>d.title).join('، ')}\n\nلو دوست موافق هتستبدل بكلمات الملف الجديد، ولو إلغاء مش هيتحفظ حاجة.`))return;
+    for(const d of drafts){
+      const old=existingOf(d);
+      const lesson={id:old?.id||crypto.randomUUID(),unit,title:d.title,groupId,words:d.words,createdAt:old?.createdAt||new Date().toISOString()};
+      db.vocabLessons=(db.vocabLessons||[]).filter(x=>x.id!==lesson.id);
+      db.vocabLessons.push(lesson);
+    }
+    const total=drafts.reduce((n,l)=>n+l.words.length,0);
+    vocabDraftLessons=null;vocabDraftUnit='';vocabEditingId=null;
+    $('vocabUnit').value='';$('vocabTitle').value='';$('vocabRawText').value='';$('vocabFiles').value='';vocabDraftWords=[];renderVocabReview();await save();
+    $('vocabImportStatus').textContent=`تم حفظ ${drafts.length} دروس (${total} كلمة) في ${unit}، كل درس في مكانه: ${drafts.map(l=>`${l.title} (${l.words.length})`).join('، ')}.`;
+    return;
+  }
+  const title=$('vocabTitle').value.trim();
+  const words=cleanVocabWords(vocabDraftWords);
   if(!title)return alert('اكتب اسم الدرس.');if(!words.length)return alert('أضف كلمة واحدة على الأقل وتأكد من وجود معناها العربي.');
   const lessonId=vocabEditingId||crypto.randomUUID();
   const oldLesson=db.vocabLessons.find(x=>x.id===lessonId);
@@ -4472,7 +4549,7 @@ function renderVocabularyStats(){
   const lessonActivity=lessons.map(l=>({title:l.title,count:sessions.filter(x=>x.lessonId===l.id).length,words:(l.words||[]).length})).sort((a,b)=>b.count-a.count).slice(0,5);
   activityHost.innerHTML=`<div class="vocab-manager-activity-grid"><section><h3>🏅 أكثر الطلاب تفاعلاً</h3>${ranking.length?`<div class="vocab-manager-table">${ranking.map((x,i)=>`<div class="vocab-manager-row"><b>${i+1}. ${esc(x.name)}</b><span>${esc(x.group)}</span><span>${x.count} اختبار · ${x.reviewed} كلمة</span><strong>${x.count?x.avg+'%':'—'}</strong></div>`).join('')}</div>`:'<p class="hint">لا يوجد نشاط طلابي مسجل حتى الآن.</p>'}</section><section><h3>📈 نشاط الدروس</h3>${lessonActivity.length?`<div class="vocab-manager-table">${lessonActivity.map(x=>`<div class="vocab-manager-row"><b>${esc(x.title)}</b><span>${x.words} كلمة</span><strong>${x.count} محاولة</strong></div>`).join('')}</div>`:'<p class="hint">أضف أول درس لتظهر إحصائياته هنا.</p>'}</section></div><p class="hint">عدد الكلمات التي راجعها الطلاب: ${attemptedWords.toLocaleString('ar-EG')} سجل متابعة. الإحصائيات مبنية على البيانات المتاحة على هذا الجهاز بعد آخر مزامنة.</p>`;
 }
-function editVocabLesson(id){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;vocabEditingId=id;$('vocabUnit').value=l.unit||'';$('vocabTitle').value=l.title;$('vocabGroup').value=l.groupId||'';vocabDraftWords=(l.words||[]).map(w=>({...w}));$('vocabRawText').value=vocabDraftWords.map(w=>w.english+' | '+w.arabic).join('\n');renderVocabReview();$('vocabTitle').focus();}
+function editVocabLesson(id){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;vocabDraftLessons=null;vocabDraftUnit='';vocabEditingId=id;$('vocabUnit').value=l.unit||'';$('vocabTitle').value=l.title;$('vocabGroup').value=l.groupId||'';vocabDraftWords=(l.words||[]).map(w=>({...w}));$('vocabRawText').value=vocabDraftWords.map(w=>w.english+' | '+w.arabic).join('\n');renderVocabReview();$('vocabTitle').focus();}
 async function deleteVocabLesson(id,silent=false){const l=db.vocabLessons.find(x=>x.id===id);if(!l)return;if(!silent&&!confirm(`حذف درس "${l.title}"؟`))return;db.vocabLessons=db.vocabLessons.filter(x=>x.id!==id);db.vocabProgress=(db.vocabProgress||[]).filter(x=>x.lessonId!==id);if(!silent){await save();if(supabaseClient&&currentSession&&['admin','assistant'].includes(currentRole)){const {error}=await supabaseClient.from('vocab_lessons').delete().eq('id',id);if(error){console.error('Cloud vocabulary delete failed:',error);alert('تم الحذف من هذا الجهاز، لكن تعذر حذف الدرس من السحابة: '+error.message);}}}else renderVocabulary();}
 // Azure Neural TTS (en-US-JennyNeural) shared by vocabulary and reading, with IndexedDB audio caching.
 let vocabFallbackAudio=null, vocabAudioObjectUrl=null, vocabPlaybackToken=0, vocabPlaybackResolve=null;
