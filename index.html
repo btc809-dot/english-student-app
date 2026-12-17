@@ -2444,17 +2444,18 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div id="reading" class="page hidden">
   <div class="panel reading-manager-panel">
     <div id="readingAdminForm">
-    <div class="toolbar"><div><h2>📖 English Reading & Listening</h2><p class="hint">أضف موضوعات القراءة يدويًا أو استخرجها من ملفات PDF وWord (DOCX)، ثم راجع النص قبل نشره.</p></div></div>
+    <div class="toolbar"><div><h2>📖 English Reading & Listening</h2><p class="hint">أضف موضوعات القراءة يدويًا، أو استورد ملف وحدة TXT واحدًا وكل موضوع يروح درسه، أو استخرجها من PDF وWord (DOCX)، ثم راجع النص قبل نشره.</p></div></div>
     <div class="formgrid">
       <label>الوحدة / الدرس<input id="readingUnit" placeholder="Unit 2 - Lesson 1"></label>
       <label>عنوان موضوع القراءة<input id="readingTitle" placeholder="A visit to the museum"></label>
       <label>المجموعة المستهدفة<select id="readingGroup"><option value="">كل المجموعات</option></select></label>
-      <label>استيراد من PDF أو Word<input id="readingFile" type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      <label>استيراد ملف وحدة TXT أو PDF أو Word<input id="readingFile" type="file" accept=".txt,text/plain,application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
     </div>
     <div class="toolbar"><button type="button" class="secondary" onclick="extractReadingFile()">📥 استخراج النص من الملف</button><span id="readingImportStatus" class="hint" aria-live="polite">يمكنك أيضًا كتابة النص مباشرة في المربع التالي.</span></div>
     <label style="display:block;margin:12px 0 7px">نص القراءة باللغة الإنجليزية</label>
     <textarea id="readingContent" rows="12" dir="ltr" lang="en" style="width:100%;border:1px solid #d8e4de;border-radius:12px;padding:14px;font:16px/2 Arial,sans-serif;text-align:left;resize:vertical" placeholder="Write or paste the reading passage here..."></textarea>
-    <div class="toolbar" style="margin-top:12px"><button type="button" class="green" onclick="saveReadingLesson()">💾 حفظ ونشر الموضوع</button><button type="button" class="secondary" onclick="clearReadingForm()">تفريغ الحقول</button></div>
+    <div id="readingImportPreview"></div>
+    <div class="toolbar" style="margin-top:12px"><button type="button" class="green" id="readingSaveBtn" onclick="saveReadingLesson()">💾 حفظ ونشر الموضوع</button><button type="button" class="secondary" onclick="clearReadingForm()">تفريغ الحقول</button></div>
     <p class="hint">بعد الحفظ، يظهر الموضوع للطلاب المحددين. يتم تقسيم النص تلقائيًا إلى جمل ليسهل الاستماع لكل جملة أو للموضوع كاملًا.</p>
     </div>
   </div>
@@ -5572,6 +5573,29 @@ let readingQueue=[];
 let readingQueuePosition=0;
 let readingVoiceList=[];
 let readingPlaybackToken=0;
+let readingDraftTopics=null;
+function parseReadingUnitText(text){
+  const topics=[];let unit='',lesson='',current=null;
+  const push=()=>{if(current){current.content=current.lines.join('\n').replace(/\n{3,}/g,'\n\n').trim();delete current.lines;if(current.title&&splitReadingSentences(current.content).length)topics.push(current);}current=null;};
+  String(text||'').replace(/\r/g,'').split('\n').forEach(raw=>{
+    const line=raw.trim();
+    const unitMatch=line.match(/^Unit\s+(\d+[^:]*)$/i);
+    const lessonMatch=line.match(/^Lesson\s+([\d&]+)$/i);
+    const titleMatch=line.match(/^Title:\s*(.+)$/i);
+    if(unitMatch&&!current){unit='Unit '+unitMatch[1].trim();return;}
+    if(lessonMatch){push();lesson=lessonMatch[1];return;}
+    if(titleMatch){push();current={unit:unit+(lesson?' - Lesson '+lesson:''),title:titleMatch[1].trim(),lines:[]};return;}
+    if(current)current.lines.push(raw.replace(/\s+$/,''));
+  });
+  push();
+  return topics;
+}
+function renderReadingImportPreview(){
+  const host=$('readingImportPreview');if(!host)return;
+  if(!readingDraftTopics?.length){host.innerHTML='';const b=$('readingSaveBtn');if(b)b.textContent='💾 حفظ ونشر الموضوع';return;}
+  host.innerHTML='<h3>📚 موضوعات القراءة المستوردة ('+readingDraftTopics.length+')</h3>'+readingDraftTopics.map((t,i)=>`<div class="panel" style="padding:10px;margin:8px 0"><b dir="auto">${esc(t.unit)} — ${esc(t.title)}</b><div class="hint">${splitReadingSentences(t.content).length} جملة</div><textarea data-reading-draft="${i}" rows="6" dir="ltr" lang="en" style="width:100%;border:1px solid #d8e4de;border-radius:12px;padding:10px;font:15px/1.8 Arial,sans-serif;text-align:left;resize:vertical">${esc(t.content)}</textarea></div>`).join('');
+  const b=$('readingSaveBtn');if(b)b.textContent='💾 حفظ كل موضوعات القراءة ('+readingDraftTopics.length+')';
+}
 function splitReadingSentences(text){
   return String(text||'').replace(/\r/g,'\n').split(/\n+/).flatMap(p=>p.match(/[^.!?]+(?:[.!?]+["')\]]*)?|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(Boolean);
 }
@@ -5616,11 +5640,27 @@ function renderReadingManager(){
   const lessons=(db.readingLessons||[]).filter(l=>!selectedGroup||l.groupId===selectedGroup);
   host.innerHTML=groupedReadingLessonsHtml(lessons,l=>`<article class="reading-lesson-card"><h3>${esc(l.title)}</h3><div class="hint">${esc(l.unit||'بدون تحديد وحدة')} · ${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${splitReadingSentences(l.content).length} جملة</div><p dir="ltr" style="text-align:left;line-height:1.7">${esc((l.content||'').slice(0,220))}${(l.content||'').length>220?'…':''}</p>${currentRole==='admin'?`<div class="reading-manager-actions"><button type="button" onclick="openAdminReading('${l.id}')">🔊 استمع للنص</button><button type="button" class="secondary" onclick="editReadingLesson('${l.id}')">تعديل</button><button type="button" class="red" onclick="deleteReadingLesson('${l.id}')">حذف</button></div>`:''}</article>`,true,true);
 }
-function clearReadingForm(){readingEditingId=null;['readingUnit','readingTitle','readingContent','readingFile'].forEach(id=>{const el=$(id);if(el)el.value='';});if($('readingGroup'))$('readingGroup').value='';if($('readingImportStatus'))$('readingImportStatus').textContent='يمكنك كتابة الموضوع أو اختيار ملف PDF أو Word.';}
-function editReadingLesson(id){if(!requireRole(['admin']))return;const l=(db.readingLessons||[]).find(x=>x.id===id);if(!l)return;readingEditingId=id;$('readingUnit').value=l.unit||'';$('readingTitle').value=l.title||'';$('readingGroup').value=l.groupId||'';$('readingContent').value=l.content||'';$('readingImportStatus').textContent='أنت تعدل موضوعًا محفوظًا. راجع النص ثم اضغط حفظ ونشر الموضوع.';$('readingTitle').focus();document.querySelector('#nav button[data-page="reading"]')?.click();}
+function clearReadingForm(){readingEditingId=null;readingDraftTopics=null;renderReadingImportPreview();['readingUnit','readingTitle','readingContent','readingFile'].forEach(id=>{const el=$(id);if(el)el.value='';});if($('readingGroup'))$('readingGroup').value='';if($('readingImportStatus'))$('readingImportStatus').textContent='يمكنك كتابة الموضوع أو اختيار ملف وحدة TXT أو PDF أو Word.';}
+function editReadingLesson(id){if(!requireRole(['admin']))return;const l=(db.readingLessons||[]).find(x=>x.id===id);if(!l)return;readingDraftTopics=null;renderReadingImportPreview();readingEditingId=id;$('readingUnit').value=l.unit||'';$('readingTitle').value=l.title||'';$('readingGroup').value=l.groupId||'';$('readingContent').value=l.content||'';$('readingImportStatus').textContent='أنت تعدل موضوعًا محفوظًا. راجع النص ثم اضغط حفظ ونشر الموضوع.';$('readingTitle').focus();document.querySelector('#nav button[data-page="reading"]')?.click();}
 async function saveReadingLesson(){
   if(!requireRole(['admin']))return;
   if(!supabaseClient||!currentSession)return alert('يجب الاتصال بحساب المدير السحابي أولاً.');
+  if(readingDraftTopics?.length){
+    const groupId=$('readingGroup').value||null;
+    const topics=readingDraftTopics.map((t,i)=>({...t,content:(document.querySelector(`[data-reading-draft="${i}"]`)?.value||t.content).trim()}));
+    if(topics.some(t=>!t.title||splitReadingSentences(t.content).length===0))return alert('في موضوع قراءة ناقص عنوان أو نص، راجع القائمة قبل الحفظ.');
+    const existing=topics.map(t=>(db.readingLessons||[]).find(l=>l.title===t.title&&(l.unit||'')===(t.unit||'')&&(l.groupId||'')===(groupId||'')));
+    const dupCount=existing.filter(Boolean).length;
+    if(dupCount&&!confirm(dupCount+' موضوع من دول موجود أصلًا لنفس المجموعة. تستبدلهم بالنص الجديد؟'))return;
+    const rows=topics.map((t,i)=>({id:existing[i]?.id||crypto.randomUUID(),unit:t.unit||null,title:t.title,group_id:groupId,content:t.content,created_at:existing[i]?.createdAt||new Date().toISOString()}));
+    const {error}=await supabaseClient.from('reading_lessons').upsert(rows,{onConflict:'id'});
+    if(error){alert('تعذر حفظ موضوعات القراءة في السحابة: '+error.message);return;}
+    const ids=new Set(rows.map(r=>r.id));
+    db.readingLessons=[...rows.map(r=>({id:r.id,unit:r.unit||'',title:r.title,groupId:r.group_id||'',content:r.content,createdAt:r.created_at})),...(db.readingLessons||[]).filter(x=>!ids.has(x.id))];
+    try{persistLocalDatabase(true);}catch(e){console.warn(e);}
+    clearReadingForm();renderReadingManager();alert('تم حفظ ونشر '+rows.length+' موضوع قراءة، كل موضوع في درسه.');
+    return;
+  }
   const title=$('readingTitle').value.trim(),content=$('readingContent').value.trim(),unit=$('readingUnit').value.trim(),groupId=$('readingGroup').value||null;
   if(!title)return alert('اكتب عنوان موضوع القراءة.');
   if(splitReadingSentences(content).length===0)return alert('اكتب نص القراءة باللغة الإنجليزية أو استخرجه من ملف.');
@@ -5642,11 +5682,21 @@ async function deleteReadingLesson(id){
 }
 async function extractReadingFile(){
   if(!requireRole(['admin']))return;
-  const file=$('readingFile')?.files?.[0];if(!file)return alert('اختر ملف PDF أو Word بصيغة DOCX أولاً.');
+  const file=$('readingFile')?.files?.[0];if(!file)return alert('اختر ملف وحدة TXT أو PDF أو Word بصيغة DOCX أولاً.');
   const status=$('readingImportStatus');status.textContent='جاري استخراج النص من الملف…';
   try{
     let text='';const name=file.name.toLowerCase();
-    if(file.type==='application/pdf'||name.endsWith('.pdf')){
+    if(name.endsWith('.txt')||file.type==='text/plain'){
+      text=await file.text();
+      const topics=parseReadingUnitText(text);
+      if(topics.length){
+        readingDraftTopics=topics;renderReadingImportPreview();
+        $('readingUnit').value=topics[0].unit;$('readingTitle').value=topics[0].title;$('readingContent').value=topics[0].content;
+        status.textContent='تم استيراد '+topics.length+' موضوع قراءة متقسمين دروس. اختر المجموعة المستهدفة ثم دوس حفظ كل موضوعات القراءة.';
+        return;
+      }
+      readingDraftTopics=null;renderReadingImportPreview();
+    }else if(file.type==='application/pdf'||name.endsWith('.pdf')){
       if(!window.pdfjsLib){await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
       const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const pages=[];
       for(let n=1;n<=pdf.numPages;n++){
@@ -5666,7 +5716,7 @@ async function extractReadingFile(){
     }else if(name.endsWith('.docx')||file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'){
       if(!window.mammoth)await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js');
       const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});text=result.value||'';
-    }else throw new Error('الملف غير مدعوم. استخدم PDF أو Word بصيغة DOCX.');
+    }else throw new Error('الملف غير مدعوم. استخدم ملف وحدة TXT أو PDF أو Word بصيغة DOCX.');
     $('readingContent').value=text.trim();
     status.textContent=text.trim()?`تم استخراج النص (${splitReadingSentences(text).length} جملة). راجعه وصحح أي أخطاء قبل النشر.`:'لم يتم العثور على نص قابل للاستخراج. إذا كان PDF عبارة عن صور ممسوحة ضوئيًا، نحتاج إضافة OCR.';
   }catch(err){console.error(err);status.textContent='تعذر استخراج النص: '+(err.message||err);alert('تعذر استخراج النص. جرّب ملفًا آخر أو انسخ النص يدويًا.');}
