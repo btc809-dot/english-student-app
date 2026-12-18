@@ -3399,7 +3399,7 @@ function homeworkQuestionAnswerLine(q){
 }
 function lessonPartOrder(part){
   const text=String(part||'').trim();
-  const order={'قراءة':0,'Synonyms and Antonyms + Prefixes & Suffixes':1,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
+  const order={'Pop Quiz on Vocabulary':0,'Questions and Answers':1,'Critical Thinking':2,'قراءة':0,'Synonyms and Antonyms + Prefixes & Suffixes':1,'Synonyms and Antonyms':1,'Prefixes & Suffixes':2,'قواعد':3,'قواعد اختياري':3,'قواعد إعادة صياغة':4,'قواعد أكمل':5};
   const rangedPart=text.match(/^(قراءة|Synonyms and Antonyms \+ Prefixes & Suffixes|Synonyms and Antonyms|Prefixes & Suffixes|قواعد اختياري|قواعد إعادة صياغة|قواعد أكمل)(?:\s*(?:\((\d+)(?:–\d+)?\)|سؤال\s+(\d+)))?$/);
   if(rangedPart)return order[rangedPart[1]]+((rangedPart[2]||rangedPart[3])?Number(rangedPart[2]||rangedPart[3])/1000:0);
   return text in order?order[text]:(text?6:0);
@@ -3609,6 +3609,7 @@ function isEssayAnswerCorrect(q,value){
   if(!student||!modelNorm)return false;
   const studentWords=student.split(' ').filter(Boolean);
   const modelWords=modelNorm.split(' ').filter(Boolean);
+  if(student===modelNorm)return true;
   if(modelWords.length>12){
     // Long writing (paragraph/email): approve a full on-topic piece of writing on
     // any topic, whatever angle the student chose. Length is scaled to the model
@@ -3694,7 +3695,7 @@ function renderPendingExamQuestions(){
       +'<p class="hint">الدروس بالترتيب زي ما الطالب هيشوفها جوه الوحدة. راجع كل درس، واحذف أي درس مش عاوزه قبل النشر.</p>'
       +pendingExamUnit.lessons.map((lesson,li)=>
         '<div class="panel" style="padding:12px;margin:12px 0;border:2px solid var(--line)">'
-        +'<h4 style="margin:0 0 4px" dir="auto">📘 '+(lesson.unit?esc(lesson.unit)+' - ':'')+'Lesson '+esc(lesson.label)+(lesson.title&&lesson.title.toLowerCase()!==('lesson '+String(lesson.label).toLowerCase())?' — '+esc(lesson.title):'')+'</h4>'
+        +'<h4 style="margin:0 0 4px" dir="auto">📘 '+(lesson.unit?esc(lesson.unit)+' - ':'')+(String(lesson.label).startsWith('Chapter')?'':'Lesson ')+esc(lesson.label)+(lesson.title&&lesson.title.toLowerCase()!==('lesson '+String(lesson.label).toLowerCase())?' — '+esc(lesson.title):'')+'</h4>'
         +'<p class="hint">'+lesson.questions.length+' سؤال · الدرجة النهائية '+esc(lesson.max)+' · '+esc(examQuestionTypesSummary(lesson.questions))+'</p>'
         +lesson.questions.map((q,i)=>pendingExamQuestionHtml(q,i,'')).join('')
         +'<button type="button" class="red" onclick="removePendingExamLesson('+li+')">🗑️ حذف الدرس ده من الوحدة</button>'
@@ -4409,15 +4410,20 @@ function parseVocabLines(text){
 // وتحت كل عنوان كلماته. يرجع null لو مفيش عنوانين دروس على الأقل (ملف درس واحد عادي).
 function parseVocabUnitText(text){
   const unitHead=/^(?:unit|الوحدة)\s*(\d+)\s*(?:[:：\-–—]\s*(.*))?$/i;
+  const storyHead=/^(?:story|القصة)\s*(?:[:：\-–—]\s*(.*))?$/i;
   const lessonHead=/^(?:lesson|الدرس)\s*(\d+)\s*(?:[&+\/\-–—]|and|و)?\s*(\d+)?\s*(?:[:：\-–—]\s*(.*))?$/i;
+  const chapterHead=/^chapter\s*(\d+)\s*(?:[:：\-–—]\s*(.*))?$/i;
   let unit='',lessons=[],current=null;
   for(const raw of String(text||'').split(/\r?\n/)){
     const line=raw.trim();if(!line)continue;
     const um=line.match(unitHead);
     if(um){unit='Unit '+um[1]+(um[2]?' - '+um[2].trim():'');current=null;continue;}
-    const lm=line.match(lessonHead);
+    const sm=line.match(storyHead);
+    if(sm){unit='Story'+(sm[1]?' - '+sm[1].trim():'');current=null;continue;}
+    const cm=line.match(chapterHead);
+    const lm=cm||line.match(lessonHead);
     if(lm){
-      const title='Lesson '+lm[1]+(lm[2]?'&'+lm[2]:'')+(lm[3]?' - '+lm[3].trim():'');
+      const title=cm?('Chapter '+cm[1]+(cm[2]?' - '+cm[2].trim():'')):('Lesson '+lm[1]+(lm[2]?'&'+lm[2]:'')+(lm[3]?' - '+lm[3].trim():''));
       current=lessons.find(l=>l.unit===unit&&l.title.toLowerCase()===title.toLowerCase());
       if(!current){current={unit,title,words:[]};lessons.push(current);}
       continue;
@@ -5801,11 +5807,15 @@ function parseReadingUnitText(text){
   String(text||'').replace(/\r/g,'').split('\n').forEach(raw=>{
     const line=raw.trim();
     const unitMatch=line.match(/^Unit\s+(\d+[^:]*)$/i);
+    const storyMatch=line.match(/^(?:Story|القصة)\s*(?:[:：\-–—]\s*(.+))?$/i);
     const lessonMatch=line.match(/^Lesson\s+([\d&]+)$/i);
+    const chapterMatch=line.match(/^Chapter\s+(\d+)\s*(?:[:：\-–—]\s*(.+))?$/i);
     const titleMatch=line.match(/^Title:\s*(.+)$/i);
     if(unitMatch){push();unit='Unit '+unitMatch[1].trim();lesson='';return;}
+    if(storyMatch){push();unit='Story'+(storyMatch[1]?' - '+storyMatch[1].trim():'');lesson='';return;}
     if(lessonMatch){push();lesson=lessonMatch[1];return;}
-    if(titleMatch){push();current={unit:unit+(lesson?' - Lesson '+lesson:''),title:titleMatch[1].trim(),lines:[]};return;}
+    if(chapterMatch){push();lesson='Chapter '+chapterMatch[1];return;}
+    if(titleMatch){push();current={unit:unit+(lesson?(lesson.startsWith('Chapter')?' - '+lesson:' - Lesson '+lesson):''),title:titleMatch[1].trim(),lines:[]};return;}
     if(current)current.lines.push(raw.replace(/\s+$/,''));
   });
   push();
@@ -6147,7 +6157,8 @@ function studentVocabUnitInfo(l){
  let order=99;const t=norm(l.title);
  if(/1\s*[&+]\s*2|1\s*و\s*2|الأول\s*والثاني/.test(t))order=0;
  else if(/5\s*[&+]\s*6|5\s*و\s*6|الخامس\s*والسادس/.test(t))order=2;
- else{const lm=t.match(/lesson\s*(\d+)|الدرس\s*(\d+)/i);if(lm){const n=Number(lm[1]||lm[2]);order=n===3?1:n;}}
+ else if(/story map/i.test(t))order=0;
+ else{const lm=t.match(/lesson\s*(\d+)|الدرس\s*(\d+)|chapter\s*(\d+)/i);if(lm){const n=Number(lm[1]||lm[2]||lm[3]);order=lm[3]?n:(n===3?1:n);}}
  if(num!==null)return{key:'u'+num,num,title:unitText||('Unit '+num),order};
  if(unitText)return{key:'t:'+unitText.toLowerCase(),num:null,title:unitText,order};
  return{key:'other',num:null,title:'دروس أخرى',order};
@@ -6512,7 +6523,7 @@ function studentHomeworkCardHtml(x,submissionMap,answeredIds){
   const status=corrected?'تم التصحيح':submitted?'تم التسليم':overdue?'متأخر — لم يُسلّم':'مطلوب';
   const badgeClass=corrected?'corrected':submitted?'submitted':overdue?'late':'pending';
   const parsed=parseHomeworkUnitTitle(x.title);
-  const heading=parsed?'📘 Lesson '+esc(parsed.lessonLabel)+(parsed.part?' - '+esc(parsed.part):'')+' — واجب':'📝 '+esc(x.title);
+  const heading=parsed?'📘 '+(String(parsed.lessonLabel).startsWith('Chapter')?'':'Lesson ')+esc(parsed.lessonLabel)+(parsed.part?' - '+esc(parsed.part):'')+' — واجب':'📝 '+esc(x.title);
   const formatDate=(date)=>{if(!date)return 'غير محدد';const parts=String(date).split('-').map(Number);return parts.length===3&&parts.every(Number.isFinite)?new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(new Date(parts[0],parts[1]-1,parts[2],12)):String(date)};
   return `<article class="student-homework-card"><div class="student-homework-card-top"><h3 dir="auto">${heading}</h3><span class="student-homework-badge ${badgeClass}">${corrected?'✓':submitted?'↑':overdue?'!':'•'} ${status}</span></div><div class="student-homework-meta"><span>📅 موعد التسليم: ${esc(formatDate(x.due_date))}</span>${x.page_number?`<span>📖 رقم الصفحة: ${esc(x.page_number)}</span>`:''}${x.due_date?`<span>🗓️ ${esc(new Intl.DateTimeFormat('ar-EG',{weekday:'long'}).format(new Date(x.due_date+'T12:00:00')))}</span>`:''}</div>
     ${x.page_image_path?`<div class="student-homework-images"><b>📷 صفحة الواجب من المدرس:</b><p><a href="#" onclick="openHomeworkFile('${esc(x.page_image_path)}');return false">عرض صورة صفحة الواجب</a></p></div>`:''}
@@ -6993,7 +7004,7 @@ function studentExamReviewHtml(exam,result,qs){
 function studentExamCardHtml(exam,questions,resultMap,lessonInfo){
   const qs=questions.filter(q=>q.examId===exam.id).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   const heading=lessonInfo
-    ? '📘 Lesson '+esc(lessonInfo.lessonLabel)+(lessonInfo.lessonName?' — '+esc(lessonInfo.lessonName):'')
+    ? '📘 '+(String(lessonInfo.lessonLabel).startsWith('Chapter')?'':'Lesson ')+esc(lessonInfo.lessonLabel)+(lessonInfo.lessonName?' — '+esc(lessonInfo.lessonName):'')
     : '📋 '+esc(exam.title);
   if(resultMap.has(exam.id)){
     clearStudentExamProgress(exam.id);
