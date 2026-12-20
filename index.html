@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mr-Ibrahim Almahdy</title>
+<script>if(new URLSearchParams(location.search).get('student')==='1'){document.documentElement.classList.add('student-only');document.title='دخول الطالب';}</script>
 <meta name="theme-color" content="#16865b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%236f4fd1%27/%3E%3Cpath d=%27M28 30h44v10H39v8h28v10H39v12h33v10H28z%27 fill=%27white%27/%3E%3C/svg%3E">
 <style>
@@ -22,6 +23,8 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:11px 9px
 .table-wrap{overflow:auto}.pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:12px;background:#eef2f7}.present{background:#e4f6ed;color:#13784e}.absent{background:#fdeaea;color:#b52e2e}.late{background:#fff4db;color:#996515}
 .formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.formgrid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
 .hidden{display:none!important}.hint{color:var(--muted);font-size:12px;line-height:1.8}.empty{text-align:center;color:var(--muted);padding:25px}
+html.student-only #loginModeRow,html.student-only #teacherLoginFields{display:none!important}
+html.student-only #studentLoginFields{display:block!important}
 .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:12px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:10px 0 25px}
 @media(max-width:800px){main{grid-template-columns:1fr;margin:14px auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav button{text-align:center;padding:10px 4px;font-size:12px}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr 1fr}}
@@ -2197,9 +2200,9 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
       <button id="connectSupabase" type="button">حفظ إعدادات الاتصال والمتابعة</button>
       <p class="hint">استخدم Publishable Key فقط. لا تضع Secret key أو service_role key في هذا الملف.</p>
     </div>
-    <div class="login-intro"><h2>مرحبًا بك في T3alm</h2><p>اختر طريقة الدخول المناسبة لك</p></div>
+    <div class="login-intro"><h2 id="loginIntroTitle">مرحبًا بك في T3alm</h2><p id="loginIntroSubtitle">اختر طريقة الدخول المناسبة لك</p></div>
     <div id="cloudLogin">
-      <div style="display:flex;gap:8px;margin:0 0 16px">
+      <div id="loginModeRow" style="display:flex;gap:8px;margin:0 0 16px">
         <button id="teacherLoginMode" type="button" class="secondary" style="flex:1">دخول المدرس</button>
         <button id="studentLoginMode" type="button" class="secondary" style="flex:1">دخول الطالب</button>
       </div>
@@ -5117,14 +5120,21 @@ try {
   const checkbox=document.getElementById(id);
   checkbox?.addEventListener('change',()=>applyRememberLoginChoice(checkbox.checked));
 });
-let loginMode = 'teacher';
+const studentOnlyGate = document.documentElement.classList.contains('student-only');
+let loginMode = studentOnlyGate ? 'student' : 'teacher';
 function setLoginMode(mode){
+  if(studentOnlyGate) mode = 'student';
   loginMode = mode;
   $('teacherLoginFields').classList.toggle('hidden', mode !== 'teacher');
   $('studentLoginFields').classList.toggle('hidden', mode !== 'student');
   $('teacherLoginMode').classList.toggle('green', mode === 'teacher');
   $('studentLoginMode').classList.toggle('green', mode === 'student');
   showCloudMessage('');
+}
+if(studentOnlyGate){
+  $('loginIntroTitle').textContent = 'دخول الطالب';
+  $('loginIntroSubtitle').textContent = 'أدخل رقم هاتفك وكلمة المرور';
+  setLoginMode('student');
 }
 
 // Password visibility and Enter-to-login behavior for both login modes
