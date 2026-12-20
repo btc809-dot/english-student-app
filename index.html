@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:11px 9px
 .table-wrap{overflow:auto}.pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:12px;background:#eef2f7}.present{background:#e4f6ed;color:#13784e}.absent{background:#fdeaea;color:#b52e2e}.late{background:#fff4db;color:#996515}
 .formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.formgrid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
 .hidden{display:none!important}.hint{color:var(--muted);font-size:12px;line-height:1.8}.empty{text-align:center;color:var(--muted);padding:25px}
-html.student-only #loginModeRow,html.student-only #teacherLoginFields{display:none!important}
+html.student-only #loginModeRow,html.student-only #teacherLoginMode,html.student-only #teacherLoginFields{display:none!important;visibility:hidden!important;pointer-events:none!important}
 html.student-only #studentLoginFields{display:block!important}
 .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:12px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:10px 0 25px}
@@ -5125,13 +5125,17 @@ let loginMode = studentOnlyGate ? 'student' : 'teacher';
 function setLoginMode(mode){
   if(studentOnlyGate) mode = 'student';
   loginMode = mode;
-  $('teacherLoginFields').classList.toggle('hidden', mode !== 'teacher');
+  $('teacherLoginFields')?.classList.toggle('hidden', mode !== 'teacher');
   $('studentLoginFields').classList.toggle('hidden', mode !== 'student');
-  $('teacherLoginMode').classList.toggle('green', mode === 'teacher');
-  $('studentLoginMode').classList.toggle('green', mode === 'student');
+  $('teacherLoginMode')?.classList.toggle('green', mode === 'teacher');
+  $('studentLoginMode')?.classList.toggle('green', mode === 'student');
   showCloudMessage('');
 }
 if(studentOnlyGate){
+  // Student-only link: remove the teacher gate from the DOM entirely so no
+  // later stylesheet can resurrect it.
+  $('loginModeRow')?.remove();
+  $('teacherLoginFields')?.remove();
   $('loginIntroTitle').textContent = 'دخول الطالب';
   $('loginIntroSubtitle').textContent = 'أدخل رقم هاتفك وكلمة المرور';
   setLoginMode('student');
@@ -5148,15 +5152,15 @@ if(studentOnlyGate){
      button.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');
    });
  });
- $('loginPassword').addEventListener('keydown',event=>{
-   if(event.key==='Enter'){event.preventDefault();$('loginButton').click();}
+ $('loginPassword')?.addEventListener('keydown',event=>{
+   if(event.key==='Enter'){event.preventDefault();$('loginButton')?.click();}
  });
  $('studentPasswordLogin').addEventListener('keydown',event=>{
    if(event.key==='Enter'){event.preventDefault();$('studentLoginButton').click();}
  });
 
-$('teacherLoginMode').addEventListener('click',()=>setLoginMode('teacher'));
-$('studentLoginMode').addEventListener('click',()=>setLoginMode('student'));
+$('teacherLoginMode')?.addEventListener('click',()=>setLoginMode('teacher'));
+$('studentLoginMode')?.addEventListener('click',()=>setLoginMode('student'));
 $('studentLoginButton').addEventListener('click', async ()=>{
   const rawPhone = $('studentPhoneLogin').value.trim();
   const password = $('studentPasswordLogin').value;
@@ -5176,7 +5180,7 @@ $('studentLoginButton').addEventListener('click', async ()=>{
   finally{ $('studentLoginButton').disabled = false; }
 });
 
-$('loginButton').addEventListener('click', async ()=>{
+$('loginButton')?.addEventListener('click', async ()=>{
   const email = $('loginEmail').value.trim();
   const password = $('loginPassword').value;
   try {
