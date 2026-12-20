@@ -5161,13 +5161,36 @@ if(studentOnlyGate){
 
 $('teacherLoginMode')?.addEventListener('click',()=>setLoginMode('teacher'));
 $('studentLoginMode')?.addEventListener('click',()=>setLoginMode('student'));
+function normalizeStudentPhone(rawPhone){
+  // Accept Arabic-Indic (٠-٩) and Persian (۰-۹) digits, spaces and dashes.
+  let phone = String(rawPhone || '').trim()
+    .replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+    .replace(/[۰-۹]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    .replace(/[\s\-–—]/g, '');
+  if(phone.startsWith('+20')) phone = '0' + phone.slice(3);
+  else if(phone.startsWith('0020')) phone = '0' + phone.slice(4);
+  else if(phone.startsWith('20') && phone.length === 12) phone = '0' + phone.slice(2);
+  return phone;
+}
+function studentLoginErrorMessage(err){
+  const text = String(err?.message || err || '').toLowerCase();
+  if(!navigator.onLine || /failed to fetch|network|fetch|timeout|timed out|connection/.test(text))
+    return 'مشكلة في الاتصال بالإنترنت، اتأكد من النت وحاول تاني.';
+  if(/invalid login credentials|invalid credentials|invalid email or password/.test(text))
+    return 'رقم الهاتف أو كلمة المرور غلط، راجعهم وحاول تاني.';
+  return 'تعذر تسجيل الدخول دلوقتي، حاول تاني بعد شوية.';
+}
 $('studentLoginButton').addEventListener('click', async ()=>{
-  const rawPhone = $('studentPhoneLogin').value.trim();
+  const phone = normalizeStudentPhone($('studentPhoneLogin').value);
   const password = $('studentPasswordLogin').value;
-  let phone = rawPhone.replace(/\D/g,'');
-  if(phone.startsWith('20') && phone.length === 12) phone = '0' + phone.slice(2);
-  if(!/^01[0125]\d{8}$/.test(phone)){ showCloudMessage('أدخل رقم هاتف مصري صحيحًا مكوّنًا من 11 رقمًا.'); return; }
-  if(!password){ showCloudMessage('أدخل كلمة المرور.'); return; }
+  if(!phone){ showCloudMessage('أدخل رقم الهاتف.'); return; }
+  if(!/^01[0125]\d{8}$/.test(phone)){
+    showCloudMessage(/^\d+$/.test(phone) && phone.length < 11
+      ? 'رقم الهاتف ناقص، اكتبه كامل 11 رقم يبدأ بـ 01.'
+      : 'رقم الهاتف غير صحيح، راجعه واكتبه 11 رقم يبدأ بـ 01.');
+    return;
+  }
+  if(!password){ showCloudMessage('كلمة المرور فاضية، اكتب كلمة المرور.'); return; }
   const email = `student.${phone}@students.mr-ibrahim-almahdy.invalid`;
   $('studentLoginButton').disabled = true;
   showCloudMessage('جارٍ التحقق من بيانات الطالب...',true);
@@ -5175,8 +5198,15 @@ $('studentLoginButton').addEventListener('click', async ()=>{
     const {data,error} = await supabaseClient.auth.signInWithPassword({email,password});
     if(error) throw error;
     currentSession = data.session;
-    await enterCloudApp();
-  }catch(err){ showCloudMessage('تعذر تسجيل الدخول: تحقق من رقم الهاتف وكلمة المرور.'); }
+    try{
+      await enterCloudApp();
+    }catch(err){
+      const message = studentLoginErrorMessage(err);
+      showCloudMessage(message.startsWith('مشكلة في الاتصال')
+        ? message
+        : 'تعذر فتح حسابك دلوقتي، حاول تاني ولو استمرت كلم المستر.');
+    }
+  }catch(err){ showCloudMessage(studentLoginErrorMessage(err)); }
   finally{ $('studentLoginButton').disabled = false; }
 });
 
