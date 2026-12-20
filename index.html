@@ -25,6 +25,7 @@ table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:11px 9px
 .hidden{display:none!important}.hint{color:var(--muted);font-size:12px;line-height:1.8}.empty{text-align:center;color:var(--muted);padding:25px}
 html.student-only #teacherLoginMode,html.student-only #teacherLoginFields{display:none!important;visibility:hidden!important;pointer-events:none!important}
 html.student-only #studentLoginFields{display:block!important}
+html.student-only #studentLoginMode{grid-column:1/-1!important;justify-self:center!important;width:calc((100% - 12px)/2)!important}
 .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:12px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:10px 0 25px}
 @media(max-width:800px){main{grid-template-columns:1fr;margin:14px auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav button{text-align:center;padding:10px 4px;font-size:12px}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr 1fr}}
@@ -5133,9 +5134,8 @@ function setLoginMode(mode){
 }
 if(studentOnlyGate){
   // Student-only link: hide only the teacher button; the screen stays
-  // exactly as it was, with the student button in its place in the row.
+  // exactly as it was, with the student button centered in the row.
   $('teacherLoginMode')?.remove();
-  $('studentLoginMode').style.gridColumn = '2';
   $('loginIntroTitle').textContent = 'دخول الطالب';
   $('loginIntroSubtitle').textContent = 'أدخل رقم هاتفك وكلمة المرور';
   setLoginMode('student');
