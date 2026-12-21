@@ -3638,7 +3638,7 @@ function renderHomeworkManager(){
   all.forEach(h=>{const total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size;if(total>0&&submitted>=total)stats.done++;else if(h.due&&h.due<today)stats.late++;else stats.open++;});
   const statHost=$('hwManagerStats');if(statHost)statHost.innerHTML=`<div class="hw-manager-stat"><small>إجمالي الواجبات</small><b>${stats.total}</b></div><div class="hw-manager-stat"><small>قيد المتابعة</small><b>${stats.open}</b></div><div class="hw-manager-stat"><small>انتهى موعدها</small><b>${stats.late}</b></div><div class="hw-manager-stat"><small>مكتملة التسليم</small><b>${stats.done}</b></div>`;
   const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
-  const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
+  const filtered=dedupePublishedItems(all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse());
   host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part)+curriculumStoryPartBoost(parsed.unit),sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')};}),h=>{const group=groupNameById.get(h.groupId)||'مجموعة غير محددة',total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
 function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');const normalizedDue=due.trim()?normalizeDateForDb(due.trim()):'';if(due.trim()&&!normalizedDue)return alert('اكتب موعد التسليم بصيغة صحيحة مثل 2026-12-22 أو 22-12-2026');h.title=title.trim();h.due=normalizedDue;h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
@@ -4019,7 +4019,7 @@ function renderExamRows(){
     }
     return groupName(a).localeCompare(groupName(b),'ar');
   });
-  const visible=selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted;
+  const visible=dedupePublishedItems(selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted);
   const count=$('examPublishedCount');
   if(count)count.textContent=visible.length+' امتحان منشور';
   host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order+curriculumStoryPartBoost(parsed.unit),sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
@@ -4588,7 +4588,7 @@ async function saveVocabLesson(){
   const groupIds=selectedGroupIds('vocab');
   const groupName=id=>db.groups.find(g=>String(g.id)===String(id))?.name||'مجموعة';
   const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
-  const existingOf=(d,groupId,exceptId)=>(db.vocabLessons||[]).find(x=>x.id!==exceptId&&norm(x.unit)===norm(d.unit)&&norm(x.title)===norm(d.title)&&String(x.groupId||'')===String(groupId||''));
+  const existingOf=(d,groupId,exceptId)=>(db.vocabLessons||[]).find(x=>x.id!==exceptId&&canonicalPublishedKey(x)===canonicalPublishedKey({unit:d.unit,title:d.title,groupId}));
   // ملف وحدة/ترم واحد: كل درس يتحفظ نسخة لكل مجموعة مختارة، في مكانه بالوحدة والدرس
   if(vocabDraftLessons&&vocabDraftLessons.length){
     if(!groupIds.length)return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ. مش هيتحفظ حاجة من غير اختيار مجموعات.');
@@ -4647,7 +4647,7 @@ function renderVocabulary(){
     if(groups.some(g=>String(g.id)===String(selected)))filter.value=selected;
   }
   const selectedGroup=filter?.value||'';
-  const lessons=selectedGroup?allLessons.filter(l=>String(l.groupId||'')===String(selectedGroup)):allLessons;
+  const lessons=dedupePublishedItems(selectedGroup?allLessons.filter(l=>String(l.groupId||'')===String(selectedGroup)):allLessons);
   host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
   renderVocabularyStats();
 }
@@ -5777,6 +5777,57 @@ function curriculumStoryPartBoost(text){
 function curriculumSubtitle(raw){
  return String(raw||'').trim().replace(/^(?:unit\s*\d+|الوحدة\s*(?:\d+|الأولى|الاولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)|القصة|قصة|story)\s*[-–—:·]?\s*/i,'').trim();
 }
+// نسخ مكررة لنفس المحتوى بعنوان قديم وآخر جديد (مثل قصة من غير «الجزء الأول»
+// ومعها): نعرض نسخة واحدة بس لكل مجموعة/شابتر، من غير مسح أي بيانات من
+// قاعدة البيانات، فالتقدم والتسليمات القديمة تفضل محفوظة وقابلة للاسترجاع.
+function canonicalPublishedKey(item){
+ let text=curriculumNorm(String(item.unit||'')+' '+String(item.title||'')).toLowerCase();
+ text=text.replace(/الجزء\s+(الأول|الاول|الثاني|الثالث)/g,' ')
+  .replace(/\bpart\s*[123]\b/g,' ')
+  .replace(/\b[123]\s*prep\b/g,' ')
+  .replace(/القصة|قصة|\bstory\b/g,' ')
+  .replace(/[ً-ٰٟ]/g,' ')
+  .replace(/[^\p{L}\p{N}&+]+/gu,' ')
+  .replace(/\s+/g,' ').trim();
+ return String(item.groupId||item.group_id||'')+'|'+text;
+}
+function publishedContentSet(item){
+ const norm=v=>curriculumNorm(String(v||'')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\s+/g,' ').trim();
+ if(Array.isArray(item.words)&&item.words.length)return new Set(item.words.map(w=>norm(w.english)).filter(Boolean));
+ if(Array.isArray(item.questions)&&item.questions.length)return new Set(item.questions.map(q=>norm(q.q||q.text||q.question_text)).filter(Boolean));
+ if(item.content)return new Set(norm(item.content).split(' ').filter(w=>w.length>2));
+ return new Set();
+}
+function publishedContentSimilar(a,b){
+ const sa=publishedContentSet(a),sb=publishedContentSet(b);
+ if(!sa.size||!sb.size)return true;
+ let common=0;sa.forEach(x=>{if(sb.has(x))common++;});
+ return common/Math.min(sa.size,sb.size)>=0.8;
+}
+function publishedItemScore(item){
+ const text=String(item.unit||'')+' '+String(item.title||'');
+ let score=/الجزء\s+(الأول|الاول|الثاني|الثالث)|\bpart\s*[123]\b/i.test(text)?1000:0;
+ score+=publishedContentSet(item).size;
+ if(typeof db!=='undefined'&&db){
+  score+=(db.vocabProgress||[]).filter(x=>x.lessonId===item.id).length*100;
+  score+=(db.vocabWordProgress||[]).filter(x=>x.lessonId===item.id).length*10;
+  score+=(db.examResults||[]).filter(x=>x.examId===item.id).length*100;
+ }
+ score+=Array.isArray(item.done)?item.done.length*100:0;
+ const created=Date.parse(item.createdAt||item.created_at||'');
+ if(Number.isFinite(created))score+=created/1e13;
+ return score;
+}
+function dedupePublishedItems(items){
+ const kept=[];
+ (items||[]).forEach(item=>{
+  const key=canonicalPublishedKey(item);
+  const idx=kept.findIndex(x=>canonicalPublishedKey(x)===key&&publishedContentSimilar(x,item));
+  if(idx<0)kept.push(item);
+  else if(publishedItemScore(item)>publishedItemScore(kept[idx]))kept[idx]=item;
+ });
+ return kept;
+}
 function curriculumGroups(entries){
  const slots=CURRICULUM_SLOTS.map(x=>({...x,items:[],lessons:[[],[],[]],rest:[],subtitle:''}));
  const byKey=new Map(slots.map(x=>[x.key,x]));
@@ -5929,7 +5980,8 @@ function readingUnitInfo(l){
   const info=studentVocabUnitInfo({unit:unitHead,title:(unitRaw+' '+(l.title||''))});
   return info.key==='other'?{...info,title:'موضوعات أخرى'}:info;
 }
-function groupedReadingLessonsHtml(lessons,cardHtml,curriculum,admin){
+function groupedReadingLessonsHtml(rawLessons,cardHtml,curriculum,admin){
+  const lessons=dedupePublishedItems(rawLessons);
   if(curriculum){
     const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
     return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit${admin?' cur-admin-unit':''}${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${admin?curriculumUnitDeleteBar('reading',g):''}${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
@@ -5963,7 +6015,7 @@ async function saveReadingLesson(){
   if(!supabaseClient||!currentSession)return alert('يجب الاتصال بحساب المدير السحابي أولاً.');
   const groupIds=selectedGroupIds('reading');
   const groupName=id=>db.groups.find(g=>String(g.id)===String(id))?.name||'مجموعة';
-  const existingOf=(t,groupId,exceptId)=>(db.readingLessons||[]).find(l=>l.id!==exceptId&&l.title===t.title&&(l.unit||'')===(t.unit||'')&&String(l.groupId||'')===String(groupId||''));
+  const existingOf=(t,groupId,exceptId)=>(db.readingLessons||[]).find(l=>l.id!==exceptId&&canonicalPublishedKey(l)===canonicalPublishedKey({unit:t.unit,title:t.title,groupId}));
   const upsertRows=async rows=>{for(let i=0;i<rows.length;i+=200){const {error}=await supabaseClient.from('reading_lessons').upsert(rows.slice(i,i+200),{onConflict:'id'});if(error)return error;}return null;};
   if(readingDraftTopics?.length){
     if(!groupIds.length)return alert('اختر المجموعات الأول من زرار «👥 اختر المجموعات» — اختر مجموعة أو أكتر وبعدين دوس «تم»، وبعدها احفظ. مش هيتحفظ حاجة من غير اختيار مجموعات.');
@@ -6254,7 +6306,7 @@ function studentVocabUnitInfo(l){
 function renderStudentVocabularyLessons(){
  repairStoryVocabDuplicates();
  const host=$('studentVocabLessonList');if(!host)return;
- const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
+ const lessons=dedupePublishedItems((db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId));
  const progress=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId);
  const allWordProgress=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId);
  const hardWords=allWordProgress.filter(x=>Number(x.wrongCount)>Number(x.correctCount));
@@ -6302,7 +6354,7 @@ window.addEventListener('online',()=>{
   if(supabaseClient && currentSession && currentRole){enterCloudApp().catch(err=>console.warn('Cloud reconnect validation failed',err));}
   else if(supabaseClient && !currentRole){initializeCloudApp().catch(err=>console.warn('Cloud reconnect initialization failed',err));}
 });
-function renderStudentVocabProgress(){const host=$('studentVocabPracticeBody');if(!host)return;const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId),history=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId).sort((a,b)=>String(b.date).localeCompare(String(a.date))),words=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId),hard=words.filter(x=>Number(x.wrongCount)>Number(x.correctCount)),mastered=words.filter(x=>Number(x.correctCount)>=3&&Number(x.correctCount)>Number(x.wrongCount));const avg=history.length?Math.round(history.reduce((n,p)=>n+(Number(p.total)?Number(p.score)/Number(p.total)*100:0),0)/history.length):0; $('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.add('hidden');$('studentVocabPracticeTitle').textContent='📊 سجل تقدمك في الكلمات';host.classList.add('student-vocab-practice-wrap');host.innerHTML=`<div class="student-vocab-stats"><div class="student-vocab-stat"><b>${words.length}</b><span>كلمات راجعتها</span></div><div class="student-vocab-stat"><b>${mastered.length}</b><span>كلمات متقنة</span></div><div class="student-vocab-stat"><b>${hard.length}</b><span>كلمات صعبة</span></div></div><div class="student-vocab-progress-panel"><h3>📈 متوسط نتائج الاختبارات: ${avg}%</h3><div class="student-vocab-progress"><span style="width:${avg}%"></span></div><p class="hint">عدد الاختبارات المسجلة: ${history.length}</p></div><div class="student-vocab-progress-panel"><h3>📚 نتائج الدروس</h3>${lessons.map(l=>{const h=history.filter(p=>p.lessonId===l.id),best=h.length?Math.max(...h.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):0;return `<div class="student-vocab-progress-row"><span>${esc(l.title)}</span><b>${h.length?best+'%':'لم تختبر بعد'}</b></div>`}).join('')||'<p class="hint">لا توجد دروس.</p>'}</div><div class="student-vocab-progress-panel"><h3>🕒 آخر المحاولات</h3>${history.slice(0,8).map(p=>`<div class="student-vocab-progress-row"><span>${esc(lessons.find(l=>l.id===p.lessonId)?.title||'درس')}</span><b>${Number(p.score)||0}/${Number(p.total)||0} · ${new Date(p.date).toLocaleDateString('ar-EG')}</b></div>`).join('')||'<p class="hint">لم تسجل أي محاولة حتى الآن.</p>'}</div><button class="secondary" onclick="studentVocabBackToLessons()">العودة للدروس</button>`;}
+function renderStudentVocabProgress(){const host=$('studentVocabPracticeBody');if(!host)return;const lessons=dedupePublishedItems((db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId)),history=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId).sort((a,b)=>String(b.date).localeCompare(String(a.date))),words=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId),hard=words.filter(x=>Number(x.wrongCount)>Number(x.correctCount)),mastered=words.filter(x=>Number(x.correctCount)>=3&&Number(x.correctCount)>Number(x.wrongCount));const avg=history.length?Math.round(history.reduce((n,p)=>n+(Number(p.total)?Number(p.score)/Number(p.total)*100:0),0)/history.length):0; $('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.add('hidden');$('studentVocabPracticeTitle').textContent='📊 سجل تقدمك في الكلمات';host.classList.add('student-vocab-practice-wrap');host.innerHTML=`<div class="student-vocab-stats"><div class="student-vocab-stat"><b>${words.length}</b><span>كلمات راجعتها</span></div><div class="student-vocab-stat"><b>${mastered.length}</b><span>كلمات متقنة</span></div><div class="student-vocab-stat"><b>${hard.length}</b><span>كلمات صعبة</span></div></div><div class="student-vocab-progress-panel"><h3>📈 متوسط نتائج الاختبارات: ${avg}%</h3><div class="student-vocab-progress"><span style="width:${avg}%"></span></div><p class="hint">عدد الاختبارات المسجلة: ${history.length}</p></div><div class="student-vocab-progress-panel"><h3>📚 نتائج الدروس</h3>${lessons.map(l=>{const h=history.filter(p=>p.lessonId===l.id),best=h.length?Math.max(...h.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):0;return `<div class="student-vocab-progress-row"><span>${esc(l.title)}</span><b>${h.length?best+'%':'لم تختبر بعد'}</b></div>`}).join('')||'<p class="hint">لا توجد دروس.</p>'}</div><div class="student-vocab-progress-panel"><h3>🕒 آخر المحاولات</h3>${history.slice(0,8).map(p=>`<div class="student-vocab-progress-row"><span>${esc(lessons.find(l=>l.id===p.lessonId)?.title||'درس')}</span><b>${Number(p.score)||0}/${Number(p.total)||0} · ${new Date(p.date).toLocaleDateString('ar-EG')}</b></div>`).join('')||'<p class="hint">لم تسجل أي محاولة حتى الآن.</p>'}</div><button class="secondary" onclick="studentVocabBackToLessons()">العودة للدروس</button>`;}
 function startStudentVocabReview(){const hard=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId&&Number(x.wrongCount)>Number(x.correctCount));if(!hard.length)return alert('ممتاز! لا توجد كلمات صعبة حاليًا.');const now=Date.now(),due=hard.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=now).sort((a,b)=>String(a.nextReview||'').localeCompare(String(b.nextReview||'')));if(!due.length){const next=hard.map(x=>Date.parse(x.nextReview)).filter(t=>Number.isFinite(t)&&t>now).sort((a,b)=>a-b)[0];const when=next?new Date(next).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'}):'لاحقًا';return alert(`رائع! لا توجد كلمات مستحقة للمراجعة الآن. موعد المراجعة القادمة: ${when}.`);}const firstLesson=(db.vocabLessons||[]).find(l=>l.id===due[0].lessonId);if(!firstLesson)return alert('الدرس الأصلي لم يعد متاحًا.');studentVocabActive={lessonId:firstLesson.id,index:0,mode:'review',score:0,answered:0,reviewWords:due.map(x=>({...x,id:x.wordId}))};studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.add('hidden');$('studentVocabPracticeTitle').textContent=`🧠 مراجعة الكلمات المستحقة (${due.length})` ;renderStudentVocabPractice();}
 function studentVocabCurrentWords(){if(studentVocabActive.mode==='review'&&studentVocabActive.reviewWords)return studentVocabActive.reviewWords;if(Array.isArray(studentVocabActive.sessionWords))return studentVocabActive.sessionWords;return db.vocabLessons.find(x=>x.id===studentVocabActive.lessonId)?.words||[];}
 function renderStudentVocabPractice(){const l=db.vocabLessons.find(x=>x.id===studentVocabActive.lessonId);if(!l)return;const words=studentVocabCurrentWords(),w=words[studentVocabActive.index],host=$('studentVocabPracticeBody');host.classList.add('student-vocab-practice-wrap');if(studentVocabActive.mode==='miniQuiz'){renderMiniVocabQuiz(true);return;}if(!w){const pct=studentVocabActive.answered?Math.round(studentVocabActive.score/studentVocabActive.answered*100):100;saveStudentVocabSession(l.id,studentVocabActive.score,studentVocabActive.answered);host.innerHTML=`<div class="vocab-word-card"><h3>انتهى التدريب 🎉</h3><p>إجابات صحيحة: <b>${studentVocabActive.score}</b> من <b>${studentVocabActive.answered}</b></p><p>النتيجة: <b>${pct}%</b></p><button onclick="startStudentVocab('${l.id}','quiz')">إعادة الاختبار</button><button class="secondary" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button class="secondary" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div>`;return;}
@@ -6616,7 +6668,7 @@ function studentHomeworkCardHtml(x,submissionMap,answeredIds){
 }
 function renderStudentHomeworkList(){
   const host=$('studentHomeworkRows');if(!host)return;
-  const homeworkRows=window.__studentHomeworkRows||[];
+  const homeworkRows=dedupePublishedItems(window.__studentHomeworkRows||[]);
   const submissions=window.__studentHomeworkSubmissions||[];
   const submissionMap=new Map(submissions.map(x=>[x.homework_id,x]));
   const answeredIds=new Set((window.__studentHomeworkAnswers||[]).map(a=>a.homework_id));
@@ -7121,7 +7173,7 @@ function toggleStudentExamUnit(encodedKey,defaultOpen){
 }
 function renderStudentExams(){
   const host=$('studentExamList');if(!host)return;
-  const exams=window.__studentExams||[],results=window.__studentExamResults||[],questions=window.__studentExamQuestions||[];
+  const exams=dedupePublishedItems(window.__studentExams||[]),results=window.__studentExamResults||[],questions=window.__studentExamQuestions||[];
   const resultMap=new Map(results.map(x=>[x.exam_id,x]));
   const slots=curriculumGroups(exams.map(exam=>{
     const parsed=parseExamUnitTitle(exam.title);
