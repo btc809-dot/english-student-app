@@ -4541,8 +4541,47 @@ async function extractVocabFiles(){
 }
 function loadExternalScript(src){return new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){existing.addEventListener('load',resolve,{once:true});if(window.pdfjsLib||window.Tesseract)return resolve();existing.addEventListener('error',reject,{once:true});return;}const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error('فشل تحميل مكتبة قراءة الملفات'));document.head.appendChild(script);});}
 function cleanVocabWords(words){
-  return (words||[]).map(w=>({id:w.id||crypto.randomUUID(),english:String(w.english||'').trim(),arabic:String(w.arabic||'').trim()})).filter(w=>w.english&&w.arabic);
+  const seen=new Set();
+  return (words||[]).map(w=>({id:w.id||crypto.randomUUID(),english:String(w.english||'').trim(),arabic:String(w.arabic||'').trim()})).filter(w=>{if(!w.english||!w.arabic)return false;const k=w.english.toLowerCase()+'|'+w.arabic;if(seen.has(k))return false;seen.add(k);return true;});
 }
+// إصلاح كلمات قصة 1 إعدادي: كل شابتر يعرض كلماته فقط.
+// القوائم من ملف استخراج الكتاب؛ لا يعمل إلا على درس ملوث بكلمات شابترات أخرى أو مكرر داخليًا.
+const STORY_1PREP_VOCAB={"1-1": ["Glowing|متألق / مضيء", "Cheerful|مرح / مبهج", "Eager|متحمس / متلهف", "Responsibility|مسؤولية", "Challenge|تحدي", "Positive|إيجابي", "Curious|فضولي / شغوف بالمعرفة", "Collaborate|يتعاون", "Involve|يتضمن / يشمل", "Magic|سحري", "Mysteries|ألغاز", "Calm|هادئ", "Announcement|إعلان", "Nervous|متوتر", "Shy|خجول", "Encourage|يشجع", "Village school|مدرسة قروية", "Shining|لامع", "Solve|يحل", "Team|فريق", "Unlock|يفتح / يفك القفل", "Smile|يبتسم", "Discover|يكتشف", "Enter|يدخل", "Floating puzzles|ألغاز عائمة", "Appear|يظهر", "Bright|لامع / ساطع", "Succeed|ينجح", "Ready|جاهز", "Excited|متحمس", "Carefully|بعناية / بحذر"], "1-2": ["Invisible|غير مرئي", "Bridge|جسر / كوبري", "Beneath|تحت / أسفل", "Determination|إصرار / عزيمة", "Success|نجاح", "Step|يخطو / خطوة", "Whisper|يهمس", "Courage|الشجاعة", "Ambition|طموح", "Respect|يحترم / احترام", "Breath|نَفَس", "Hesitate|يتردد", "Unity|وحدة / تماسك / اتحاد", "Teamwork|العمل الجماعي", "Brave|شجاع", "Cheer|يشجع / يهلل", "Refuse|يرفض", "Clap|يصفق", "Sign|علامة / لافتة", "Alone|وحيد / منفرد", "Believe|يؤمن / يعتقد", "Give up|يستسلم", "Care|يهتم / رعاية", "Proud|فخور", "Cross|يعبر", "Deep|عميق", "Scared|خائف", "Remind|يذكّر", "Golden|ذهبي", "Laugh|يضحك", "Required|مطلوب", "Quality|صفة / جودة", "Instantly|فورًا / حالًا", "Enter|يدخل"], "1-3": ["Curiosity|فضول / حب الاستكشاف", "Grin|يبتسم ابتسامة عريضة", "Happiness|السعادة", "Promise|يعد / وعد", "Values|قيم", "Kindness|لطف", "Honesty|الصدق / الأمانة", "Nod|يومئ برأسه", "Final|نهائي", "Reach|يصل", "Crystal stand|حامل بلّوري", "Keen|متحمس / حريص", "Locked|مغلق / مقفول", "Treasure|كنز", "Warm smile|ابتسامة دافئة", "Pride|فخر", "Return|يعود / يرجع"], "2-1": ["Invention|ابتكار / اختراع", "Judgement|حكم / تقدير", "Eco-friendly|صديق للبيئة", "Ignore|يتجاهل", "Materials|مواد / خامات", "Model|نموذج", "Annual|سنوي", "Matter|يهمّ / أمر / شأن", "Design|يصمم", "Friendship|صداقة", "Meeting|اجتماع / مقابلة", "Test|يختبر / يفحص", "Left out|مستبعَد / متروك خارج المجموعة", "Agree|يوافق", "Fair|معرض / عادل", "Create|يبتكر / يصنع", "Take the lead|يتولى القيادة", "Role|دور / وظيفة", "Choice|اختيار", "Organized|منظم", "Wisely|بحكمة", "Water-saving machine|آلة توفير المياه", "Gently|بلطف", "Honest|أمين / صادق", "Chance|فرصة", "Water flow|تدفق المياه", "Step by step|خطوة بخطوة", "Fail|يفشل", "Suggest|يقترح", "Member|عضو / فرد", "Honesty|الأمانة والالتزام بالمبادئ", "Give up|يتوقف / يستسلم"], "2-2": ["Aspiration|طموح", "Discouraged|محبط", "Shy|خجول", "Purpose|هدف / غرض", "Support|يدعم", "Unique|فريد / مميز", "Friendship|صداقة", "Perfectly|تمامًا / بشكل كامل", "Blame|يلوم", "Rainwater|مياه المطر", "Gather|يجمع / يجتمع", "Pathway|ممر / مسار", "Competition|مسابقة / منافسة", "Organized|منظَّم", "Finds her voice|تجد صوتها / تعبّر عن رأيها", "Divide|يقسم", "Make a mistake|يرتكب خطأ", "Full of heart|مليء بالمشاعر / بالقلب", "Take shape|يأخذ شكله / يتكوّن", "Members|أعضاء / أفراد", "Face|يواجه", "Test|يختبر / اختبار", "Hope|أمل", "Proud|فخور", "Tasks|مهام", "Ready|جاهز"], "2-3": ["Trophy|كأس / جائزة", "Meaningful|ذو معنى / هام", "Excitement|حماس / إثارة", "Judge|حَكَم / قاضٍ", "Cooperation|تعاون", "Unity|وحدة / اتحاد", "Present|يقدّم / يعرض", "Proudly|بفخر", "Clap|يصفق", "Promise|يعد / وعد", "Playground|فناء المدرسة", "Tent|خيمة", "Clearly|بوضوح", "Impressed|مُعجَب / متأثر", "Winners|الفائزون", "Confidently|بثقة", "Teamwork|عمل جماعي", "Prize|جائزة", "Real|حقيقي", "Honesty|الأمانة / الصدق"]};
+let storyVocabRepairSaved=false;
+function repairStoryVocabDuplicates(){
+  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const titleKey={'the first challenge':'1-1','the power of unity':'1-2','the greatest lessons':'1-3','never give up':'2-1','does lily feel shy now?':'2-2','a team of tomorrow':'2-3'};
+  const otherEnglish={};
+  Object.entries(STORY_1PREP_VOCAB).forEach(([k,list])=>{otherEnglish[k]=new Set();Object.entries(STORY_1PREP_VOCAB).forEach(([k2,l2])=>{if(k2!==k)l2.forEach(s=>otherEnglish[k].add(norm(s.split('|')[0])));});});
+  let changed=false;
+  (db.vocabLessons||[]).forEach(l=>{
+    const unit=String(l.unit||''),title=String(l.title||'');
+    let key=null;
+    const tm=Object.keys(titleKey).find(t=>norm(title).includes(t));
+    if(tm)key=titleKey[tm];
+    else if(/magic classroom|dream team/i.test(unit)){
+      const cm=title.match(/chapter\s*(\d+)/i);if(!cm)return;
+      key=(/dream team/i.test(unit)?2:1)+'-'+cm[1];
+    }else return;
+    const canon=STORY_1PREP_VOCAB[key];if(!canon)return;
+    const words=l.words||[];
+    const canonEnglish=new Set(canon.map(s=>norm(s.split('|')[0])));
+    const seen=new Set();let dup=false;
+    words.forEach(w=>{const k=norm(w.english)+'|'+norm(w.arabic);if(seen.has(k))dup=true;seen.add(k);});
+    const foreignFromOthers=words.filter(w=>!canonEnglish.has(norm(w.english))&&otherEnglish[key].has(norm(w.english)));
+    if(!dup&&!foreignFromOthers.length)return;
+    const byPair=new Map(words.map(w=>[norm(w.english)+'|'+norm(w.arabic),w]));
+    l.words=canon.map(s=>{const i=s.indexOf('|'),english=s.slice(0,i),arabic=s.slice(i+1);const old=byPair.get(norm(english)+'|'+norm(arabic))||words.find(w=>norm(w.english)===norm(english));return{id:old?.id||crypto.randomUUID(),english,arabic};});
+    changed=true;
+  });
+  if(changed&&typeof currentRole!=='undefined'&&currentRole==='admin'&&!storyVocabRepairSaved){
+    storyVocabRepairSaved=true;
+    try{persistLocalDatabase(true);}catch(e){}
+    try{save();}catch(e){}
+  }
+  return changed;
+}
+
 async function saveVocabLesson(){
   if(!requireRole(['admin','assistant']))return;
   const unit=$('vocabUnit').value.trim()||vocabDraftUnit;
@@ -4597,6 +4636,7 @@ async function saveVocabLesson(){
   $('vocabImportStatus').textContent=targetGroupIds.length>1?'تم حفظ الدرس بنجاح ('+words.length+' كلمة) لـ '+targetGroupIds.length+' مجموعة ومزامنته عند الاتصال بالسحابة.':'تم حفظ الدرس بنجاح ('+words.length+' كلمة) ومزامنته عند الاتصال بالسحابة.';
 }
 function renderVocabulary(){
+  repairStoryVocabDuplicates();
   const host=$('vocabLessonList');if(!host)return;
   const filter=$('vocabPublishedGroupFilter');
   const allLessons=db.vocabLessons||[];
@@ -6212,6 +6252,7 @@ function studentVocabUnitInfo(l){
  return{key:'other',num:null,title:'دروس أخرى',order};
 }
 function renderStudentVocabularyLessons(){
+ repairStoryVocabDuplicates();
  const host=$('studentVocabLessonList');if(!host)return;
  const lessons=(db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId);
  const progress=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId);
