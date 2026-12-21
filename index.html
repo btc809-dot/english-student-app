@@ -8671,6 +8671,14 @@ body.cloud-authenticated .admin-home-photo.hidden{display:none!important}
 }
 </style>
 
+<style id="group-select-mobile-height-fix">
+/* قوائم اختيار المجموعة: ارتفاع حقل طبيعي على الموبايل، من غير مربع فاضي ضخم */
+select{height:52px!important;min-height:52px!important;max-height:52px!important;box-sizing:border-box;line-height:1.4}
+label>select{flex:0 0 auto!important}
+.toolbar label:has(>#vocabPublishedGroupFilter),.toolbar label:has(>#readingPublishedGroupFilter){width:min(100%,420px)}
+#vocabPublishedGroupFilter,#readingPublishedGroupFilter{width:100%}
+</style>
+
 <style id="finance-qr-button-right-v1">
 /* إبراز زر ماسح QR بمحاذاة اليمين في صفحة الحسابات */
 #finance>.panel>h2+div{direction:rtl!important;justify-content:flex-start!important}
