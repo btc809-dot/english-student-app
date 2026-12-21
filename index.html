@@ -2327,7 +2327,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
         <div id="studentHomeworkPanel" class="panel student-section hidden"><h2>📝 الواجبات وتسليم الحل</h2><div id="studentHomeworkRows"></div></div>
         <div id="studentExamsPanel" class="panel student-section hidden"><h2>📋 الامتحانات الأونلاين والنتائج</h2><p class="hint">ابدأ الامتحان المتاح لمجموعتك، وأجب عن كل الأسئلة، وستظهر نتيجتك فور التسليم.</p><div id="studentExamList"></div></div>
         <div id="studentEvaluationsPanel" class="panel student-section hidden"><h2>⭐ التقييمات ومستواك</h2><div id="studentEvaluationSummary" class="evaluation-summary-grid"></div><div id="studentEvaluationBreakdown" class="evaluation-breakdown"></div><h3>📚 سجل التقييمات</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الواجب</th><th>حفظ الكلمات</th><th>المشاركة</th><th>السلوك</th><th>الحضور</th><th>الإجمالي</th></tr></thead><tbody id="studentEvaluationRows"></tbody></table></div></div>
-        <div id="studentRankingPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🏆 الأوائل في مجموعتي</h2><p class="hint">الترتيب حسب مجموع درجات التقييمات المسجلة.</p></div></div><div id="studentRankingContent"></div></div>
+        <div id="studentRankingPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🏆 الأوائل في مجموعتي</h2><p class="hint">الترتيب حسب متوسط تقييمات الشهر، ويتصفر أول كل شهر عشان يبقى فيه فائز كل شهر.</p></div></div><label>الشهر<input id="studentRankingMonth" type="month" onchange="reloadStudentRankingMonth()"></label><div id="studentRankingContent"></div></div>
         <div id="studentReadingPanel" class="panel student-section hidden">
           <div class="student-vocab-heading"><div><h2>📖 English Reading & Listening</h2><p class="hint">اقرأ موضوعات المنهج واستمع للنطق الإنجليزي جملةً جملة أو للموضوع كاملًا.</p></div></div>
           <div id="studentReadingLessonList"></div>
@@ -2604,7 +2604,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 </div>
 <div id="leaderboard" class="page hidden">
   <div class="panel leaderboard-panel">
-    <div class="leaderboard-heading"><div><h2>🏆 لوحة الشرف والأوائل</h2><p>كل مجموعة لها أبطالها — اجتهد وكن نجم مجموعتك!</p></div><span class="leaderboard-trophy">🏆</span></div>
+    <div class="leaderboard-heading"><div><h2>🏆 لوحة الشرف والأوائل</h2><p>الترتيب يتصفر أول كل شهر عشان يبقى عندنا فائز كل شهر، والتقييمات القديمة محفوظة في السجل. اختر تاريخًا من أي شهر فات لعرض فائزه.</p></div><span class="leaderboard-trophy">🏆</span></div>
     <div class="leaderboard-controls">
       <label>المجموعة<select id="leaderGroupFilter" onchange="renderLeaderboard()"><option value="">كل المجموعات</option></select></label>
       <label>فترة التكريم<select id="leaderPeriod" onchange="renderLeaderboard()"><option value="week">أوائل الأسبوع</option><option value="month" selected>أوائل الشهر</option></select></label>
@@ -4302,8 +4302,8 @@ function renderLeaderboard(){
     const podiumOrder=top.length===3?[top[1],top[0],top[2]]:top;
     return `<section class="leader-group-card">
       <div class="leader-group-head"><div><h3>🏅 ${esc(group.name)}</h3><p>${period==='week'?'أوائل الأسبوع':'أوائل الشهر'} · ${esc(range.label)}</p></div><span class="leader-count">${leaders.length} متفوق</span></div>
-      ${top.length?`<div class="leader-podium">${podiumOrder.map(x=>{const rank=leaders.indexOf(x)+1;return `<div class="leader-podium-person rank-${rank}"><div class="leader-medal">${['🥇','🥈','🥉'][rank-1]}</div><b>${esc(x.student.name)}</b><span>${x.avg.toFixed(1)} / 50</span><small>المركز ${['الأول','الثاني','الثالث'][rank-1]}</small></div>`;}).join('')}</div>
-      <div class="leader-list">${leaders.map((x,i)=>`<div class="leader-list-row"><span class="leader-rank">${i<3?['🥇','🥈','🥉'][i]:i+1}</span><b>${esc(x.student.name)}</b><span>${x.avg.toFixed(1)} / 50</span><small>${x.count} تقييم</small></div>`).join('')}</div>
+      ${top.length?`<div class="leader-podium">${podiumOrder.map(x=>{const rank=leaders.indexOf(x)+1;return `<div class="leader-podium-person rank-${rank}"><div class="leader-medal">${['🥇','🥈','🥉'][rank-1]}</div><b>${esc(x.student.name)}</b><span>${x.avg.toFixed(1)} / 50</span><small>${rank===1?(period==='week'?'👑 فائز الأسبوع':'👑 فائز الشهر'):'المركز '+['الأول','الثاني','الثالث'][rank-1]}</small></div>`;}).join('')}</div>
+      <div class="leader-list">${leaders.map((x,i)=>`<div class="leader-list-row"><span class="leader-rank">${i<3?['🥇','🥈','🥉'][i]:i+1}</span><b>${esc(x.student.name)}${i===0?(period==='week'?' 👑 فائز الأسبوع':' 👑 فائز الشهر'):''}</b><span>${x.avg.toFixed(1)} / 50</span><small>${x.count} تقييم</small></div>`).join('')}</div>
       <button type="button" class="leader-share-btn" onclick="copyGroupAward('${group.id}')">📣 نسخ تهنئة أبطال المجموعة للنشر على فيسبوك</button>`:
       `<div class="leaderboard-empty">لسه مفيش تقييمات للمجموعة في الفترة دي. سجّل التقييمات وابدأ المنافسة! 🌟</div>`}
     </section>`;
@@ -4340,8 +4340,8 @@ if(page==='reports')options('reportStudent',db.students,'اختر الطالب')
 if(page==='homework'||page==='exams'){renderGroupPicker('main');renderGroupPicker('homework');}
 if(page==='students'){const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();}
 if(page==='groups')$('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" role="button" tabindex="0" aria-label="عرض طلاب ${esc(g.name)}" onclick="showGroupStudents('${g.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showGroupStudents('${g.id}')}"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions" onkeydown="event.stopPropagation()"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
-if(page==='evaluations'){const evalTotals=db.evaluations.map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
-$('evaluationSummary').innerHTML=`<div class="evaluation-stat"><span>📋 عدد التقييمات</span><b>${evalTotals.length}</b><small>تقييم مسجل</small></div><div class="evaluation-stat"><span>📈 متوسط الدرجات</span><b>${evalAvg}<em>/50</em></b><small>${evalAvg>=42.5?'مستوى ممتاز':evalAvg>=35?'مستوى جيد جداً':evalAvg>=25?'يحتاج متابعة':'متابعة وتشجيع'}</small></div><div class="evaluation-stat"><span>🏅 أعلى درجة</span><b>${evalBest}<em>/50</em></b><small>أعلى تقييم مسجل</small></div>`;
+if(page==='evaluations'){const evalMonth=localMonthISO(),evalTotals=db.evaluations.filter(e=>String(e.date||'').startsWith(evalMonth)).map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
+$('evaluationSummary').innerHTML=`<div class="evaluation-stat"><span>📋 تقييمات الشهر الحالي</span><b>${evalTotals.length}</b><small>تقييم مسجل هذا الشهر · يتصفر أول كل شهر</small></div><div class="evaluation-stat"><span>📈 متوسط الشهر الحالي</span><b>${evalAvg}<em>/50</em></b><small>${evalAvg>=42.5?'مستوى ممتاز':evalAvg>=35?'مستوى جيد جداً':evalAvg>=25?'يحتاج متابعة':'متابعة وتشجيع'}</small></div><div class="evaluation-stat"><span>🏅 أعلى درجة</span><b>${evalBest}<em>/50</em></b><small>أعلى تقييم هذا الشهر</small></div>`;
 const historyGroup=$('evalHistoryGroup');if(historyGroup){historyGroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedEvaluationHistoryGroup)))historyGroup.value=selectedEvaluationHistoryGroup;}renderEvaluationHistory();}
 if(page==='finance'){const fgroup=$('financeGroup');if(fgroup){const keep=fgroup.value;fgroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>g.id===keep))fgroup.value=keep;}renderFinance();}
 $('sStudents').textContent=db.students.length;$('sGroups').textContent=db.groups.length;
@@ -6133,24 +6133,30 @@ function showStudentSection(section){
   if(section==='reading') renderStudentReadingLessons();
 }
 
-let studentGroupRanking=[], studentRankingError=null;
-function showStudentRanking(){showStudentSection('ranking');renderStudentRanking();}
+let studentGroupRanking=[], studentRankingError=null, studentRankingStudentId=null, studentRankingGroupId=null, studentRankingMonthly=false;
+function showStudentRanking(){showStudentSection('ranking');const picker=$('studentRankingMonth');if(picker&&!picker.value)picker.value=localMonthISO();renderStudentRanking();}
+function reloadStudentRankingMonth(){if(studentRankingStudentId)loadStudentGroupRanking(studentRankingGroupId,studentRankingStudentId);}
 function renderStudentRanking(){
  const host=$('studentRankingContent');if(!host)return;
  if(studentRankingError){host.textContent='تعذر تحميل الترتيب. حاول مرة أخرى.';return;}
  const me=studentGroupRanking[0];
- if(!me){host.textContent='لا يوجد تقييم مسجل حتى الآن.';return;}
- host.innerHTML=`<div class="student-ranking-hero"><h3>🏆 ترتيبك في المجموعة</h3><p>حسب آخر تقييم مسجل</p></div>
- <div class="student-ranking-stats"><div class="student-ranking-stat"><b>#${me.rank}</b><span>ترتيبك</span></div>
- <div class="student-ranking-stat"><b>${me.total}</b><span>درجة التقييم</span></div></div>`;
+ const month=$('studentRankingMonth')?.value||localMonthISO();
+ const monthLabel=new Date(month+'-01T12:00:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+ if(!me){host.innerHTML=`<div class="student-ranking-hero"><h3>🏆 أوائل ${esc(monthLabel)}</h3><p>لسه مفيش تقييم مسجل لك في الشهر ده. الترتيب بيتصفر أول كل شهر، ودي فرصتك تبقى فائز الشهر! 🌟</p></div>`;return;}
+ host.innerHTML=`<div class="student-ranking-hero"><h3>🏆 ترتيبك في المجموعة — ${esc(monthLabel)}</h3><p>${studentRankingMonthly?'حسب متوسط تقييمات الشهر، ويتصفر أول كل شهر':'حسب آخر تقييم مسجل'}</p></div>
+ <div class="student-ranking-stats"><div class="student-ranking-stat"><b>#${me.rank}</b><span>ترتيبك${me.rank===1?' 👑 فائز الشهر':''}</span></div>
+ <div class="student-ranking-stat"><b>${me.total}</b><span>${studentRankingMonthly?'متوسط تقييمات الشهر':'درجة التقييم'}</span></div></div>`;
 }
 async function loadStudentGroupRanking(groupId,studentId){
- studentGroupRanking=[];studentRankingError=null;
+ studentGroupRanking=[];studentRankingError=null;studentRankingStudentId=studentId;studentRankingGroupId=groupId;
  if(!isValidUuid(groupId))return;
- const {data,error}=await supabaseClient.rpc('get_my_evaluation_rank');
+ const month=$('studentRankingMonth')?.value||localMonthISO();
+ let {data,error}=await supabaseClient.rpc('get_my_evaluation_rank',{p_month:month});
+ studentRankingMonthly=!error;
+ if(error){({data,error}=await supabaseClient.rpc('get_my_evaluation_rank'));}
  if(error)throw error;
  if(data&&data.student_id===studentId&&Number.isFinite(Number(data.rank))){
- studentGroupRanking=[{studentId,name:'أنت',total:Number(data.total),rank:Number(data.rank)}];
+ studentGroupRanking=[{studentId,name:'أنت',total:Math.round(Number(data.total)*10)/10,rank:Number(data.rank)}];
  }
  renderStudentRanking();
 }
@@ -7217,7 +7223,7 @@ async function openStudentPortal(access, preferredSection='home'){
   const attendanceThisMonth=(attendance.data||[]).filter(x=>String(x.attendance_date||'').startsWith(localMonthISO()));
   const presentThisMonth=attendanceThisMonth.filter(x=>x.status==='حاضر').length;
   const attendanceRate=attendanceThisMonth.length?Math.round(presentThisMonth/attendanceThisMonth.length*100):0;
-  const studentEvaluationAvg=(evaluations.data||[]).length?Math.round((evaluations.data||[]).reduce((sum,e)=>sum+(Number(e.total)||0),0)/(evaluations.data||[]).length):0;
+  const studentMonthEvals=(evaluations.data||[]).filter(e=>String(e.evaluation_date||'').startsWith(localMonthISO()));const studentEvaluationAvg=studentMonthEvals.length?Math.round(studentMonthEvals.reduce((sum,e)=>sum+(Number(e.total)||0),0)/studentMonthEvals.length):0;
   const studentHomePhoto=studentProfilePhoto(student.id);
   const studentHomeDate=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
   $('studentHomeContent').innerHTML=`<div class="student-home-wrap">
@@ -7226,7 +7232,7 @@ async function openStudentPortal(access, preferredSection='home'){
       <div class="stat"><small>حضور الشهر</small><strong>${attendanceRate}%</strong><span class="stat-note">نسبة حضورك هذا الشهر</span></div>
       <div class="stat"><small>واجبات متبقية</small><strong>${pendingHomeworkCount}</strong><span class="stat-note">واجب يحتاج إلى تسليم</span></div>
       <div class="stat"><small>امتحانات متاحة</small><strong>${(exams.data||[]).length}</strong><span class="stat-note">امتحان لمجموعتك</span></div>
-      <div class="stat"><small>متوسط التقييم</small><strong>${studentEvaluationAvg||'—'}</strong><span class="stat-note">${studentEvaluationAvg?'متوسط درجاتك المسجلة':'لم تسجل تقييمات بعد'}</span></div>
+      <div class="stat"><small>متوسط تقييم الشهر</small><strong>${studentEvaluationAvg||'—'}</strong><span class="stat-note">${studentEvaluationAvg?'متوسط تقييمات الشهر الحالي':'لسه مفيش تقييم الشهر ده'}</span></div>
     </div>
 
     <section class="student-home-bottom"><div class="student-home-motivation"><div class="student-home-motivation-icon">🌱</div><div><b>خطوة صغيرة كل يوم تصنع فرقًا كبيرًا!</b><p>استمر في الحضور، وراجع كلماتك، وسلّم واجباتك في موعدها. أنت قادر على تحقيق الأفضل 💪</p></div></div><div class="student-home-follow"><h3>📌 متابعة سريعة</h3><div><span>واجبات تحتاج تسليم</span><b>${pendingHomeworkCount}</b></div><div><span>امتحانات مجموعتك</span><b>${(exams.data||[]).length}</b></div><div><span>تقييماتك المسجلة</span><b>${(evaluations.data||[]).length}</b></div></div></section>
@@ -7237,8 +7243,8 @@ async function openStudentPortal(access, preferredSection='home'){
   studentAttendanceRecords = attendance.data||[];const monthPicker=$('studentAttendanceMonth');if(monthPicker&&!monthPicker.value)monthPicker.value=localMonthISO();renderStudentAttendance();
   renderStudentHomeworkList();
   renderStudentExams();
-  const studentEvals=evaluations.data||[],latestEval=studentEvals[0],avgEval=studentEvals.length?Math.round(studentEvals.reduce((sum,x)=>sum+(Number(x.total)||0),0)/studentEvals.length):0;
-  $('studentEvaluationSummary').innerHTML=studentEvals.length?`<div class="evaluation-stat"><span>🎯 آخر تقييم</span><b>${Number(latestEval.total)||0}<em>/50</em></b><small>${esc(latestEval.evaluation_date||'—')}</small></div><div class="evaluation-stat"><span>📈 متوسطك</span><b>${avgEval}<em>/50</em></b><small>${studentEvals.length} تقييمات مسجلة</small></div><div class="evaluation-stat"><span>💬 مستواك</span><b class="evaluation-level">${avgEval>=45?'ممتاز 🌟':avgEval>=40?'جيد جداً 👏':avgEval>=30?'جيد 👍':'استمر في المحاولة 💪'}</b><small>كل تقدم يستحق التقدير</small></div>`:'<div class="evaluation-stat evaluation-empty-stat">لم يتم تسجيل تقييمات لك حتى الآن 🌱</div>';
+  const studentEvals=evaluations.data||[],latestEval=studentEvals[0],studentMonthEvals2=studentEvals.filter(x=>String(x.evaluation_date||'').startsWith(localMonthISO())),latestMonthEval=studentMonthEvals2[0],avgEval=studentMonthEvals2.length?Math.round(studentMonthEvals2.reduce((sum,x)=>sum+(Number(x.total)||0),0)/studentMonthEvals2.length):0;
+  $('studentEvaluationSummary').innerHTML=studentMonthEvals2.length?`<div class="evaluation-stat"><span>🎯 آخر تقييم الشهر</span><b>${Number(latestMonthEval.total)||0}<em>/50</em></b><small>${esc(latestMonthEval.evaluation_date||'—')}</small></div><div class="evaluation-stat"><span>📈 متوسط الشهر الحالي</span><b>${avgEval}<em>/50</em></b><small>${studentMonthEvals2.length} تقييمات هذا الشهر · يتصفر أول كل شهر</small></div><div class="evaluation-stat"><span>💬 مستواك</span><b class="evaluation-level">${avgEval>=45?'ممتاز 🌟':avgEval>=40?'جيد جداً 👏':avgEval>=30?'جيد 👍':'استمر في المحاولة 💪'}</b><small>كل تقدم يستحق التقدير</small></div>`:'<div class="evaluation-stat evaluation-empty-stat">لسه مفيش تقييم الشهر ده 🌱 التقييم بيتصفر أول كل شهر، وتقييماتك القديمة محفوظة في السجل تحت.</div>';
   const parts=[['الواجبات',latestEval?.homework_score,10,'📝'],['حفظ الكلمات',latestEval?.exam_score,10,'📘'],['المشاركة',latestEval?.participation_score,10,'🙋'],['السلوك',latestEval?.behavior_score,10,'🤝'],['الحضور',latestEval?.attendance_score,10,'✅']];
   $('studentEvaluationBreakdown').innerHTML=latestEval?`<div class="evaluation-breakdown-card"><h3>تفاصيل آخر تقييم</h3>${parts.map(([label,val,max,emoji])=>{let n=Number(val)||0,p=Math.max(0,Math.min(100,n/max*100));return `<div class="evaluation-progress-row"><div class="evaluation-progress-label"><span>${emoji} ${label}</span><b>${n} / ${max}</b></div><div class="evaluation-progress-track"><span style="width:${p}%"></span></div></div>`}).join('')}</div>`:'';
   $('studentEvaluationRows').innerHTML = studentEvals.map(x=>`<tr><td>${esc(x.evaluation_date||'—')}</td><td>${x.homework_score===null||x.homework_score===undefined?'—':esc(x.homework_score)+'/10'}</td><td>${x.exam_score===null||x.exam_score===undefined?'—':esc(x.exam_score)+'/10'}</td><td>${x.participation_score===null||x.participation_score===undefined?'—':esc(x.participation_score)+'/10'}</td><td>${x.behavior_score===null||x.behavior_score===undefined?'—':esc(x.behavior_score)+'/10'}</td><td>${x.attendance_score===null||x.attendance_score===undefined?'—':esc(x.attendance_score)+'/10'}</td><td><span class="evaluation-score-pill ${(Number(x.total)||0)>=45?'excellent':(Number(x.total)||0)>=40?'good':(Number(x.total)||0)>=30?'average':'needs-work'}">${esc(x.total??'—')}/50</span></td></tr>`).join('') || '<tr><td colspan="7" class="empty">لا توجد تقييمات</td></tr>';
