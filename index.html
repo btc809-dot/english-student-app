@@ -352,6 +352,9 @@ body:not(.cloud-authenticated) > footer {
   box-sizing: border-box;
 }
 #cloudGate.hidden { display: none !important; }
+#bootLoading{display:none;text-align:center;font-weight:700;margin:18px 0 6px}
+body.boot-session-check #bootLoading{display:block}
+body.boot-session-check #cloudLogin,body.boot-session-check .login-intro{visibility:hidden}
 #cloudGate .cloud-card {
   width: min(470px, 100%);
   max-height: calc(100dvh - 32px);
@@ -2184,7 +2187,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 </style>
 </head>
 <body>
-
+<script>try{var __bootKeys=[].concat(Object.keys(localStorage),Object.keys(sessionStorage));if(__bootKeys.some(function(k){return k.indexOf('sb-')===0&&k.slice(-11)==='-auth-token'}))document.body.classList.add('boot-session-check');}catch(e){}</script>
 <div id="cloudGate" class="cloud-gate">
   <div class="cloud-card">
     <div class="login-brand" aria-label="Mr.Ibrahim Almahdy">
@@ -2201,6 +2204,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
       <button id="connectSupabase" type="button">حفظ إعدادات الاتصال والمتابعة</button>
       <p class="hint">استخدم Publishable Key فقط. لا تضع Secret key أو service_role key في هذا الملف.</p>
     </div>
+    <p id="bootLoading">جارٍ فتح حسابك…</p>
     <div class="login-intro"><h2 id="loginIntroTitle">مرحبًا بك في T3alm</h2><p id="loginIntroSubtitle">اختر طريقة الدخول المناسبة لك</p></div>
     <div id="cloudLogin">
       <div id="loginModeRow" style="display:flex;gap:8px;margin:0 0 16px">
@@ -3575,7 +3579,7 @@ function renderHomeworkManager(){
   const statHost=$('hwManagerStats');if(statHost)statHost.innerHTML=`<div class="hw-manager-stat"><small>إجمالي الواجبات</small><b>${stats.total}</b></div><div class="hw-manager-stat"><small>قيد المتابعة</small><b>${stats.open}</b></div><div class="hw-manager-stat"><small>انتهى موعدها</small><b>${stats.late}</b></div><div class="hw-manager-stat"><small>مكتملة التسليم</small><b>${stats.done}</b></div>`;
   const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
   const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
-  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')};}),h=>{const group=groupNameById.get(h.groupId)||'مجموعة غير محددة',total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
+  host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part)+curriculumStoryPartBoost(parsed.unit),sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')};}),h=>{const group=groupNameById.get(h.groupId)||'مجموعة غير محددة',total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
 function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');h.title=title.trim();h.due=due.trim();h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
   if(!requireRole(['admin','assistant']))return;
@@ -3958,7 +3962,7 @@ function renderExamRows(){
   const visible=selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted;
   const count=$('examPublishedCount');
   if(count)count.textContent=visible.length+' امتحان منشور';
-  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order,sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
+  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order+curriculumStoryPartBoost(parsed.unit),sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
 function showPublishToOtherGroups(examId){
   if(!requireRole(['admin','assistant']))return;
   const source=(db.exams||[]).find(e=>String(e.id)===String(examId));
@@ -4571,7 +4575,7 @@ function renderVocabulary(){
   }
   const selectedGroup=filter?.value||'';
   const lessons=selectedGroup?allLessons.filter(l=>String(l.groupId||'')===String(selectedGroup)):allLessons;
-  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order,sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
+  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
   renderVocabularyStats();
 }
 let vocabStatsRefreshInFlight=false;
@@ -4961,12 +4965,13 @@ function getCloudConfig(){
 }
 function showGate(mode){
   // While signed out, expose only the login screen.
-  document.body.classList.remove('cloud-authenticated');
+  document.body.classList.remove('cloud-authenticated','boot-session-check');
   $('cloudGate').classList.remove('hidden');
   $('cloudConfig').classList.toggle('hidden', mode !== 'config');
   $('cloudLogin').classList.toggle('hidden', mode !== 'login');
 }
 function hideGate(){
+  document.body.classList.remove('boot-session-check');
   $('cloudGate').classList.add('hidden');
   document.body.classList.add('cloud-authenticated');
 }
@@ -5732,6 +5737,12 @@ function curriculumLessonIndex(text){
  if(/الدرس\s+(الخامس|السادس)/.test(t))return 2;
  return null;
 }
+function curriculumStoryPartBoost(text){
+ const t=curriculumNorm(text);
+ if(/الجزء\s+الثاني|\bpart\s*2\b/i.test(t))return 100;
+ if(/الجزء\s+الثالث|\bpart\s*3\b/i.test(t))return 200;
+ return 0;
+}
 function curriculumSubtitle(raw){
  return String(raw||'').trim().replace(/^(?:unit\s*\d+|الوحدة\s*(?:\d+|الأولى|الاولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)|القصة|قصة|story)\s*[-–—:·]?\s*/i,'').trim();
 }
@@ -5890,7 +5901,7 @@ function readingUnitInfo(l){
 }
 function groupedReadingLessonsHtml(lessons,cardHtml,curriculum,admin){
   if(curriculum){
-    const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
+    const entries=lessons.map(l=>{const info=readingUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex((l.unit||'')+' '+(l.title||'')),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};});
     return curriculumGroups(entries).map(g=>`<details class="sv-unit cur-unit${admin?' cur-admin-unit':''}${g.items.length?'':' cur-unit-empty'}"><summary>${curriculumUnitHeadHtml(g,false)}</summary>${admin?curriculumUnitDeleteBar('reading',g):''}${curriculumLessonsHtml(g,e=>cardHtml(e.item))}</details>`).join('');
   }
   const groups=new Map();
@@ -6214,14 +6225,14 @@ function renderStudentVocabularyLessons(){
  const allWordProgress=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId);
  const hardWords=allWordProgress.filter(x=>Number(x.wrongCount)>Number(x.correctCount));
  const dueHardWords=hardWords.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=Date.now());
- const slots=curriculumGroups(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order,sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};}));
+ const slots=curriculumGroups(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title,subtitle:curriculumSubtitle(info.title)};}));
  const lessonRow=({l})=>{
   const words=l.words||[],history=progress.filter(p=>p.lessonId===l.id&&Number(p.total)>0);
   const best=history.length?Math.max(...history.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):null;
   const started=allWordProgress.some(x=>x.lessonId===l.id);
   const status=best!==null?`✅ أفضل نتيجة ${best}%`:(started?'▶️ أكمل':'جديد');
   const search=((l.unit||'')+' '+l.title+' '+words.map(w=>w.english+' '+w.arabic).join(' ')).toLowerCase();
-  return `<div class="sv-lesson" data-lesson-id="${esc(l.id)}" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','learn')">📖 التعلم والاستماع</button><button class="sv-cards" onclick="startStudentVocab('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="sv-spelling" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="sv-mini" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button></div></div>`;
+  return `<div class="sv-lesson" data-lesson-id="${esc(l.id)}" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)||[])[0]?((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)[0])+' — '):'')}${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','learn')">📖 التعلم والاستماع</button><button class="sv-cards" onclick="startStudentVocab('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="sv-spelling" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="sv-mini" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button></div></div>`;
  };
  const voice=getSelectedVocabVoice();
  host.innerHTML=
@@ -6548,7 +6559,7 @@ async function submitStudentHomeworkAnswers(homeworkId){
 }
 function parseHomeworkUnitTitle(title){
   const text=String(title||'').trim();
-  const m=text.match(/^(.*?)\s*-\s*Lesson\s+(.+?)(?:\s*-\s*([^-]+?))?\s*-\s*واجب\s*$/i)||text.match(/^(.*?)\s*-\s*الدرس\s+(.+?)(?:\s*-\s*([^-]+?))?\s*-\s*واجب\s*$/);
+  const m=text.match(/^(.*?)\s*-\s*Lesson\s+(\d+(?:\s*[&+]\s*\d+)?|Chapter\s+\d+)(?:\s*-\s*(.+?))?\s*-\s*واجب\s*$/i)||text.match(/^(.*?)\s*-\s*الدرس\s+(\d+(?:\s*[&+]\s*\d+)?|Chapter\s+\d+)(?:\s*-\s*(.+?))?\s*-\s*واجب\s*$/i)||text.match(/^(.*?)\s*-\s*Lesson\s+(.+?)(?:\s*-\s*([^-]+?))?\s*-\s*واجب\s*$/i)||text.match(/^(.*?)\s*-\s*الدرس\s+(.+?)(?:\s*-\s*([^-]+?))?\s*-\s*واجب\s*$/);
   if(!m||!m[1].trim()||!m[2].trim())return null;
   const label=m[2].trim(),part=String(m[3]||'').trim(),num=label.match(/\d+/);
   return{unit:m[1].trim(),lessonLabel:label,part,order:num?Number(num[0]):999};
@@ -6591,7 +6602,7 @@ function renderStudentHomeworkList(){
   const slots=curriculumGroups(homeworkRows.map(x=>{
     const parsed=parseHomeworkUnitTitle(x.title);
     return parsed
-      ?{item:x,slot:curriculumSlotKey(parsed.unit,x.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part),sortTitle:x.title,subtitle:curriculumSubtitle(parsed.unit)}
+      ?{item:x,slot:curriculumSlotKey(parsed.unit,x.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part)+curriculumStoryPartBoost(parsed.unit),sortTitle:x.title,subtitle:curriculumSubtitle(parsed.unit)}
       :{item:x,slot:curriculumSlotKey('',x.title),lesson:curriculumLessonIndex(x.title),order:999,sortTitle:x.title,subtitle:''};
   }));
   window.__studentHomeworkUnitOpen=window.__studentHomeworkUnitOpen||{};
@@ -6752,7 +6763,18 @@ function exitStudentExam(examId){
   if(isHomeworkPreviewId(examId))return exitHomeworkPreview(examId);
   captureCurrentStudentExamAnswer(examId);
   const isHw=isHomeworkPlayerId(examId);
-  if(!confirm(isHw?'تخرج من الواجب من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.':'تخرج من الامتحان من غير ما تكمّل؟ إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.'))return false;
+  document.getElementById('seexamExitConfirm')?.remove();
+  const box=document.createElement('div');
+  box.id='seexamExitConfirm';
+  box.setAttribute('role','alertdialog');
+  box.style.cssText='position:fixed;inset:0;z-index:100002;background:rgba(20,12,40,.55);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box';
+  box.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center;box-shadow:0 18px 50px #0006"><p style="font-size:17px;font-weight:700;margin:0 0 8px">'+(isHw?'تخرج من الواجب من غير ما تكمّل؟':'تخرج من الامتحان من غير ما تكمّل؟')+'</p><p style="margin:0 0 18px;color:#555">إجاباتك اللي جاوبتها محفوظة وتقدر ترجع تكمّل بعدين.</p><div style="display:flex;gap:10px"><button type="button" style="flex:1;min-height:48px;border-radius:10px;border:1.5px solid #f0a3a3;background:#fff5f5;color:#a11d1d;font-weight:700;cursor:pointer" onclick="confirmExitStudentExam(\''+examId+'\')">أيوه، اخرج</button><button type="button" style="flex:1;min-height:48px;border-radius:10px;border:0;background:#6845c2;color:#fff;font-weight:700;cursor:pointer" onclick="document.getElementById(\'seexamExitConfirm\')?.remove()">أكمل</button></div></div>';
+  document.body.appendChild(box);
+  return true;
+}
+function confirmExitStudentExam(examId){
+  document.getElementById('seexamExitConfirm')?.remove();
+  const isHw=isHomeworkPlayerId(examId);
   const st=studentExamState(examId);
   st.started=false;
   saveStudentExamProgress(examId);
@@ -7079,7 +7101,7 @@ function renderStudentExams(){
   const slots=curriculumGroups(exams.map(exam=>{
     const parsed=parseExamUnitTitle(exam.title);
     return parsed
-      ?{item:exam,info:parsed,slot:curriculumSlotKey(parsed.unit,exam.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order,sortTitle:exam.title,subtitle:curriculumSubtitle(parsed.unit)}
+      ?{item:exam,info:parsed,slot:curriculumSlotKey(parsed.unit,exam.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order+curriculumStoryPartBoost(parsed.unit),sortTitle:exam.title,subtitle:curriculumSubtitle(parsed.unit)}
       :{item:exam,info:null,slot:curriculumSlotKey('',exam.title),lesson:curriculumLessonIndex(exam.title),order:999,sortTitle:exam.title,subtitle:''};
   }));
   window.__studentExamUnitOpen=window.__studentExamUnitOpen||{};
