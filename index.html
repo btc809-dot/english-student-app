@@ -2685,6 +2685,39 @@ db.homework ||= []; db.exams ||= []; db.examResults ||= []; db.notes ||= []; db.
 const $=id=>document.getElementById(id);
 function localDateISO(date=new Date()){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');return `${y}-${m}-${d}`;}
 function localMonthISO(date=new Date()){return localDateISO(date).slice(0,7);}
+function normalizeDateForDb(value){
+  if(value===null||value===undefined||value==='')return null;
+  if(value instanceof Date)return Number.isNaN(value.getTime())?null:localDateISO(value);
+  const text=String(value).trim()
+    .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  let m=text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ].*)?$/);
+  let y,mo,d;
+  if(m){y=+m[1];mo=+m[2];d=+m[3];}
+  else{
+    m=text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T ].*)?$/);
+    if(!m)return null;
+    d=+m[1];mo=+m[2];y=+m[3];
+  }
+  const date=new Date(y,mo-1,d,12);
+  if(date.getFullYear()!==y||date.getMonth()!==mo-1||date.getDate()!==d)return null;
+  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function normalizeTimestampForDb(value){
+  if(value===null||value===undefined||value==='')return new Date().toISOString();
+  if(value instanceof Date)return Number.isNaN(value.getTime())?new Date().toISOString():value.toISOString();
+  const text=String(value).trim()
+    .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  const direct=new Date(text);
+  if(!Number.isNaN(direct.getTime())&&/^\d{4}-\d{1,2}-\d{1,2}/.test(text))return direct.toISOString();
+  const datePart=normalizeDateForDb(text);
+  if(!datePart)return new Date().toISOString();
+  const time=text.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const [y,mo,d]=datePart.split('-').map(Number);
+  return new Date(y,mo-1,d,time?+time[1]:12,time?+time[2]:0,time?+(time[3]||0):0).toISOString();
+}
+
 function isExpiredAuthError(err){
   const message=String(err?.message||err||'').toLowerCase();
   const status=Number(err?.status||err?.statusCode||0);
@@ -3607,7 +3640,7 @@ function renderHomeworkManager(){
   const selectedGroupId=window.__hwPublishedGroupFilter.selectedId||'';
   const filtered=all.filter(h=>!selectedGroupId||String(h.groupId)===String(selectedGroupId)).slice().reverse();
   host.innerHTML=curriculumAdminHtml(filtered.map(h=>{const parsed=parseHomeworkUnitTitle(h.title);return parsed?{item:h,slot:curriculumSlotKey(parsed.unit,h.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:(parsed.order??99)*10+lessonPartOrder(parsed.part)+curriculumStoryPartBoost(parsed.unit),sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')}:{item:h,slot:curriculumSlotKey('',h.title),lesson:curriculumLessonIndex(h.title),order:999,sortTitle:h.title+' '+(groupNameById.get(h.groupId)||'')};}),h=>{const group=groupNameById.get(h.groupId)||'مجموعة غير محددة',total=studentCountByGroup.get(h.groupId)||0,submitted=new Set(h.done||[]).size,pct=total?Math.min(100,Math.round(submitted/total*100)):0,status=total>0&&submitted>=total?'done':h.due&&h.due<today?'late':'open',statusText=status==='done'?'اكتمل التسليم':status==='late'?'انتهى الموعد':'قيد المتابعة';return `<article class="hw-manager-card"><div class="hw-manager-card-top"><div><h3>${esc(h.title)}</h3><div class="hw-manager-meta"><span class="hw-manager-chip">👥 ${esc(group)}</span><span class="hw-manager-chip">📅 ${esc(h.due||'بدون موعد')}</span>${h.pageNumber?`<span class="hw-manager-chip">📖 صفحة ${esc(h.pageNumber)}</span>`:''}<span class="hw-manager-chip">👤 ${submitted} / ${total} تسليم</span></div></div><span class="hw-status ${status}">${statusText}</span></div><div class="hw-manager-progress"><span style="width:${pct}%"></span></div><div class="hint">نسبة التسليم ${pct}% · ${((h.questions||[]).length)} سؤال · ${homeworkSubmissionPaths(h.solutionImagePath||h.solution_image_path).length} صورة حل نموذجي</div><div class="hw-manager-actions"><button onclick="showHomework('${h.id}')">📂 فتح لوحة الواجب</button><button class="secondary" onclick="editHomework('${h.id}')">✏️ تعديل</button><button class="red" onclick="deleteRecord('homework','${h.id}')">🗑️ حذف</button></div></article>`;},'homework');}
-function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');h.title=title.trim();h.due=due.trim();h.pageNumber=pageNumber.trim();save()}
+function editHomework(id){if(!requireRole(['admin','assistant']))return;let h=db.homework.find(x=>x.id===id);if(!h)return;let title=prompt('عنوان الواجب:',h.title);if(title===null)return;let due=prompt('موعد التسليم (YYYY-MM-DD):',h.due||'');if(due===null)return;let pageNumber=prompt('رقم الصفحة (اتركه فارغاً إذا لا يوجد):',h.pageNumber||'');if(pageNumber===null)return;if(!title.trim())return alert('عنوان الواجب مطلوب');const normalizedDue=due.trim()?normalizeDateForDb(due.trim()):'';if(due.trim()&&!normalizedDue)return alert('اكتب موعد التسليم بصيغة صحيحة مثل 2026-12-22 أو 22-12-2026');h.title=title.trim();h.due=normalizedDue;h.pageNumber=pageNumber.trim();save()}
 async function showHomework(id){
   if(!requireRole(['admin','assistant']))return;
   let h=db.homework.find(x=>x.id===id);if(!h)return;
@@ -5569,7 +5602,7 @@ async function syncHomeworkGradeToEvaluation(studentId){
     behavior_score:vals[3],
     attendance_score:vals[4],
     total:evaluation.total,
-    evaluation_date:evaluation.date||localDateISO()
+    evaluation_date:normalizeDateForDb(evaluation.date)||localDateISO()
   };
   const {error:saveError}=await supabaseClient.from('evaluations').upsert(row,{onConflict:'id'});
   if(saveError)throw saveError;
@@ -5900,7 +5933,7 @@ async function saveReadingLesson(){
     groupIds.forEach(groupId=>topics.forEach(t=>{if(existingOf(t,groupId))duplicates.push(groupName(groupId)+': '+(t.unit?t.unit+' — ':'')+t.title);}));
     if(duplicates.length&&!confirm('الموضوعات دي موجودة أصلاً لنفس المجموعات:\n'+duplicates.slice(0,30).join('\n')+(duplicates.length>30?'\n…و'+(duplicates.length-30)+' موضوع تاني':'')+'\n\nتستبدلهم بالنص الجديد؟ لو دوست إلغاء مش هيتحفظ حاجة.'))return;
     const rows=[];
-    groupIds.forEach(groupId=>topics.forEach(t=>{const old=existingOf(t,groupId);rows.push({id:old?.id||crypto.randomUUID(),unit:t.unit||null,title:t.title,group_id:groupId,content:t.content,created_at:old?.createdAt||new Date().toISOString()});}));
+    groupIds.forEach(groupId=>topics.forEach(t=>{const old=existingOf(t,groupId);rows.push({id:old?.id||crypto.randomUUID(),unit:t.unit||null,title:t.title,group_id:groupId,content:t.content,created_at:normalizeTimestampForDb(old?.createdAt)});}));
     const error=await upsertRows(rows);
     if(error){alert('تعذر حفظ موضوعات القراءة في السحابة: '+error.message);return;}
     const ids=new Set(rows.map(r=>r.id));
@@ -5923,7 +5956,7 @@ async function saveReadingLesson(){
   const rows=targetGroupIds.map(groupId=>{
     const isPrimary=String(groupId)===String(primaryGroupId);
     const existing=isPrimary?old:existingOf({unit,title},groupId,old?.id);
-    return{id:existing?.id||crypto.randomUUID(),unit:unit||null,title,group_id:groupId||null,content,created_at:existing?.createdAt||new Date().toISOString()};
+    return{id:existing?.id||crypto.randomUUID(),unit:unit||null,title,group_id:groupId||null,content,created_at:normalizeTimestampForDb(existing?.createdAt)};
   });
   const error=await upsertRows(rows);
   if(error){alert('تعذر حفظ موضوع القراءة في السحابة: '+error.message);return;}
@@ -6219,7 +6252,7 @@ function studentVocabWordReviewed(word,correct){
  if(correct)item.correctCount=(Number(item.correctCount)||0)+1;else item.wrongCount=(Number(item.wrongCount)||0)+1;
  item.lastReviewed=new Date().toISOString();item.nextReview=new Date(Date.now()+(correct?3:1)*86400000).toISOString();item.updatedAt=item.lastReviewed;
  try{persistLocalDatabase(true);}catch(err){console.warn('Could not persist vocabulary progress locally:',err);}
- const payload={id:item.id,user_id:currentSession?.user?.id||null,student_id:studentPortalStudentId,lesson_id:item.lessonId,word_id:String(item.wordId),english:item.english,arabic:item.arabic,correct_count:item.correctCount,wrong_count:item.wrongCount,last_reviewed:item.lastReviewed,next_review:item.nextReview,updated_at:item.updatedAt};
+ const payload={id:item.id,user_id:currentSession?.user?.id||null,student_id:studentPortalStudentId,lesson_id:item.lessonId,word_id:String(item.wordId),english:item.english,arabic:item.arabic,correct_count:item.correctCount,wrong_count:item.wrongCount,last_reviewed:normalizeTimestampForDb(item.lastReviewed),next_review:normalizeTimestampForDb(item.nextReview),updated_at:normalizeTimestampForDb(item.updatedAt)};
  if(payload.user_id)queueVocabSync('word',payload);flushVocabSyncQueue().catch(err=>console.warn('Vocabulary sync retry failed',err));
 }
 async function saveStudentVocabSession(lessonId,score,total){const row={id:crypto.randomUUID(),lessonId,score,total,date:new Date().toISOString(),studentId:studentPortalStudentId};db.vocabProgress||=[];db.vocabProgress.push(row);try{persistLocalDatabase(true);}catch(err){console.warn('Could not persist vocabulary session locally:',err);}if(currentSession?.user?.id&&studentPortalStudentId){queueVocabSync('session',{id:row.id,student_id:studentPortalStudentId,user_id:currentSession.user.id,lesson_id:lessonId,score,total,created_at:row.date});await flushVocabSyncQueue();}}
@@ -7409,22 +7442,22 @@ function hashSyncValue(value){
   return text.length+':'+(h>>>0).toString(16);
 }
 function vocabLessonRows(source){
-  return (source.vocabLessons||[]).map(l=>({id:l.id,unit:l.unit||null,title:l.title,group_id:l.groupId||null,words:Array.isArray(l.words)?l.words:[],created_at:l.createdAt||new Date().toISOString()}));
+  return (source.vocabLessons||[]).map(l=>({id:l.id,unit:l.unit||null,title:l.title,group_id:l.groupId||null,words:Array.isArray(l.words)?l.words:[],created_at:normalizeTimestampForDb(l.createdAt)}));
 }
 function syncRowMappers(source){
   const studentsById=new Map((source.students||[]).map(x=>[x.id,x]));
   return {
     groups:(source.groups||[]).map(g=>({id:g.id,name:g.name,stage:g.stage||null,meeting_time:g.time||null})),
     students:(source.students||[]).map(x=>({id:x.id,name:x.name,phone:x.phone||null,guardian:x.guardian||null,stage:x.stage||null,group_id:x.groupId||null,monthly_fee:Number(x.fee)||0})),
-    attendance:(source.attendance||[]).map(a=>({id:a.id,student_id:a.studentId,group_id:studentsById.get(a.studentId)?.groupId||null,attendance_date:a.date,mode:a.mode,status:a.status})),
-    evaluations:(source.evaluations||[]).map(e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:e.date})),
-    payments:(source.payments||[]).map(x=>({id:x.id,student_id:x.studentId,amount:Number(x.amount),note:x.note||null,payment_date:x.date})),
-    homework:(source.homework||[]).map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null,solution_image_path:h.solutionImagePath||h.solution_image_path||null})),
+    attendance:(source.attendance||[]).map(a=>({id:a.id,student_id:a.studentId,group_id:studentsById.get(a.studentId)?.groupId||null,attendance_date:normalizeDateForDb(a.date)||localDateISO(),mode:a.mode,status:a.status})),
+    evaluations:(source.evaluations||[]).map(e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:normalizeDateForDb(e.date)||localDateISO()})),
+    payments:(source.payments||[]).map(x=>({id:x.id,student_id:x.studentId,amount:Number(x.amount),note:x.note||null,payment_date:normalizeDateForDb(x.date)||localDateISO()})),
+    homework:(source.homework||[]).map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:normalizeDateForDb(h.due),page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null,solution_image_path:h.solutionImagePath||h.solution_image_path||null})),
     exams:(source.exams||[]).map(e=>({id:e.id,group_id:e.groupId||null,title:e.title,max_score:Number(e.max)||20})),
     exam_questions:(source.exams||[]).flatMap(e=>(e.questions||[]).map((q,index)=>({id:q.id||stableId(e.id+':'+q.q),exam_id:e.id,question:q.q,correct_answer:encodeExamQuestion(q,index)}))),
     exam_results:(source.examResults||[]).map(r=>({id:r.id,exam_id:r.examId,student_id:r.studentId,score:r.score,...(r.answers?{answers:r.answers}:{})})),
-    notes:(source.notes||[]).map(n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date})),
-    reminders:(source.reminders||[]).map(r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}))
+    notes:(source.notes||[]).map(n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:normalizeDateForDb(n.date)||localDateISO()})),
+    reminders:(source.reminders||[]).map(r=>({id:r.id,group_id:r.groupId||null,reminder_time:normalizeTimestampForDb(r.time),content:r.text||null,notified:!!r.notified}))
   };
 }
 function makeAdminBaseline(){
@@ -7469,28 +7502,28 @@ async function syncAssistantChanges(){
     throw new Error('لم يتم تحميل خط الأساس للمساعد؛ أوقفت المزامنة لحماية البيانات.');
 
   const students = db.students.map(s=>({id:s.id,name:s.name,phone:s.phone||null,guardian:s.guardian||null,stage:s.stage||null,group_id:s.groupId||null,monthly_fee:Number(s.fee)||0}));
-  const attendance = db.attendance.map(a=>({id:a.id,student_id:a.studentId,group_id:db.students.find(s=>s.id===a.studentId)?.groupId||null,attendance_date:a.date,mode:a.mode,status:a.status}));
+  const attendance = db.attendance.map(a=>({id:a.id,student_id:a.studentId,group_id:db.students.find(s=>s.id===a.studentId)?.groupId||null,attendance_date:normalizeDateForDb(a.date)||localDateISO(),mode:a.mode,status:a.status}));
   const baselineStudents = assistantBaseline.students.map(s=>({id:s.id,name:s.name,phone:s.phone||null,guardian:s.guardian||null,stage:s.stage||null,group_id:s.groupId||null,monthly_fee:Number(s.fee)||0}));
-  const baselineAttendance = assistantBaseline.attendance.map(a=>({id:a.id,student_id:a.studentId,group_id:db.students.find(s=>s.id===a.studentId)?.groupId||null,attendance_date:a.date,mode:a.mode,status:a.status}));
+  const baselineAttendance = assistantBaseline.attendance.map(a=>({id:a.id,student_id:a.studentId,group_id:db.students.find(s=>s.id===a.studentId)?.groupId||null,attendance_date:normalizeDateForDb(a.date)||localDateISO(),mode:a.mode,status:a.status}));
   await upsertChangedRows('students',students,baselineStudents);
   await upsertChangedRows('attendance',attendance,baselineAttendance);
 
   const oldPaymentIds = new Set((assistantBaseline.payments||[]).map(p=>p.id));
   for(const p of db.payments){
     if(!oldPaymentIds.has(p.id)){
-      const {error}=await supabaseClient.from('payments').upsert({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:p.date},{onConflict:'id'});
+      const {error}=await supabaseClient.from('payments').upsert({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:normalizeDateForDb(p.date)||localDateISO()},{onConflict:'id'});
       if(error)throw error;
     }
   }
 
-  const mapHomework = rows=>rows.map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null}));
+  const mapHomework = rows=>rows.map(h=>({id:h.id,group_id:h.groupId||null,title:h.title,due_date:normalizeDateForDb(h.due),page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null}));
   const oldHomework = assistantBaseline.homework||[];
   const oldHomeworkIds = new Set(oldHomework.map(x=>x.id));
   const newHomeworkIds = new Set((db.homework||[]).map(x=>x.id));
   for(const h of (db.homework||[])){
     const old=oldHomework.find(x=>x.id===h.id);
     if(!old || !sameRecord({...old,done:[]},{...h,done:[]})){
-      const row={id:h.id,group_id:h.groupId||null,title:h.title,due_date:h.due||null,page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null};
+      const row={id:h.id,group_id:h.groupId||null,title:h.title,due_date:normalizeDateForDb(h.due),page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null};
       const {error}=await supabaseClient.from('homework').upsert(row,{onConflict:'id'});
       if(error)throw error;
     }
@@ -7528,9 +7561,9 @@ async function syncAssistantChanges(){
       if(error)throw error;
     }
   };
-  await syncSimple('evaluations','evaluations',e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:e.date}),assistantBaseline.evaluations);
-  await syncSimple('notes','notes',n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:n.date}),assistantBaseline.notes);
-  await syncSimple('reminders','reminders',r=>({id:r.id,group_id:r.groupId||null,reminder_time:new Date(r.time).toISOString(),content:r.text||null,notified:!!r.notified}),assistantBaseline.reminders);
+  await syncSimple('evaluations','evaluations',e=>({id:e.id,student_id:e.studentId,homework_score:Number(e.vals?.[0])||0,exam_score:Number(e.vals?.[1])||0,participation_score:Number(e.vals?.[2])||0,behavior_score:Number(e.vals?.[3])||0,attendance_score:Number(e.vals?.[4])||0,total:Number(e.total)||0,evaluation_date:normalizeDateForDb(e.date)||localDateISO()}),assistantBaseline.evaluations);
+  await syncSimple('notes','notes',n=>({id:n.id,student_id:n.studentId,note_type:n.type||null,content:n.text,note_date:normalizeDateForDb(n.date)||localDateISO()}),assistantBaseline.notes);
+  await syncSimple('reminders','reminders',r=>({id:r.id,group_id:r.groupId||null,reminder_time:normalizeTimestampForDb(r.time),content:r.text||null,notified:!!r.notified}),assistantBaseline.reminders);
 
   assistantBaseline = {
     students:structuredClone(db.students), attendance:structuredClone(db.attendance), evaluations:structuredClone(db.evaluations), payments:structuredClone(db.payments),
