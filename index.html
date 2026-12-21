@@ -2792,6 +2792,30 @@ async function saveOnce(generation){
   }
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+/* ترتيب ثابت للمجموعات في كل الأقسام: أولى إعدادي، تانية إعدادي، تالتة إعدادي، أولى ثانوي، تانية ثانوي، تالتة ثانوي، ثم الباقي أبجدي. */
+function groupGradeRank(group){
+  const raw=String((group?.name||'')+' '+(group?.stage||''))
+    .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[ً-ٰٟ]/g,'')
+    .replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+    .toLowerCase();
+  const isPrep=/اعدادي|اعدادى|\bprep\b|preparatory/.test(raw);
+  const isSecondary=/ثانوي|\bsecondary\b|\bsec\b/.test(raw);
+  if(!isPrep&&!isSecondary)return 99;
+  let grade=0;
+  const digit=raw.match(/(?:^|\D)([123])(?:\D|$)/);
+  if(digit)grade=Number(digit[1]);
+  else if(/اولي|الاول|first|\b1st\b/.test(raw))grade=1;
+  else if(/تانيه|الثاني|ثاني|second|\b2nd\b/.test(raw))grade=2;
+  else if(/تالته|الثالث|ثالث|third|\b3rd\b/.test(raw))grade=3;
+  if(!grade)return 98;
+  return isPrep?grade:grade+3;
+}
+function sortedGroups(groups){
+  return [...(groups||[])].sort((a,b)=>groupGradeRank(a)-groupGradeRank(b)||String(a?.name||'').localeCompare(String(b?.name||''),'ar'));
+}
+
 const listLimits={};
 function listLimit(key){return listLimits[key]||100;}
 function showMoreRow(key,total,shown,colspan,renderFn){
@@ -2837,7 +2861,7 @@ async function prepareHomeworkUploadImage(file){
     if(sourceUrl)URL.revokeObjectURL(sourceUrl);
   }
 }
-function options(id,items,placeholder){if(!$(id))return;$(id).innerHTML=(placeholder?'<option value="">'+placeholder+'</option>':'')+items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
+function options(id,items,placeholder){if(!$(id))return;$(id).innerHTML=(placeholder?'<option value="">'+placeholder+'</option>':'')+sortedGroups(items).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
 function addGroup(){
   if(!requireRole(['admin']))return;
   let name=$('groupName').value.trim();
@@ -2873,11 +2897,11 @@ function editStudent(id){
   const guardian=prompt('ولي الأمر:',s.guardian||''); if(guardian===null)return;
   const stage=prompt('المرحلة:',s.stage||''); if(stage===null)return;
   const fee=prompt('الاشتراك الشهري بالجنيه:',String(s.fee??0)); if(fee===null)return;
-  const groupChoices=db.groups.map((g,i)=>`${i+1}) ${g.name}`).join('\n');
+  const orderedGroups=sortedGroups(db.groups);const groupChoices=orderedGroups.map((g,i)=>`${i+1}) ${g.name}`).join('\n');
   const groupInput=prompt('اختر مجموعة الطالب بكتابة رقمها أو اسمها أو معرّفها. اتركها فارغة إذا لم تكن له مجموعة:\n'+(groupChoices||'لا توجد مجموعات مسجلة'),s.groupId||'');
   if(groupInput===null)return;
   const groupText=groupInput.trim();
-  const selectedGroup=groupText===''?null:(db.groups.find((g,i)=>String(i+1)===groupText)||db.groups.find(g=>g.id===groupText)||db.groups.find(g=>g.name.trim().toLowerCase()===groupText.toLowerCase()));
+  const selectedGroup=groupText===''?null:(orderedGroups.find((g,i)=>String(i+1)===groupText)||db.groups.find(g=>g.id===groupText)||db.groups.find(g=>g.name.trim().toLowerCase()===groupText.toLowerCase()));
   if(groupText && !selectedGroup)return alert('لم أجد هذه المجموعة. اكتب رقم المجموعة أو اسمها كما يظهر في القائمة.');
   if(!name.trim())return alert('اسم الطالب مطلوب');
   s.name=name.trim(); s.phone=phone.trim(); s.guardian=guardian.trim();
@@ -3604,7 +3628,7 @@ window.__hwPublishedGroupFilter=window.__hwPublishedGroupFilter||{selectedId:'',
 function renderHomeworkGroupFilter(){
   const host=$('hwPublishedGroupPicker');if(!host)return;
   const st=window.__hwPublishedGroupFilter;
-  const groups=db.groups||[];
+  const groups=sortedGroups(db.groups||[]);
   if(st.selectedId&&!groups.some(g=>String(g.id)===String(st.selectedId)))st.selectedId='';
   const selected=groups.find(g=>String(g.id)===String(st.selectedId));
   const row=(id,name,meta)=>{
@@ -3898,7 +3922,7 @@ async function importExamQuestionsFile(input){
 /* Multi-group publishing: one copy per group; picker is a single button that expands to choose groups. */
 window.__examPickers=window.__examPickers||{main:{selected:new Set(),exclude:new Set(),open:false},other:{selected:new Set(),exclude:new Set(),examId:null,open:false},homework:{selected:new Set(),exclude:new Set(),open:false},vocab:{selected:new Set(),exclude:new Set(),open:false},reading:{selected:new Set(),exclude:new Set(),open:false}};window.__examPickers.homework=window.__examPickers.homework||{selected:new Set(),exclude:new Set(),open:false};window.__examPickers.vocab=window.__examPickers.vocab||{selected:new Set(),exclude:new Set(),open:false};window.__examPickers.reading=window.__examPickers.reading||{selected:new Set(),exclude:new Set(),open:false};
 function examPickerHost(ctx){return $({main:'examGroupPicker',homework:'hwImportGroupPicker',vocab:'vocabGroupPicker',reading:'readingGroupPicker'}[ctx]||'examPublishPicker')}
-function examPickerAvailableGroups(ctx){const st=window.__examPickers[ctx];return (db.groups||[]).filter(g=>!st.exclude.has(String(g.id)))}
+function examPickerAvailableGroups(ctx){const st=window.__examPickers[ctx];return sortedGroups((db.groups||[]).filter(g=>!st.exclude.has(String(g.id))))}
 function renderGroupPicker(ctx){
   const host=examPickerHost(ctx);if(!host)return;
   const st=window.__examPickers[ctx];
@@ -3978,7 +4002,7 @@ window.__examPublishedGroupFilter=window.__examPublishedGroupFilter||{selectedId
 function renderExamGroupFilter(){
   const host=$('examPublishedGroupPicker');if(!host)return;
   const st=window.__examPublishedGroupFilter;
-  const groups=db.groups||[];
+  const groups=sortedGroups(db.groups||[]);
   if(st.selectedId&&!groups.some(g=>String(g.id)===String(st.selectedId)))st.selectedId='';
   const selected=groups.find(g=>String(g.id)===String(st.selectedId));
   const row=(id,name,meta)=>{
@@ -4291,7 +4315,7 @@ function leaderboardDateRange(){
 }
 function getLeaderboardGroups(){
   const selected=$('leaderGroupFilter')?.value||'';
-  return (db.groups||[]).filter(g=>!selected||g.id===selected);
+  return sortedGroups((db.groups||[]).filter(g=>!selected||g.id===selected));
 }
 function getGroupLeaders(groupId,range){
   const students=(db.students||[]).filter(s=>s.groupId===groupId);
@@ -4322,7 +4346,7 @@ function renderLeaderboard(){
   const filter=$('leaderGroupFilter'),host=$('leaderboardContent');if(!host)return;
   if(filter){
     const current=filter.value;
-    filter.innerHTML='<option value="">كل المجموعات</option>'+(db.groups||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+    filter.innerHTML='<option value="">كل المجموعات</option>'+sortedGroups(db.groups||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
     if((db.groups||[]).some(g=>g.id===current))filter.value=current;
   }
   const dateInput=$('leaderDate');
@@ -4371,12 +4395,12 @@ if(page==='evaluations'){options('evalGroup',db.groups,'اختر المجموع�
 if(page==='finance'){options('payGroup',db.groups,'اختر المجموعة');updatePayStudents();}
 if(page==='reports')options('reportStudent',db.students,'اختر الطالب');
 if(page==='homework'||page==='exams'){renderGroupPicker('main');renderGroupPicker('homework');}
-if(page==='students'){const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();}
-if(page==='groups')$('groupsCards').innerHTML=db.groups.map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" role="button" tabindex="0" aria-label="عرض طلاب ${esc(g.name)}" onclick="showGroupStudents('${g.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showGroupStudents('${g.id}')}"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions" onkeydown="event.stopPropagation()"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
+if(page==='students'){const studentsGroupFilter=$('studentsGroupFilter');if(studentsGroupFilter){studentsGroupFilter.innerHTML='<option value="">كل المجموعات</option>'+sortedGroups(db.groups).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedStudentsGroup)))studentsGroupFilter.value=selectedStudentsGroup;}renderStudentRows();}
+if(page==='groups')$('groupsCards').innerHTML=sortedGroups(db.groups).map(g=>{const count=db.students.filter(s=>s.groupId===g.id).length;return `<div class="group-card" role="button" tabindex="0" aria-label="عرض طلاب ${esc(g.name)}" onclick="showGroupStudents('${g.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showGroupStudents('${g.id}')}"><h3>${esc(g.name)}</h3><p>${esc(g.stage||'لم تحدد المرحلة والصف')}</p><p>🕒 ${esc(g.time||'لم يحدد الموعد')}</p><p>👥 ${count} طالب</p>${isAssistant()?'':`<div class="group-card-actions" onkeydown="event.stopPropagation()"><button type="button" class="secondary" onclick="event.stopPropagation();editGroup('${g.id}')">تعديل</button><button type="button" class="red" onclick="event.stopPropagation();delItem('groups','${g.id}')">حذف</button></div>`}</div>`}).join('')||'<div class="empty">لا توجد مجموعات بعد</div>';
 if(page==='evaluations'){const evalMonth=localMonthISO(),evalTotals=db.evaluations.filter(e=>String(e.date||'').startsWith(evalMonth)).map(e=>Number(e.total)||0),evalAvg=evalTotals.length?Math.round(evalTotals.reduce((a,b)=>a+b,0)/evalTotals.length):0,evalBest=evalTotals.length?Math.max(...evalTotals):0;
 $('evaluationSummary').innerHTML=`<div class="evaluation-stat"><span>📋 تقييمات الشهر الحالي</span><b>${evalTotals.length}</b><small>تقييم مسجل هذا الشهر · يتصفر أول كل شهر</small></div><div class="evaluation-stat"><span>📈 متوسط الشهر الحالي</span><b>${evalAvg}<em>/50</em></b><small>${evalAvg>=42.5?'مستوى ممتاز':evalAvg>=35?'مستوى جيد جداً':evalAvg>=25?'يحتاج متابعة':'متابعة وتشجيع'}</small></div><div class="evaluation-stat"><span>🏅 أعلى درجة</span><b>${evalBest}<em>/50</em></b><small>أعلى تقييم هذا الشهر</small></div>`;
-const historyGroup=$('evalHistoryGroup');if(historyGroup){historyGroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedEvaluationHistoryGroup)))historyGroup.value=selectedEvaluationHistoryGroup;}renderEvaluationHistory();}
-if(page==='finance'){const fgroup=$('financeGroup');if(fgroup){const keep=fgroup.value;fgroup.innerHTML='<option value="">كل المجموعات</option>'+db.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>g.id===keep))fgroup.value=keep;}renderFinance();}
+const historyGroup=$('evalHistoryGroup');if(historyGroup){historyGroup.innerHTML='<option value="">كل المجموعات</option>'+sortedGroups(db.groups).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>String(g.id)===String(selectedEvaluationHistoryGroup)))historyGroup.value=selectedEvaluationHistoryGroup;}renderEvaluationHistory();}
+if(page==='finance'){const fgroup=$('financeGroup');if(fgroup){const keep=fgroup.value;fgroup.innerHTML='<option value="">كل المجموعات</option>'+sortedGroups(db.groups).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');if(db.groups.some(g=>g.id===keep))fgroup.value=keep;}renderFinance();}
 $('sStudents').textContent=db.students.length;$('sGroups').textContent=db.groups.length;
 if(page==='dashboard'){
 // استخدم التاريخ المحلي للجهاز، ولا تحتسب أي سجل لطالب تم حذفه.
@@ -4642,7 +4666,7 @@ function renderVocabulary(){
   const allLessons=db.vocabLessons||[];
   if(filter){
     const selected=filter.value;
-    const groups=db.groups||[];
+    const groups=sortedGroups(db.groups||[]);
     filter.innerHTML='<option value="">كل المجموعات</option>'+groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
     if(groups.some(g=>String(g.id)===String(selected)))filter.value=selected;
   }
@@ -6000,7 +6024,7 @@ function renderReadingManager(){
   const filter=$('readingPublishedGroupFilter');
   const selected=filter?.value||'';
   if(filter){
-    const groups=db.groups||[];
+    const groups=sortedGroups(db.groups||[]);
     filter.innerHTML='<option value="">كل المجموعات</option>'+groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
     filter.value=groups.some(g=>g.id===selected)?selected:'';
   }
