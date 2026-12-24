@@ -2372,6 +2372,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <button data-page="exams">📋 الامتحانات</button>
 <button data-page="vocabulary">🔤 الكلمات</button>
 <button data-page="reading">📖 القراءة والاستماع</button>
+<button data-page="grammar">📚 القواعد</button>
 <button data-page="leaderboard">🏆 الأوائل</button>
 <button data-page="reports">📄 التقارير</button>
 <button data-page="users">🔐 المستخدمون</button>
@@ -2604,6 +2605,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 </div>
 <div id="vocabPractice" class="panel hidden"><div class="toolbar"><h2 id="vocabPracticeTitle">تدريب الكلمات</h2><button class="secondary" onclick="closeVocabPractice()">إغلاق التدريب</button></div><div id="vocabPracticeBody"></div></div>
 </div>
+<div id="grammar" class="page hidden"><div id="adminGrammarPanel" class="panel"><div class="student-vocab-heading"><div><h2>📚 القواعد</h2><p class="hint">معاينة المدير: الأخطاء الشائعة وقواعد المنهج كما يراها الطالب، مع تبديل الصفوف.</p></div></div><div id="adminGrammarContent"></div></div></div>
 <div id="leaderboard" class="page hidden">
   <div class="panel leaderboard-panel">
     <div class="leaderboard-heading"><div><h2>🏆 لوحة الشرف والأوائل</h2><p>الترتيب يتصفر أول كل شهر عشان يبقى عندنا فائز كل شهر، والتقييمات القديمة محفوظة في السجل. اختر تاريخًا من أي شهر فات لعرض فائزه.</p></div><span class="leaderboard-trophy">🏆</span></div>
@@ -7802,7 +7804,7 @@ function restoreStaffPage(){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='dashboard'));
   return true;
 }
-document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();}));
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();if(nextPage==='grammar')renderGrammarHome();}));
 $('attDate').value=localDateISO();$('reportMonth').value=localMonthISO();
 (async()=>{try{showGate('login');}catch(e){}await restoreOfflineVault();try{renderAll();}catch(err){console.error('Initial render failed:',err);}await initializeCloudApp();})().catch(err=>{console.error('Application startup failed:',err);showGate('login');showCloudMessage('تعذر بدء التطبيق. حدّث الصفحة وحاول مرة أخرى.');});
 </script>
@@ -8754,79 +8756,79 @@ label>select{flex:0 0 auto!important}
 .grammar-wrong{background:#fdf2f2;border:1.5px solid #f3c2c0;border-radius:12px;padding:10px 14px;margin:8px 0}
 .grammar-right{background:#efe9ff;border:1.5px solid #6845c2;border-radius:12px;padding:10px 14px;margin:8px 0;color:#3b2a6b;font-weight:700}
 .grammar-check{display:inline-flex;width:24px;height:24px;border-radius:50%;background:#6845c2;color:#fff;align-items:center;justify-content:center;font-size:14px;vertical-align:middle}
-#studentGrammarPanel .feat-ok{color:#6845c2}
-#studentGrammarPanel .feat-card{border-color:#d9ccff;background:#fbfaff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-ok{color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-card{border-color:#d9ccff;background:#fbfaff}
 /* قسم القواعد بنفسجي بالكامل: يتغلب على ثيم الأزرار الأخضر العام */
-#studentGrammarPanel h2,#studentGrammarPanel h3{color:#3b2a6b}
-#studentGrammarPanel .hint{color:#817895}
-#studentGrammarPanel button{background:linear-gradient(110deg,#6845c2,#8b6fe8);color:#fff;box-shadow:0 5px 13px rgba(104,69,194,.25)}
-#studentGrammarPanel button:hover{box-shadow:0 9px 20px rgba(104,69,194,.3)}
-#studentGrammarPanel button.secondary{background:#f1ebff;color:#563b8f;border:1px solid #d9ccff;box-shadow:none}
-#studentGrammarPanel button.secondary:hover{background:#e6dcff;border-color:#c9b8f5}
-#studentGrammarPanel .grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
-#studentGrammarPanel .grammar-hero h3{color:#fff}
-#studentGrammarPanel .grammar-progress{background:rgba(255,255,255,.35)}
-#studentGrammarPanel .grammar-progress>div{background:#fff}
-#studentGrammarPanel .grammar-home-card{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border:none}
-#studentGrammarPanel .grammar-home-card small{color:#efe9ff}
-#studentGrammarPanel .grammar-card{background:#fff;color:#3b2a6b;border:1.5px solid #e8e0ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
-#studentGrammarPanel .grammar-card:hover{border-color:#6845c2}
-#studentGrammarPanel .grammar-card.done{background:#efe9ff;border-color:#6845c2}
-#studentGrammarPanel .grammar-card .num{background:#efe9ff;color:#6845c2}
-#studentGrammarPanel .grammar-card.done .num{background:#6845c2;color:#fff}
-#studentGrammarPanel .grammar-card b{color:#3b2a6b}
-#studentGrammarPanel .grammar-card small{color:#817895}
-#studentGrammarPanel .grammar-unit-head{background:#f1ebff;color:#3b2a6b;border:1.5px solid #e3d8ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
-#studentGrammarPanel .grammar-unit-head:hover{background:#e9e0ff}
-#studentGrammarPanel .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
-#studentGrammarPanel .grammar-unit-head b{color:#3b2a6b}
-#studentGrammarPanel .grammar-unit-head small{color:#6845c2}
-#studentGrammarPanel .grammar-unit-head .uarrow{background:#fff;color:#6845c2}
-#studentGrammarPanel .feat-level{background:#f7f5ff;color:#3b2a6b;border:2px solid #e8e0ff;box-shadow:none}
-#studentGrammarPanel .feat-level:hover{border-color:#6845c2;background:#efe9ff}
-#studentGrammarPanel .feat-level.active{background:#6845c2;color:#fff;border-color:#6845c2}
-#studentGrammarPanel .feat-choice{background:#f7f5ff;color:#3b2a6b;border:1.5px solid #e0d4ff;box-shadow:none}
-#studentGrammarPanel .feat-choice:hover{background:#efe9ff;border-color:#6845c2}
-#studentGrammarPanel .feat-choice:disabled{opacity:.85}
+:is(#studentGrammarPanel,#adminGrammarPanel) h2,:is(#studentGrammarPanel,#adminGrammarPanel) h3{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel) .hint{color:#817895}
+:is(#studentGrammarPanel,#adminGrammarPanel) button{background:linear-gradient(110deg,#6845c2,#8b6fe8);color:#fff;box-shadow:0 5px 13px rgba(104,69,194,.25)}
+:is(#studentGrammarPanel,#adminGrammarPanel) button:hover{box-shadow:0 9px 20px rgba(104,69,194,.3)}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.secondary{background:#f1ebff;color:#563b8f;border:1px solid #d9ccff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.secondary:hover{background:#e6dcff;border-color:#c9b8f5}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero h3{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-progress{background:rgba(255,255,255,.35)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-progress>div{background:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card small{color:#efe9ff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card{background:#fff;color:#3b2a6b;border:1.5px solid #e8e0ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card:hover{border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card.done{background:#efe9ff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card .num{background:#efe9ff;color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card.done .num{background:#6845c2;color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card b{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card small{color:#817895}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head{background:#f1ebff;color:#3b2a6b;border:1.5px solid #e3d8ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head:hover{background:#e9e0ff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head b{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head small{color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .uarrow{background:#fff;color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level{background:#f7f5ff;color:#3b2a6b;border:2px solid #e8e0ff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level:hover{border-color:#6845c2;background:#efe9ff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level.active{background:#6845c2;color:#fff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice{background:#f7f5ff;color:#3b2a6b;border:1.5px solid #e0d4ff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:hover{background:#efe9ff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:disabled{opacity:.85}
 
 /* ===== شرح قواعد تفاعلي ملون (بنفسجي أساسًا، بلا أخضر) ===== */
-#studentGrammarPanel .gb-sec{--gb:#6845c2;--gb2:#8b6fe8;--gbbg:#f4efff;border:2px solid var(--gb);border-radius:16px;margin:14px 0;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(104,69,194,.10);animation:gbIn .45s ease both}
-#studentGrammarPanel .gb-sec:nth-of-type(2){animation-delay:.05s}#studentGrammarPanel .gb-sec:nth-of-type(3){animation-delay:.1s}#studentGrammarPanel .gb-sec:nth-of-type(4){animation-delay:.15s}#studentGrammarPanel .gb-sec:nth-of-type(5){animation-delay:.2s}#studentGrammarPanel .gb-sec:nth-of-type(6){animation-delay:.25s}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec{--gb:#6845c2;--gb2:#8b6fe8;--gbbg:#f4efff;border:2px solid var(--gb);border-radius:16px;margin:14px 0;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(104,69,194,.10);animation:gbIn .45s ease both}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(2){animation-delay:.05s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(3){animation-delay:.1s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(4){animation-delay:.15s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(5){animation-delay:.2s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(6){animation-delay:.25s}
 @keyframes gbIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-#studentGrammarPanel .gb-use{--gb:#6845c2;--gb2:#9a7ff0;--gbbg:#f4efff}
-#studentGrammarPanel .gb-form{--gb:#3f5fc4;--gb2:#6f8fe8;--gbbg:#eef2ff}
-#studentGrammarPanel .gb-neg{--gb:#c2436e;--gb2:#e8739b;--gbbg:#fff0f4}
-#studentGrammarPanel .gb-ques{--gb:#d97a16;--gb2:#f0a24a;--gbbg:#fff6ea}
-#studentGrammarPanel .gb-keys{--gb:#a03d9e;--gb2:#c86ac4;--gbbg:#fdf0fc}
-#studentGrammarPanel .gb-note{--gb:#563b8f;--gb2:#7a5fc0;--gbbg:#f1ebff}
-#studentGrammarPanel .gb-other{--gb:#7a4fd0;--gb2:#a583e8;--gbbg:#f6f1ff}
-#studentGrammarPanel button.gb-head{width:100%;display:flex;align-items:center;gap:10px;text-align:right;background:linear-gradient(120deg,var(--gb),var(--gb2));color:#fff;border:none;border-radius:0;padding:13px 16px;cursor:pointer;box-shadow:none;font-size:16px}
-#studentGrammarPanel button.gb-head:hover{filter:brightness(1.07);box-shadow:none}
-#studentGrammarPanel .gb-head .gb-ico{font-size:20px;flex:none}
-#studentGrammarPanel .gb-head b{flex:1;line-height:1.6}
-#studentGrammarPanel .gb-head .gb-arrow{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .25s;font-size:13px}
-#studentGrammarPanel .gb-sec.closed .gb-arrow{transform:rotate(-90deg)}
-#studentGrammarPanel .gb-body{padding:6px 16px 14px;background:linear-gradient(180deg,var(--gbbg),#fff 130px)}
-#studentGrammarPanel .gb-sec.closed .gb-body{display:none}
-#studentGrammarPanel .grammar-book .gb-body h4{display:none}
-#studentGrammarPanel .grammar-formula{background:#fff;border:2px dashed var(--gb,#6845c2);color:#3b2a6b;font-size:16px;box-shadow:0 3px 10px rgba(104,69,194,.10)}
-#studentGrammarPanel .grammar-ex{position:relative;background:#fff;border:1.5px solid #e3d8ff;border-right:5px solid var(--gb,#8b6fe8);border-radius:12px;padding:10px 48px 10px 12px;margin:8px 0;line-height:1.9;box-shadow:0 2px 8px rgba(104,69,194,.07)}
-#studentGrammarPanel button.gb-speak{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gb,#6845c2),var(--gb2,#8b6fe8));color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(104,69,194,.3);padding:0}
-#studentGrammarPanel button.gb-speak:hover{transform:scale(1.1)}
-#studentGrammarPanel .gb-keys .grammar-table td{font-weight:700}
-#studentGrammarPanel .gb-keys ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:10px 0}
-#studentGrammarPanel .gb-keys li{background:#fff;border:2px solid var(--gb);color:#5c2a5a;border-radius:16px;padding:8px 14px;max-width:100%;font-weight:800;line-height:1.7;box-shadow:0 2px 7px rgba(160,61,158,.15)}
-#studentGrammarPanel .gb-note .gb-body{background:linear-gradient(180deg,#f1ebff,#fff 130px)}
-#studentGrammarPanel .grammar-table th{background:var(--gb,#6845c2)}
-#studentGrammarPanel .gb-jump{display:block;width:100%;margin:16px 0 4px;padding:15px;border:none;border-radius:14px;background:linear-gradient(120deg,#6845c2,#a03d9e);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(104,69,194,.3)}
-#studentGrammarPanel .gb-jump:hover{filter:brightness(1.08)}
-#studentGrammarPanel .grammar-wrong-ex{border-color:#f3c2c0;border-right-color:#c2436e;background:#fff7f8;text-decoration:line-through;text-decoration-color:rgba(194,67,110,.55)}
-#studentGrammarPanel .gb-sec .grammar-formula{margin:10px 0}
-#studentGrammarPanel .grammar-right-ex{border:2px dashed var(--gb);background:#fff;font-size:17px;text-align:center}
-#studentGrammarPanel .gb-ques .feat-choice{background:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-use{--gb:#6845c2;--gb2:#9a7ff0;--gbbg:#f4efff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-form{--gb:#3f5fc4;--gb2:#6f8fe8;--gbbg:#eef2ff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-neg{--gb:#c2436e;--gb2:#e8739b;--gbbg:#fff0f4}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques{--gb:#d97a16;--gb2:#f0a24a;--gbbg:#fff6ea}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys{--gb:#a03d9e;--gb2:#c86ac4;--gbbg:#fdf0fc}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-note{--gb:#563b8f;--gb2:#7a5fc0;--gbbg:#f1ebff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-other{--gb:#7a4fd0;--gb2:#a583e8;--gbbg:#f6f1ff}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head{width:100%;display:flex;align-items:center;gap:10px;text-align:right;background:linear-gradient(120deg,var(--gb),var(--gb2));color:#fff;border:none;border-radius:0;padding:13px 16px;cursor:pointer;box-shadow:none;font-size:16px}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head:hover{filter:brightness(1.07);box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-ico{font-size:20px;flex:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head b{flex:1;line-height:1.6}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-arrow{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .25s;font-size:13px}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec.closed .gb-arrow{transform:rotate(-90deg)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-body{padding:6px 16px 14px;background:linear-gradient(180deg,var(--gbbg),#fff 130px)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec.closed .gb-body{display:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book .gb-body h4{display:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-formula{background:#fff;border:2px dashed var(--gb,#6845c2);color:#3b2a6b;font-size:16px;box-shadow:0 3px 10px rgba(104,69,194,.10)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-ex{position:relative;background:#fff;border:1.5px solid #e3d8ff;border-right:5px solid var(--gb,#8b6fe8);border-radius:12px;padding:10px 48px 10px 12px;margin:8px 0;line-height:1.9;box-shadow:0 2px 8px rgba(104,69,194,.07)}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-speak{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gb,#6845c2),var(--gb2,#8b6fe8));color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(104,69,194,.3);padding:0}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-speak:hover{transform:scale(1.1)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys .grammar-table td{font-weight:700}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:10px 0}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys li{background:#fff;border:2px solid var(--gb);color:#5c2a5a;border-radius:16px;padding:8px 14px;max-width:100%;font-weight:800;line-height:1.7;box-shadow:0 2px 7px rgba(160,61,158,.15)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-note .gb-body{background:linear-gradient(180deg,#f1ebff,#fff 130px)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-table th{background:var(--gb,#6845c2)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump{display:block;width:100%;margin:16px 0 4px;padding:15px;border:none;border-radius:14px;background:linear-gradient(120deg,#6845c2,#a03d9e);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(104,69,194,.3)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump:hover{filter:brightness(1.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-wrong-ex{border-color:#f3c2c0;border-right-color:#c2436e;background:#fff7f8;text-decoration:line-through;text-decoration-color:rgba(194,67,110,.55)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec .grammar-formula{margin:10px 0}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-right-ex{border:2px dashed var(--gb);background:#fff;font-size:17px;text-align:center}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques .feat-choice{background:#fff}
 
-#studentGrammarPanel .grammar-book li{margin:5px 0;line-height:1.9}
-#studentGrammarPanel .grammar-book strong{color:#563b8f}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book li{margin:5px 0;line-height:1.9}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book strong{color:#563b8f}
 </style>
 <script>
 /* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب ===== */
@@ -9013,9 +9015,10 @@ const ARAB_ERROR_LESSONS=[
 let __grammarState=null;
 function grammarDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('grammarDoneLessons')||'[]'))}catch(e){return new Set()}}
 function markGrammarDone(i){const d=grammarDoneSet();d.add(i);try{localStorage.setItem('grammarDoneLessons',JSON.stringify([...d]))}catch(e){}}
+function grammarHost(){const a=$('adminGrammarContent');const gp=$('grammar');if(a&&gp&&!gp.classList.contains('hidden'))return a;return $('studentGrammarContent')}
 function showStudentGrammar(){showStudentSection('grammar');renderGrammarHome();}
 function renderGrammarHome(){
-  const host=$('studentGrammarContent');if(!host)return;__grammarState=null;__currGrammar=null;
+  const host=grammarHost();if(!host)return;__grammarState=null;__currGrammar=null;
   const done=grammarDoneSet();const cdone=currGrammarDoneSet();
   const totalCurr=grammarIsStaff()?Object.values(CURRICULUM_GRAMMAR).reduce((a,x)=>a+x.length,0):(CURRICULUM_GRAMMAR[studentGradeGuess()]||[]).length;
   host.innerHTML='<div class="grammar-hero"><h3>📚 القواعد</h3><div>اختر القسم اللي عاوز تذاكره</div></div>'
@@ -9025,7 +9028,7 @@ function renderGrammarHome(){
     +'</div>';
 }
 function renderGrammarLessons(){
-  const host=$('studentGrammarContent');if(!host)return;
+  const host=grammarHost();if(!host)return;
   __grammarState=null;
   const done=grammarDoneSet();
   const pct=Math.round(done.size/ARAB_ERROR_LESSONS.length*100);
@@ -9037,7 +9040,7 @@ function grammarSection(kind,icon,title,body){
   return '<section class="gb-sec '+kind+'"><button type="button" class="gb-head" onclick="this.parentElement.classList.toggle(\'closed\')"><span class="gb-ico">'+icon+'</span><b>'+title+'</b><span class="gb-arrow">▼</span></button><div class="gb-body">'+body+'</div></section>';
 }
 function openGrammarLesson(i){
-  const l=ARAB_ERROR_LESSONS[i];const host=$('studentGrammarContent');if(!l||!host)return;
+  const l=ARAB_ERROR_LESSONS[i];const host=grammarHost();if(!l||!host)return;
   __grammarState={index:i,answered:false};
   const done=grammarDoneSet();
   host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarLessons()">⬅️ كل الدروس</button>'
@@ -9060,7 +9063,7 @@ function answerGrammarQuiz(btn){
   const l=ARAB_ERROR_LESSONS[__grammarState.index];
   const ok=String(btn.dataset.value)===String(l.quiz.correct);
   markGrammarDone(__grammarState.index);
-  document.querySelectorAll('#studentGrammarContent .feat-choice').forEach(b=>{b.disabled=true;if(String(b.dataset.value)===String(l.quiz.correct)){b.style.background='#efe9ff';b.style.borderColor='#6845c2'}});
+  document.querySelectorAll('#studentGrammarContent .feat-choice, #adminGrammarContent .feat-choice').forEach(b=>{b.disabled=true;if(String(b.dataset.value)===String(l.quiz.correct)){b.style.background='#efe9ff';b.style.borderColor='#6845c2'}});
   if(!ok){btn.style.background='#fde3e1';btn.style.borderColor='#b3261e'}
   const fb=$('grammarFeedback');
   if(fb)fb.innerHTML='<p class="'+(ok?'feat-ok':'feat-bad')+'">'+(ok?'✓ صح! برافو عليك':'❌ خطأ. الصح: '+esc(l.quiz.correct))+'</p><p class="hint">'+esc(l.quiz.explain)+'</p>'
@@ -9097,7 +9100,7 @@ function chooseGrammarGrade(g){
   renderCurriculumGrammar(g);
 }
 function renderCurriculumGrammar(grade){
-  const host=$('studentGrammarContent');if(!host)return;__currGrammar=null;
+  const host=grammarHost();if(!host)return;__currGrammar=null;
   const gradeNamesAll={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
   const staff=grammarIsStaff();
   const ownGrade=staff?null:studentOwnGrammarGrade();
@@ -9191,7 +9194,7 @@ function scrollToCurrGrammarQuiz(){
 }
 function openCurriculumRule(grade,i){
   if(!grammarIsStaff()&&String(grade)!==String(studentGradeGuess())){renderCurriculumGrammar();return;}
-  const r=(CURRICULUM_GRAMMAR[grade]||[])[i];const host=$('studentGrammarContent');if(!r||!host)return;
+  const r=(CURRICULUM_GRAMMAR[grade]||[])[i];const host=grammarHost();if(!r||!host)return;
   __currGrammar={grade,index:i,q:0,score:0,answered:false};
   host.innerHTML='<button type="button" class="secondary" onclick="renderCurriculumGrammar(\''+grade+'\')">⬅️ قواعد المنهج</button>'
     +'<div class="feat-card" style="margin-top:10px"><div class="grammar-lesson-head"><span class="num">'+(i+1)+'</span><h3 style="margin:0" dir="auto">'+esc(r.title)+'</h3><small class="hint">الوحدة '+r.unit+' · درس '+esc(r.lesson)+'</small></div>'
