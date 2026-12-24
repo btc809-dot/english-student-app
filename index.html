@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ز</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ح</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -7340,7 +7340,7 @@ function studentExamReviewHtml(exam,result,qs){
       status=ok?'correct':'wrong';badge=ok?'✅ صح':'❌ خطأ';
       detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${ok?'':`<p class="seexam-review-line" dir="auto">الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
     }
-    const listenHtml=(q.listeningText&&(!q.itemNo||q.itemNo===1))?`<p class="seexam-review-line" dir="ltr" style="text-align:left;background:#efe9ff;border-radius:10px;padding:10px"><b>نص الاستماع:</b> ${esc(q.listeningText)}</p>`:'';
+    const listenHtml=(q.listeningText&&q.section===1&&q.itemNo===1)?`<p class="seexam-review-line" dir="ltr" style="text-align:left;background:#efe9ff;border-radius:10px;padding:10px"><b>نص الاستماع:</b> ${esc(q.listeningText)}</p>`:'';
     const sectionHead=(q.sectionTitle&&(i===0||qs[i-1].section!==q.section))?`<div style="background:linear-gradient(115deg,#4b2e83,#6845c2);color:#fff;border-radius:12px;padding:10px 14px;margin:16px 0 4px;font-weight:900;font-size:16px">${esc(q.sectionTitle)}</div>`:'';
     return sectionHead+`<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${q.itemNo||i+1}. ${renderExamRichText(q.q)}</p>${listenHtml}<p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
   }).join('');
@@ -9616,7 +9616,7 @@ function finalModelQuestions(m){
     8:'السؤال الثامن — Paragraph · 4 درجات'};
   const add=(section,itemNo,q)=>qs.push({id:id(),section,sectionTitle:S[section],itemNo,...q});
   m.listening.items.forEach((it,k)=>add(1,k+1,{q:it.q,type:'fill',answer:it.a,a:it.a,listeningText:m.listening.text,points:1}));
-  m.mcq.forEach((q,k)=>add(2,k+1,{q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,speakText:q.q.replace(/___/g,' blank '),points:1}));
+  m.mcq.forEach((q,k)=>add(2,k+1,{q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,listeningText:m.listening.text,points:1}));
   add(3,1,{q:'اقرأ وأكمل بالكلمات في الصندوق',type:'wordbox',
     text:m.complete.passage.replace(/\((\d+)\)\s*___/g,'{{$1}}'),
     words:m.complete.box,answers:m.complete.answers,points:m.complete.answers.length});
