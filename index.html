@@ -8756,6 +8756,38 @@ label>select{flex:0 0 auto!important}
 .grammar-check{display:inline-flex;width:24px;height:24px;border-radius:50%;background:#6845c2;color:#fff;align-items:center;justify-content:center;font-size:14px;vertical-align:middle}
 #studentGrammarPanel .feat-ok{color:#6845c2}
 #studentGrammarPanel .feat-card{border-color:#d9ccff;background:#fbfaff}
+/* قسم القواعد بنفسجي بالكامل: يتغلب على ثيم الأزرار الأخضر العام */
+#studentGrammarPanel h2,#studentGrammarPanel h3{color:#3b2a6b}
+#studentGrammarPanel .hint{color:#817895}
+#studentGrammarPanel button{background:linear-gradient(110deg,#6845c2,#8b6fe8);color:#fff;box-shadow:0 5px 13px rgba(104,69,194,.25)}
+#studentGrammarPanel button:hover{box-shadow:0 9px 20px rgba(104,69,194,.3)}
+#studentGrammarPanel button.secondary{background:#f1ebff;color:#563b8f;border:1px solid #d9ccff;box-shadow:none}
+#studentGrammarPanel button.secondary:hover{background:#e6dcff;border-color:#c9b8f5}
+#studentGrammarPanel .grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+#studentGrammarPanel .grammar-hero h3{color:#fff}
+#studentGrammarPanel .grammar-progress{background:rgba(255,255,255,.35)}
+#studentGrammarPanel .grammar-progress>div{background:#fff}
+#studentGrammarPanel .grammar-home-card{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border:none}
+#studentGrammarPanel .grammar-home-card small{color:#efe9ff}
+#studentGrammarPanel .grammar-card{background:#fff;color:#3b2a6b;border:1.5px solid #e8e0ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+#studentGrammarPanel .grammar-card:hover{border-color:#6845c2}
+#studentGrammarPanel .grammar-card.done{background:#efe9ff;border-color:#6845c2}
+#studentGrammarPanel .grammar-card .num{background:#efe9ff;color:#6845c2}
+#studentGrammarPanel .grammar-card.done .num{background:#6845c2;color:#fff}
+#studentGrammarPanel .grammar-card b{color:#3b2a6b}
+#studentGrammarPanel .grammar-card small{color:#817895}
+#studentGrammarPanel .grammar-unit-head{background:#f1ebff;color:#3b2a6b;border:1.5px solid #e3d8ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+#studentGrammarPanel .grammar-unit-head:hover{background:#e9e0ff}
+#studentGrammarPanel .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+#studentGrammarPanel .grammar-unit-head b{color:#3b2a6b}
+#studentGrammarPanel .grammar-unit-head small{color:#6845c2}
+#studentGrammarPanel .grammar-unit-head .uarrow{background:#fff;color:#6845c2}
+#studentGrammarPanel .feat-level{background:#f7f5ff;color:#3b2a6b;border:2px solid #e8e0ff;box-shadow:none}
+#studentGrammarPanel .feat-level:hover{border-color:#6845c2;background:#efe9ff}
+#studentGrammarPanel .feat-level.active{background:#6845c2;color:#fff;border-color:#6845c2}
+#studentGrammarPanel .feat-choice{background:#f7f5ff;color:#3b2a6b;border:1.5px solid #e0d4ff;box-shadow:none}
+#studentGrammarPanel .feat-choice:hover{background:#efe9ff;border-color:#6845c2}
+#studentGrammarPanel .feat-choice:disabled{opacity:.85}
 </style>
 <script>
 /* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب ===== */
@@ -8946,7 +8978,7 @@ function showStudentGrammar(){showStudentSection('grammar');renderGrammarHome();
 function renderGrammarHome(){
   const host=$('studentGrammarContent');if(!host)return;__grammarState=null;__currGrammar=null;
   const done=grammarDoneSet();const cdone=currGrammarDoneSet();
-  const totalCurr=Object.values(CURRICULUM_GRAMMAR).reduce((a,x)=>a+x.length,0);
+  const totalCurr=grammarIsStaff()?Object.values(CURRICULUM_GRAMMAR).reduce((a,x)=>a+x.length,0):(CURRICULUM_GRAMMAR[studentGradeGuess()]||[]).length;
   host.innerHTML='<div class="grammar-hero"><h3>📚 القواعد</h3><div>اختر القسم اللي عاوز تذاكره</div></div>'
     +'<div class="grammar-home-grid">'
     +'<button type="button" class="grammar-home-card" onclick="renderGrammarLessons()"><b>⚠️ الأخطاء الشائعة</b><small>'+ARAB_ERROR_LESSONS.length+' دروس قصيرة بأشهر غلطات العرب وتصحيحها · خلصت '+done.size+' منهم</small></button>'
@@ -8993,18 +9025,46 @@ const CURRICULUM_GRAMMAR={"1": [{"unit": 1, "lesson": "1&2", "title": "Present S
 let __currGrammar=null;
 function currGrammarDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('curriculumGrammarDone')||'[]'))}catch(e){return new Set()}}
 function markCurrGrammarDone(key){const d=currGrammarDoneSet();d.add(key);try{localStorage.setItem('curriculumGrammarDone',JSON.stringify([...d]))}catch(e){}}
-function studentGradeGuess(){
+function grammarGradeFromText(txt){
+  const t=String(txt||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[إأآ]/g,'ا').replace(/ة/g,'ه');
+  if(!/اعداد/.test(t))return null;
+  if(/(^|\D)1\s*اعداد|اولى\s*اعداد|الاول\s*الاعدادي/.test(t))return '1';
+  if(/(^|\D)2\s*اعداد|تانيه\s*اعداد|ثانيه\s*اعداد|الثاني\s*الاعدادي/.test(t))return '2';
+  if(/(^|\D)3\s*اعداد|تالته\s*اعداد|ثالثه\s*اعداد|الثالث\s*الاعدادي/.test(t))return '3';
+  return null;
+}
+function studentOwnGrammarGrade(){
   try{
     const st=(db.students||[]).find(x=>String(x.id)===String(studentPortalStudentId));
-    const g=(db.groups||[]).find(x=>x.id===(st&&st.groupId));
-    const name=String((g&&g.name)||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/إ/g,'ا');
-    const m=name.match(/([123])\s*اعداد/);if(m)return m[1];
-  }catch(e){}
-  return localStorage.getItem('curriculumGrammarGrade')||'1';
+    const g=(db.groups||[]).find(x=>String(x.id)===String((st&&st.groupId)||studentPortalGroupId));
+    return grammarGradeFromText(g&&g.name)||grammarGradeFromText(g&&g.stage)||grammarGradeFromText(st&&st.stage)||null;
+  }catch(e){return null}
+}
+function grammarIsStaff(){return typeof currentRole!=='undefined'&&(currentRole==='admin'||currentRole==='assistant')}
+function studentGradeGuess(){
+  return studentOwnGrammarGrade()||localStorage.getItem('curriculumGrammarGrade')||'1';
+}
+function chooseGrammarGrade(g){
+  try{localStorage.setItem('curriculumGrammarGrade',String(g))}catch(e){}
+  renderCurriculumGrammar(g);
+}
+function changeGrammarGrade(){
+  try{localStorage.removeItem('curriculumGrammarGrade')}catch(e){}
+  renderCurriculumGrammar();
 }
 function renderCurriculumGrammar(grade){
   const host=$('studentGrammarContent');if(!host)return;__currGrammar=null;
-  grade=String(grade||studentGradeGuess());
+  const gradeNamesAll={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
+  const staff=grammarIsStaff();
+  const ownGrade=staff?null:studentOwnGrammarGrade();
+  if(!staff&&!ownGrade&&!localStorage.getItem('curriculumGrammarGrade')){
+    host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarHome()">⬅️ أقسام القواعد</button>'
+      +'<div class="grammar-hero" style="margin-top:10px"><h3>📘 قواعد المنهج</h3><div>اختر صفك الدراسي عشان تظهر لك قواعد صفك بس</div></div>'
+      +'<div class="syn-grid" style="grid-template-columns:1fr 1fr 1fr">'+['1','2','3'].map(g=>'<button type="button" class="feat-level" onclick="chooseGrammarGrade(\''+g+'\')">'+gradeNamesAll[g]+'</button>').join('')+'</div>';
+    return;
+  }
+  grade=String(staff?(grade||studentGradeGuess()):(ownGrade||localStorage.getItem('curriculumGrammarGrade')));
+  if(!CURRICULUM_GRAMMAR[grade])grade='1';
   try{localStorage.setItem('curriculumGrammarGrade',grade)}catch(e){}
   const rules=CURRICULUM_GRAMMAR[grade]||[];
   const done=currGrammarDoneSet();
@@ -9013,7 +9073,9 @@ function renderCurriculumGrammar(grade){
   const gradeNames={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
   let html='<button type="button" class="secondary" onclick="renderGrammarHome()">⬅️ أقسام القواعد</button>'
     +'<div class="grammar-hero" style="margin-top:10px"><h3>📘 قواعد المنهج — '+gradeNames[grade]+'</h3><div>'+rules.length+' قواعد من الكتاب · خلصت '+doneCount+' منهم</div><div class="grammar-progress"><div style="width:'+pct+'%"></div></div><small>تقدمك: '+pct+'%</small></div>'
-    +'<div class="syn-grid" style="grid-template-columns:1fr 1fr 1fr">'+['1','2','3'].map(g=>'<button type="button" class="feat-level'+(g===grade?' active':'')+'" onclick="renderCurriculumGrammar(\''+g+'\')">'+gradeNames[g]+'</button>').join('')+'</div>';
+    +(staff
+      ?'<div class="syn-grid" style="grid-template-columns:1fr 1fr 1fr">'+['1','2','3'].map(g=>'<button type="button" class="feat-level'+(g===grade?' active':'')+'" onclick="renderCurriculumGrammar(\''+g+'\')">'+gradeNames[g]+'</button>').join('')+'</div>'
+      :'<div class="grammar-unit-head" style="cursor:default"><span class="unum">🎓</span><b>'+gradeNames[grade]+'</b><small>قواعد صفك</small>'+(ownGrade?'':'<button type="button" class="secondary" onclick="changeGrammarGrade()">تغيير الصف</button>')+'</div>');
   const unitNames={1:'الوحدة الأولى',2:'الوحدة الثانية',3:'الوحدة الثالثة',4:'الوحدة الرابعة',5:'الوحدة الخامسة',6:'الوحدة السادسة'};
   let cardNo=0;
   for(let u=1;u<=6;u++){
@@ -9030,6 +9092,7 @@ function renderCurriculumGrammar(grade){
   host.innerHTML=html;
 }
 function openCurriculumRule(grade,i){
+  if(!grammarIsStaff()&&String(grade)!==String(studentGradeGuess())){renderCurriculumGrammar();return;}
   const r=(CURRICULUM_GRAMMAR[grade]||[])[i];const host=$('studentGrammarContent');if(!r||!host)return;
   __currGrammar={grade,index:i,q:0,score:0,answered:false};
   host.innerHTML='<button type="button" class="secondary" onclick="renderCurriculumGrammar(\''+grade+'\')">⬅️ قواعد المنهج</button>'
