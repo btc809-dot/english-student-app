@@ -2316,6 +2316,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
         <button class="student-menu-item" data-student-section="vocabulary" onclick="showStudentVocabulary()">🔤 الكلمات</button>
         <button class="student-menu-item" data-student-section="reading" onclick="showStudentReading()">📖 القراءة والاستماع</button>
         <button class="student-menu-item" data-student-section="grammar" onclick="showStudentGrammar()">📚 القواعد</button>
+        <button class="student-menu-item" data-student-section="final" onclick="showStudentFinal()">🎯 المراجعة النهائية</button>
         <button class="student-menu-item" data-student-section="evaluations" onclick="showStudentSection('evaluations')">⭐ التقييمات</button>
         <button class="student-menu-item" data-student-section="ranking" onclick="showStudentRanking()">🏆 الأوائل</button>
         <button class="student-menu-item" data-student-section="attendance" onclick="showStudentSection('attendance')">✅ الحضور والانصراف</button>
@@ -2352,6 +2353,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
             <p id="readingPlaybackStatus" class="hint" aria-live="polite">اضغط على السماعة بجوار أي جملة للاستماع إليها.</p>
           </div>
         </div>
+        <div id="studentFinalPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🎯 المراجعة النهائية</h2><p class="hint">تذكير سريع بالقواعد والكلمات الأهم والامتحانات والنماذج الاسترشادية لصفك.</p></div></div><div id="studentFinalContent"></div></div>
         <div id="studentGrammarPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>📚 القواعد</h2><p class="hint">الأخطاء الشائعة وقواعد المنهج بشرح الكتاب نفسه وتدريب سريع.</p></div></div><div id="studentGrammarContent"></div></div>
         <div id="studentVocabularyPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🔤 الكلمات</h2><p class="hint">اختر درسًا لتتعلم الكلمات وتسمع النطق أو تبدأ اختبارًا قصيرًا.</p></div></div><div id="studentVocabLessonList"></div><div id="studentVocabPractice" class="hidden"><div class="student-vocab-heading"><h3 id="studentVocabPracticeTitle"></h3><button type="button" id="studentVocabBackBtn" class="secondary hidden" style="min-height:44px;font-weight:800" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button type="button" class="secondary" style="min-height:44px" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div><div id="studentVocabPracticeBody"></div></div></div>
       </div>
@@ -2373,6 +2375,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <button data-page="vocabulary">🔤 الكلمات</button>
 <button data-page="reading">📖 القراءة والاستماع</button>
 <button data-page="grammar">📚 القواعد</button>
+<button data-page="final">🎯 المراجعة النهائية</button>
 <button data-page="leaderboard">🏆 الأوائل</button>
 <button data-page="reports">📄 التقارير</button>
 <button data-page="users">🔐 المستخدمون</button>
@@ -2606,6 +2609,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div id="vocabPractice" class="panel hidden"><div class="toolbar"><h2 id="vocabPracticeTitle">تدريب الكلمات</h2><button class="secondary" onclick="closeVocabPractice()">إغلاق التدريب</button></div><div id="vocabPracticeBody"></div></div>
 </div>
 <div id="grammar" class="page hidden"><div id="adminGrammarPanel" class="panel"><div class="student-vocab-heading"><div><h2>📚 القواعد</h2><p class="hint">معاينة المدير: الأخطاء الشائعة وقواعد المنهج كما يراها الطالب، مع تبديل الصفوف.</p></div></div><div id="adminGrammarContent"></div></div></div>
+<div id="final" class="page hidden"><div id="adminFinalPanel" class="panel"><div class="student-vocab-heading"><div><h2>🎯 المراجعة النهائية</h2><p class="hint">معاينة المدير: المراجعة النهائية كما يراها الطالب، مع تبديل الصفوف.</p></div></div><div id="adminFinalContent"></div></div></div>
 <div id="leaderboard" class="page hidden">
   <div class="panel leaderboard-panel">
     <div class="leaderboard-heading"><div><h2>🏆 لوحة الشرف والأوائل</h2><p>الترتيب يتصفر أول كل شهر عشان يبقى عندنا فائز كل شهر، والتقييمات القديمة محفوظة في السجل. اختر تاريخًا من أي شهر فات لعرض فائزه.</p></div><span class="leaderboard-trophy">🏆</span></div>
@@ -6283,7 +6287,7 @@ function stopAllSectionActivity(){
 
 function showStudentSection(section){
   if(section!==activeStudentSection){stopAllSectionActivity();activeStudentSection=section;}
-  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel',grammar:'studentGrammarPanel'};
+  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel',grammar:'studentGrammarPanel',final:'studentFinalPanel'};
   Object.values(map).forEach(id=>$(id)?.classList.add('hidden'));
   $(map[section])?.classList.remove('hidden');
   document.querySelectorAll('.student-menu-item').forEach(btn=>btn.classList.toggle('active',btn.dataset.studentSection===section));
@@ -7804,7 +7808,7 @@ function restoreStaffPage(){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='dashboard'));
   return true;
 }
-document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();if(nextPage==='grammar')renderGrammarHome();}));
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='final')setTimeout(()=>renderFinalHome(),0);if(b.dataset.page==='grammar')setTimeout(()=>renderGrammarHome(),0);const nextPage=b.dataset.page;if(currentRole==='assistant'&&['homework','reading'].includes(nextPage)){alert('هذا القسم غير متاح لحساب المساعد.');return;}const currentPage=document.querySelector('.page:not(.hidden)')?.id;if(currentPage!==nextPage)stopAllSectionActivity();document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$(nextPage)?.classList.remove('hidden');rememberStaffPage(nextPage);renderAll();if(nextPage==='vocabulary')refreshVocabularyStats();if(nextPage==='grammar')renderGrammarHome();}));
 $('attDate').value=localDateISO();$('reportMonth').value=localMonthISO();
 (async()=>{try{showGate('login');}catch(e){}await restoreOfflineVault();try{renderAll();}catch(err){console.error('Initial render failed:',err);}await initializeCloudApp();})().catch(err=>{console.error('Application startup failed:',err);showGate('login');showCloudMessage('تعذر بدء التطبيق. حدّث الصفحة وحاول مرة أخرى.');});
 </script>
@@ -8756,97 +8760,97 @@ label>select{flex:0 0 auto!important}
 .grammar-wrong{background:#fdf2f2;border:1.5px solid #f3c2c0;border-radius:12px;padding:10px 14px;margin:8px 0}
 .grammar-right{background:#efe9ff;border:1.5px solid #6845c2;border-radius:12px;padding:10px 14px;margin:8px 0;color:#3b2a6b;font-weight:700}
 .grammar-check{display:inline-flex;width:24px;height:24px;border-radius:50%;background:#6845c2;color:#fff;align-items:center;justify-content:center;font-size:14px;vertical-align:middle}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-ok{color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-card{border-color:#d9ccff;background:#fbfaff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-ok{color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-card{border-color:#d9ccff;background:#fbfaff}
 /* قسم القواعد بنفسجي بالكامل: يتغلب على ثيم الأزرار الأخضر العام */
-:is(#studentGrammarPanel,#adminGrammarPanel) h2,:is(#studentGrammarPanel,#adminGrammarPanel) h3{color:#3b2a6b}
-:is(#studentGrammarPanel,#adminGrammarPanel) .hint{color:#817895}
-:is(#studentGrammarPanel,#adminGrammarPanel) button{background:linear-gradient(110deg,#6845c2,#8b6fe8);color:#fff;box-shadow:0 5px 13px rgba(104,69,194,.25)}
-:is(#studentGrammarPanel,#adminGrammarPanel) button:hover{box-shadow:0 9px 20px rgba(104,69,194,.3)}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.secondary{background:#f1ebff;color:#563b8f;border:1px solid #d9ccff;box-shadow:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.secondary:hover{background:#e6dcff;border-color:#c9b8f5}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero h3{color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-progress{background:rgba(255,255,255,.35)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-progress>div{background:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card small{color:#efe9ff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card{background:#fff;color:#3b2a6b;border:1.5px solid #e8e0ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card:hover{border-color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card.done{background:#efe9ff;border-color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card .num{background:#efe9ff;color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card.done .num{background:#6845c2;color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card b{color:#3b2a6b}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card small{color:#817895}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head{background:#f1ebff;color:#3b2a6b;border:1.5px solid #e3d8ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head:hover{background:#e9e0ff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head b{color:#3b2a6b}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head small{color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .uarrow{background:#fff;color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level{background:#f7f5ff;color:#3b2a6b;border:2px solid #e8e0ff;box-shadow:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level:hover{border-color:#6845c2;background:#efe9ff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-level.active{background:#6845c2;color:#fff;border-color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice{background:#f7f5ff;color:#3b2a6b;border:1.5px solid #e0d4ff;box-shadow:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:hover{background:#efe9ff;border-color:#6845c2}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:disabled{opacity:.85}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) h2,:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) h3{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .hint{color:#817895}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button{background:linear-gradient(110deg,#6845c2,#8b6fe8);color:#fff;box-shadow:0 5px 13px rgba(104,69,194,.25)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button:hover{box-shadow:0 9px 20px rgba(104,69,194,.3)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.secondary{background:#f1ebff;color:#563b8f;border:1px solid #d9ccff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.secondary:hover{background:#e6dcff;border-color:#c9b8f5}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-hero h3{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-progress{background:rgba(255,255,255,.35)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-progress>div{background:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-home-card small{color:#efe9ff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card{background:#fff;color:#3b2a6b;border:1.5px solid #e8e0ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card:hover{border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card.done{background:#efe9ff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card .num{background:#efe9ff;color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card.done .num{background:#6845c2;color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card b{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card small{color:#817895}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head{background:#f1ebff;color:#3b2a6b;border:1.5px solid #e3d8ff;box-shadow:0 3px 10px rgba(104,69,194,.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head:hover{background:#e9e0ff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head b{color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head small{color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head .uarrow{background:#fff;color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-level{background:#f7f5ff;color:#3b2a6b;border:2px solid #e8e0ff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-level:hover{border-color:#6845c2;background:#efe9ff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-level.active{background:#6845c2;color:#fff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-choice{background:#f7f5ff;color:#3b2a6b;border:1.5px solid #e0d4ff;box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-choice:hover{background:#efe9ff;border-color:#6845c2}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-choice:disabled{opacity:.85}
 
 /* ===== شرح قواعد تفاعلي ملون (بنفسجي أساسًا، بلا أخضر) ===== */
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec{--gb:#6845c2;--gb2:#8b6fe8;--gbbg:#f4efff;border:2px solid var(--gb);border-radius:16px;margin:14px 0;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(104,69,194,.10);animation:gbIn .45s ease both}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(2){animation-delay:.05s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(3){animation-delay:.1s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(4){animation-delay:.15s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(5){animation-delay:.2s}:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec:nth-of-type(6){animation-delay:.25s}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec{--gb:#6845c2;--gb2:#8b6fe8;--gbbg:#f4efff;border:2px solid var(--gb);border-radius:16px;margin:14px 0;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(104,69,194,.10);animation:gbIn .45s ease both}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec:nth-of-type(2){animation-delay:.05s}:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec:nth-of-type(3){animation-delay:.1s}:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec:nth-of-type(4){animation-delay:.15s}:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec:nth-of-type(5){animation-delay:.2s}:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec:nth-of-type(6){animation-delay:.25s}
 @keyframes gbIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-use{--gb:#6845c2;--gb2:#9a7ff0;--gbbg:#f4efff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-form{--gb:#3f5fc4;--gb2:#6f8fe8;--gbbg:#eef2ff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-neg{--gb:#c2436e;--gb2:#e8739b;--gbbg:#fff0f4}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques{--gb:#d97a16;--gb2:#f0a24a;--gbbg:#fff6ea}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys{--gb:#a03d9e;--gb2:#c86ac4;--gbbg:#fdf0fc}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-note{--gb:#563b8f;--gb2:#7a5fc0;--gbbg:#f1ebff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-other{--gb:#7a4fd0;--gb2:#a583e8;--gbbg:#f6f1ff}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head{width:100%;display:flex;align-items:center;gap:10px;text-align:right;background:linear-gradient(120deg,var(--gb),var(--gb2));color:#fff;border:none;border-radius:0;padding:13px 16px;cursor:pointer;box-shadow:none;font-size:16px}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head:hover{filter:brightness(1.07);box-shadow:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-ico{font-size:20px;flex:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head b{flex:1;line-height:1.6}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-arrow{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .25s;font-size:13px}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec.closed .gb-arrow{transform:rotate(-90deg)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-body{padding:6px 16px 14px;background:linear-gradient(180deg,var(--gbbg),#fff 130px)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec.closed .gb-body{display:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book .gb-body h4{display:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-formula{background:#fff;border:2px dashed var(--gb,#6845c2);color:#3b2a6b;font-size:16px;box-shadow:0 3px 10px rgba(104,69,194,.10)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-ex{position:relative;background:#fff;border:1.5px solid #e3d8ff;border-right:5px solid var(--gb,#8b6fe8);border-radius:12px;padding:10px 48px 10px 12px;margin:8px 0;line-height:1.9;box-shadow:0 2px 8px rgba(104,69,194,.07)}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-speak{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gb,#6845c2),var(--gb2,#8b6fe8));color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(104,69,194,.3);padding:0}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-speak:hover{transform:scale(1.1)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys .grammar-table td{font-weight:700}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:10px 0}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys li{background:#fff;border:2px solid var(--gb);color:#5c2a5a;border-radius:16px;padding:8px 14px;max-width:100%;font-weight:800;line-height:1.7;box-shadow:0 2px 7px rgba(160,61,158,.15)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-note .gb-body{background:linear-gradient(180deg,#f1ebff,#fff 130px)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-table th{background:var(--gb,#6845c2)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump{display:block;width:100%;margin:16px 0 4px;padding:15px;border:none;border-radius:14px;background:linear-gradient(120deg,#6845c2,#a03d9e);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(104,69,194,.3)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump:hover{filter:brightness(1.08)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-wrong-ex{border-color:#f3c2c0;border-right-color:#c2436e;background:#fff7f8;text-decoration:line-through;text-decoration-color:rgba(194,67,110,.55)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-sec .grammar-formula{margin:10px 0}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-right-ex{border:2px dashed var(--gb);background:#fff;font-size:17px;text-align:center}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques .feat-choice{background:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-use{--gb:#6845c2;--gb2:#9a7ff0;--gbbg:#f4efff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-form{--gb:#3f5fc4;--gb2:#6f8fe8;--gbbg:#eef2ff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-neg{--gb:#c2436e;--gb2:#e8739b;--gbbg:#fff0f4}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-ques{--gb:#d97a16;--gb2:#f0a24a;--gbbg:#fff6ea}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-keys{--gb:#a03d9e;--gb2:#c86ac4;--gbbg:#fdf0fc}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-note{--gb:#563b8f;--gb2:#7a5fc0;--gbbg:#f1ebff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-other{--gb:#7a4fd0;--gb2:#a583e8;--gbbg:#f6f1ff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.gb-head{width:100%;display:flex;align-items:center;gap:10px;text-align:right;background:linear-gradient(120deg,var(--gb),var(--gb2));color:#fff;border:none;border-radius:0;padding:13px 16px;cursor:pointer;box-shadow:none;font-size:16px}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.gb-head:hover{filter:brightness(1.07);box-shadow:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-head .gb-ico{font-size:20px;flex:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-head b{flex:1;line-height:1.6}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-head .gb-arrow{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;flex:none;transition:transform .25s;font-size:13px}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec.closed .gb-arrow{transform:rotate(-90deg)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-body{padding:6px 16px 14px;background:linear-gradient(180deg,var(--gbbg),#fff 130px)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec.closed .gb-body{display:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-book .gb-body h4{display:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-formula{background:#fff;border:2px dashed var(--gb,#6845c2);color:#3b2a6b;font-size:16px;box-shadow:0 3px 10px rgba(104,69,194,.10)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-ex{position:relative;background:#fff;border:1.5px solid #e3d8ff;border-right:5px solid var(--gb,#8b6fe8);border-radius:12px;padding:10px 48px 10px 12px;margin:8px 0;line-height:1.9;box-shadow:0 2px 8px rgba(104,69,194,.07)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.gb-speak{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gb,#6845c2),var(--gb2,#8b6fe8));color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(104,69,194,.3);padding:0}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.gb-speak:hover{transform:scale(1.1)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-keys .grammar-table td{font-weight:700}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-keys ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:10px 0}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-keys li{background:#fff;border:2px solid var(--gb);color:#5c2a5a;border-radius:16px;padding:8px 14px;max-width:100%;font-weight:800;line-height:1.7;box-shadow:0 2px 7px rgba(160,61,158,.15)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-note .gb-body{background:linear-gradient(180deg,#f1ebff,#fff 130px)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-table th{background:var(--gb,#6845c2)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-jump{display:block;width:100%;margin:16px 0 4px;padding:15px;border:none;border-radius:14px;background:linear-gradient(120deg,#6845c2,#a03d9e);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(104,69,194,.3)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-jump:hover{filter:brightness(1.08)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-wrong-ex{border-color:#f3c2c0;border-right-color:#c2436e;background:#fff7f8;text-decoration:line-through;text-decoration-color:rgba(194,67,110,.55)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-sec .grammar-formula{margin:10px 0}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-right-ex{border:2px dashed var(--gb);background:#fff;font-size:17px;text-align:center}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-ques .feat-choice{background:#fff}
 
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book li{margin:5px 0;line-height:1.9}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book strong{color:#563b8f}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-book li{margin:5px 0;line-height:1.9}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-book strong{color:#563b8f}
 /* ===== تباين أوضح للنصوص (شكوى الطلبة: الكلام مش باين) ===== */
-:is(#studentGrammarPanel,#adminGrammarPanel) .hint,:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card small{color:#5f5478}
-:is(#studentGrammarPanel,#adminGrammarPanel) button{background:linear-gradient(110deg,#6845c2,#7455d6)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero,:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#7455d6)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card small{color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#7455d6)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-use{--gb:#6845c2;--gb2:#7455d6}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-form{--gb:#3f5fc4;--gb2:#4a68b8}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-neg{--gb:#b83a63;--gb2:#be456e}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques{--gb:#9c5a10;--gb2:#a85a0d}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys{--gb:#8a3387;--gb2:#a84ea5}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-other{--gb:#6640b8;--gb2:#7f5cc9}
-:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head:hover,:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump:hover{filter:none}
-:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-arrow{background:#fff;color:var(--gb)}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-table th{color:#fff}
-:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-ex{color:#2c2145}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:disabled{opacity:1;color:#3b2a6b}
-:is(#studentGrammarPanel,#adminGrammarPanel) .feat-bad{color:#a11d1d}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .hint,:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-card small{color:#5f5478}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button{background:linear-gradient(110deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-hero,:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-home-card small{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-use{--gb:#6845c2;--gb2:#7455d6}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-form{--gb:#3f5fc4;--gb2:#4a68b8}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-neg{--gb:#b83a63;--gb2:#be456e}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-ques{--gb:#9c5a10;--gb2:#a85a0d}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-keys{--gb:#8a3387;--gb2:#a84ea5}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-other{--gb:#6640b8;--gb2:#7f5cc9}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) button.gb-head:hover,:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-jump:hover{filter:none}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .gb-head .gb-arrow{background:#fff;color:var(--gb)}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-table th{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .grammar-ex{color:#2c2145}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-choice:disabled{opacity:1;color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel,#studentFinalPanel,#adminFinalPanel) .feat-bad{color:#a11d1d}
 /* نصوص ثانوية باهتة في باقي أقسام الطالب */
 body.cloud-authenticated{--muted:#54655a}
 body.cloud-authenticated .dashboard-heading p,body.cloud-authenticated #dashboard .dashboard-heading p{color:#5d6d62!important}
@@ -9260,7 +9264,125 @@ function answerCurrGrammar(btn){
   const fb=$('currGrammarFeedback');
   if(fb)fb.innerHTML='<p class="'+(ok?'feat-ok':'feat-bad')+'">'+(ok?'✓ صح! برافو عليك':'❌ خطأ. الصح: '+esc(q.correct))+'</p><button type="button" onclick="__currGrammar.q++;renderCurrGrammarQuestion()">'+(C.q===r.quiz.length-1?'شوف النتيجة 🏁':'السؤال اللي بعده ➡️')+'</button>';
 }
+
+/* ===== المراجعة النهائية (قسم مستقل) ===== */
+const FINAL_WORDS={"1": {"1": [{"w": "Achieve", "ar": "يحقق / ينجز", "syn": "succeed", "ant": ""}, {"w": "Amazing", "ar": "رائع / مدهش", "syn": "fantastic", "ant": ""}, {"w": "important", "ar": "هام", "syn": "", "ant": "unimportant"}, {"w": "protect", "ar": "يحمي", "syn": "", "ant": "harm"}, {"w": "Protected", "ar": "", "syn": "safe", "ant": ""}, {"w": "reduce", "ar": "يقلل", "syn": "", "ant": "increase"}], "2": [{"w": "messy", "ar": "", "syn": "", "ant": "neat"}, {"w": "succeed", "ar": "ينجح", "syn": "", "ant": "failed"}, {"w": "online", "ar": "عبر الإنترنت", "syn": "", "ant": "offline"}, {"w": "correct", "ar": "", "syn": "", "ant": "wrong"}, {"w": "disappoint", "ar": "", "syn": "", "ant": "inspire"}], "3": [{"w": "................", "ar": "", "syn": "powerful", "ant": ""}, {"w": "afraid", "ar": "", "syn": "", "ant": "brave"}, {"w": "Brave", "ar": "شجاع", "syn": "courageous", "ant": ""}, {"w": "famous", "ar": "مشهور", "syn": "well known", "ant": ""}, {"w": "love", "ar": "", "syn": "like", "ant": ""}], "4": [{"w": "Cause", "ar": "يسبب / سبب", "syn": "reason", "ant": ""}, {"w": "clean", "ar": "", "syn": "neat", "ant": ""}, {"w": "Close", "ar": "", "syn": "near", "ant": ""}, {"w": "Responsible", "ar": "مسؤول", "syn": "reliable", "ant": ""}, {"w": "sensible", "ar": "", "syn": "Wise", "ant": ""}, {"w": "Wise", "ar": "حكيم / عاقل", "syn": "sensible", "ant": ""}], "5": [{"w": "................", "ar": "", "syn": "True", "ant": ""}, {"w": "bored", "ar": "", "syn": "", "ant": "interested"}, {"w": "destroy", "ar": "", "syn": "", "ant": "fix"}, {"w": "fix", "ar": "", "syn": "", "ant": "destroy"}, {"w": "indoor", "ar": "", "syn": "", "ant": "outdoor"}, {"w": "interested", "ar": "", "syn": "", "ant": "bored"}, {"w": "success", "ar": "نجاح", "syn": "achievement", "ant": ""}, {"w": "Teach", "ar": "", "syn": "educate", "ant": ""}], "6": [{"w": "close", "ar": "", "syn": "near", "ant": ""}, {"w": "just", "ar": "", "syn": "fair", "ant": ""}, {"w": "main", "ar": "", "syn": "", "ant": "minor"}, {"w": "near", "ar": "", "syn": "", "ant": "far"}, {"w": "risk", "ar": "مخاطرة", "syn": "danger", "ant": ""}, {"w": "support", "ar": "يدعم / يؤيد", "syn": "", "ant": "discourage"}, {"w": "worldwide", "ar": "", "syn": "global", "ant": ""}]}, "2": {"1": [{"w": "agree", "ar": "يوافق", "syn": "", "ant": "refuse"}, {"w": "Creative", "ar": "مبدع / إبداعي", "syn": "imaginative", "ant": ""}, {"w": "distant", "ar": "بعيد / ناءٍ", "syn": "", "ant": "nearby"}, {"w": "gentle", "ar": "", "syn": "Kind", "ant": ""}, {"w": "imaginative", "ar": "", "syn": "Creative", "ant": ""}, {"w": "Kind", "ar": "", "syn": "gentle", "ant": ""}, {"w": "Modern", "ar": "حديث / عصري", "syn": "new", "ant": ""}, {"w": "online", "ar": "متصل بالإنترنت", "syn": "", "ant": "offline"}], "2": [{"w": "Active", "ar": "نشط / إيجابي", "syn": "energetic", "ant": ""}, {"w": "adult", "ar": "شخص بالغ", "syn": "grown-up", "ant": ""}, {"w": "appear", "ar": "", "syn": "", "ant": "prefix"}, {"w": "careful", "ar": "حريص", "syn": "", "ant": "careless"}, {"w": "energetic", "ar": "", "syn": "Active", "ant": ""}, {"w": "private", "ar": "خاص", "syn": "", "ant": "public"}, {"w": "safe", "ar": "آمن", "syn": "Secure", "ant": "dangerous"}, {"w": "Secure", "ar": "آمن / محكم", "syn": "safe", "ant": ""}, {"w": "simple", "ar": "", "syn": "easy", "ant": ""}, {"w": "Trusted", "ar": "موثوق به", "syn": "reliable", "ant": ""}], "3": [{"w": "Blocked", "ar": "مسدود / مغلق", "syn": "", "ant": "open"}, {"w": "busy", "ar": "مشغول / مزدحم", "syn": "crowded", "ant": ""}, {"w": "courage", "ar": "شجاعة", "syn": "", "ant": "fear"}, {"w": "crowded", "ar": "مزدحم", "syn": "busy", "ant": ""}, {"w": "Don't give up", "ar": "", "syn": "", "ant": "continue"}, {"w": "hard", "ar": "", "syn": "difficult", "ant": ""}, {"w": "open", "ar": "", "syn": "", "ant": "Blocked"}, {"w": "proud", "ar": "فخور", "syn": "", "ant": "ashamed"}, {"w": "stressed", "ar": "مضغوط / متوتر", "syn": "", "ant": "relaxed"}, {"w": "upset", "ar": "متضايق", "syn": "sad", "ant": ""}], "4": [{"w": "amazing", "ar": "رائع / مذهل", "syn": "Incredible", "ant": ""}, {"w": "famous", "ar": "مشهور", "syn": "", "ant": "unknown"}, {"w": "Glad", "ar": "سعيد", "syn": "pleased", "ant": ""}, {"w": "hidden", "ar": "خفي / مخفي", "syn": "", "ant": "visible"}, {"w": "Incredible", "ar": "مذهل / لا يصدق", "syn": "amazing", "ant": ""}, {"w": "pleased", "ar": "مسرور", "syn": "Glad", "ant": ""}, {"w": "support", "ar": "يساند / يدعم - دعم", "syn": "encourage", "ant": ""}, {"w": "valuable", "ar": "ثمين / قيم", "syn": "precious", "ant": ""}], "5": [{"w": "ancient", "ar": "", "syn": "", "ant": "modern"}, {"w": "awesome", "ar": "رائع / مدهش", "syn": "amazing", "ant": ""}, {"w": "energetic", "ar": "", "syn": "", "ant": "Lazy"}, {"w": "huge", "ar": "ضخم", "syn": "enormous", "ant": ""}, {"w": "impressive", "ar": "مثير للإعجاب / مبهر", "syn": "", "ant": "ordinary"}, {"w": "Lazy", "ar": "", "syn": "", "ant": "energetic"}, {"w": "Polite", "ar": "مؤدب / مهذب", "syn": "respectful", "ant": ""}, {"w": "respectful", "ar": "محترم للآخرين", "syn": "Polite", "ant": ""}], "6": [{"w": "Amazing", "ar": "رائع / مذهل", "syn": "impressive", "ant": ""}, {"w": "encourage", "ar": "يشجع", "syn": "Support", "ant": ""}, {"w": "famous", "ar": "مشهور", "syn": "well known", "ant": ""}, {"w": "impressive", "ar": "مثير للإعجاب / مبهر", "syn": "Amazing", "ant": ""}, {"w": "manage", "ar": "", "syn": "control", "ant": ""}, {"w": "simple", "ar": "", "syn": "", "ant": "complex"}, {"w": "Support", "ar": "يساند / يدعم - دعم", "syn": "encourage", "ant": ""}, {"w": "win", "ar": "", "syn": "", "ant": "lose"}]}, "3": {"1": [{"w": "absent", "ar": "غائب", "syn": "", "ant": "present"}, {"w": "accept", "ar": "يقبل", "syn": "", "ant": "reject"}, {"w": "Adjust", "ar": "يضبط - يعدل", "syn": "adapt", "ant": ""}, {"w": "colorful", "ar": "ملون", "syn": "bright", "ant": ""}, {"w": "comfort", "ar": "راحة", "syn": "", "ant": "discomfort"}, {"w": "confident", "ar": "واثق بنفسه", "syn": "", "ant": "unsure"}, {"w": "curious", "ar": "فضولي - محب للاستطلاع", "syn": "", "ant": "uninterested"}, {"w": "Evidence", "ar": "", "syn": "proof", "ant": ""}, {"w": "outgoing", "ar": "اجتماعي - منفتح", "syn": "sociable", "ant": "shy"}, {"w": "perfect", "ar": "مثالي / تام", "syn": "ideal", "ant": "imperfect"}, {"w": "personal", "ar": "شخصي", "syn": "private", "ant": "public"}, {"w": "quiet", "ar": "", "syn": "calm", "ant": "noisy"}, {"w": "Real", "ar": "حقيقي", "syn": "true", "ant": "fake"}, {"w": "Self-respect", "ar": "احترام الذات", "syn": "self-confidence", "ant": ""}, {"w": "simple", "ar": "بسيط", "syn": "", "ant": "complicated"}, {"w": "strength", "ar": "القوة / القدرة على التحمل", "syn": "", "ant": "weakness"}, {"w": "stressed", "ar": "مجهد - مرهق", "syn": "", "ant": "relaxed"}, {"w": "support", "ar": "يدعم - دعم / مساعدة", "syn": "encourage", "ant": ""}, {"w": "supportive", "ar": "داعم / مساند", "syn": "", "ant": "unhelpful"}, {"w": "trust", "ar": "ثقة", "syn": "believe", "ant": ""}, {"w": "unique", "ar": "فردي / مميز", "syn": "", "ant": "ordinary"}, {"w": "Value", "ar": "يقدر - يقيم / قيمة", "syn": "appreciate", "ant": ""}], "2": [{"w": "awkward", "ar": "غير مريح - غريب", "syn": "uncomfortable", "ant": ""}, {"w": "bond", "ar": "صلة / علاقة / رابطة", "syn": "connection", "ant": ""}, {"w": "care", "ar": "يهتم / يرعى", "syn": "", "ant": "ignore"}, {"w": "conflict", "ar": "صراع / نزاع", "syn": "argument", "ant": ""}, {"w": "distrust", "ar": "", "syn": "doubt", "ant": ""}, {"w": "fix", "ar": "", "syn": "repair", "ant": "break"}, {"w": "frustrated", "ar": "محبط - منزعج", "syn": "", "ant": "satisfied"}, {"w": "happy", "ar": "", "syn": "", "ant": "unhappy"}, {"w": "imaginary", "ar": "خيالي", "syn": "real", "ant": ""}, {"w": "lose touch with", "ar": "", "syn": "", "ant": "stay in touch"}, {"w": "meaningful", "ar": "مفهوم / ذو معنى", "syn": "significant", "ant": ""}, {"w": "respectful", "ar": "محترم للآخرين", "syn": "polite", "ant": ""}, {"w": "silence", "ar": "صمت", "syn": "quietness", "ant": ""}, {"w": "stay in touch", "ar": "", "syn": "", "ant": "lose touch with"}, {"w": "strange", "ar": "غريب - غير مألوف", "syn": "unusual", "ant": ""}, {"w": "strengthen", "ar": "يقوي / يدعم", "syn": "support", "ant": ""}, {"w": "thoughtful", "ar": "مراعٍ شعور الآخرين", "syn": "helpful", "ant": ""}, {"w": "upset", "ar": "منزعج / حزين", "syn": "worried", "ant": ""}, {"w": "worried", "ar": "قلق", "syn": "upset", "ant": ""}], "3": [{"w": "advanced", "ar": "متقدم - متطور", "syn": "modern", "ant": "undeveloped"}, {"w": "basic", "ar": "بسيط - بدائي", "syn": "vital", "ant": ""}, {"w": "clear", "ar": "واضح", "syn": "", "ant": "hidden"}, {"w": "compose", "ar": "يؤلف", "syn": "create", "ant": ""}, {"w": "confused", "ar": "متحير - مرتبك", "syn": "", "ant": "organized"}, {"w": "connection", "ar": "اتصال / تواصل", "syn": "link", "ant": ""}, {"w": "customized", "ar": "مخصص - مصمم خصيصا", "syn": "personalized", "ant": ""}, {"w": "exciting", "ar": "مثير / رائع", "syn": "interesting", "ant": ""}, {"w": "expensive", "ar": "", "syn": "costly", "ant": ""}, {"w": "instantly", "ar": "على الفور - حالا", "syn": "", "ant": "gradually"}, {"w": "intelligence", "ar": "", "syn": "wit", "ant": ""}, {"w": "let", "ar": "", "syn": "permit", "ant": ""}, {"w": "powerful", "ar": "قوي", "syn": "", "ant": "weak"}, {"w": "replace", "ar": "يحل محل - يستبدل", "syn": "substitute", "ant": ""}, {"w": "smart", "ar": "ذكي - ماهر", "syn": "intelligent", "ant": "stupid"}, {"w": "surprising", "ar": "مفاجئ - غريب", "syn": "amazing", "ant": ""}, {"w": "undeveloped", "ar": "", "syn": "", "ant": "advanced"}], "4": [{"w": "cutting-edge", "ar": "متطور - رائد", "syn": "advanced", "ant": ""}, {"w": "focused", "ar": "مركز - منتبه", "syn": "concentrated", "ant": ""}, {"w": "Realize", "ar": "يدرك - يعرف", "syn": "understand", "ant": ""}, {"w": "reduce", "ar": "يقلل", "syn": "decrease", "ant": ""}, {"w": "shocked", "ar": "مندهش - مصدوم", "syn": "surprised", "ant": ""}, {"w": "stressed", "ar": "مجهد - مرهق", "syn": "", "ant": "relaxed"}, {"w": "useful", "ar": "مثمر / مفيد", "syn": "helpful", "ant": ""}], "5": [{"w": "buddy", "ar": "صديق / رفيق", "syn": "friend", "ant": ""}, {"w": "interest", "ar": "", "syn": "", "ant": "insignificance"}, {"w": "perfect", "ar": "مثالي / تام", "syn": "ideal", "ant": ""}, {"w": "practical", "ar": "عملى - تطبيقي", "syn": "realistic", "ant": ""}, {"w": "Real", "ar": "حقيقي", "syn": "factual", "ant": ""}, {"w": "solution", "ar": "حل", "syn": "", "ant": "problem"}, {"w": "stylish", "ar": "عصري - أنيق", "syn": "fashionable", "ant": ""}], "6": [{"w": "aware", "ar": "واع / مدرك", "syn": "", "ant": "unaware"}, {"w": "clever", "ar": "", "syn": "intelligent", "ant": ""}, {"w": "conflict", "ar": "صراع / نزاع", "syn": "", "ant": "peace"}, {"w": "empathy", "ar": "تعاطف", "syn": "", "ant": "indifference"}, {"w": "Fair", "ar": "", "syn": "just", "ant": ""}, {"w": "Fictional", "ar": "خيالي / روائي", "syn": "imaginary", "ant": ""}, {"w": "greedy", "ar": "جشع / طماع", "syn": "selfish", "ant": ""}, {"w": "horrible", "ar": "", "syn": "", "ant": "Tasty"}, {"w": "imaginary", "ar": "خيالي", "syn": "Fictional", "ant": ""}, {"w": "Old-fashioned", "ar": "", "syn": "traditional", "ant": ""}, {"w": "Tasty", "ar": "لذيذ الطعم", "syn": "", "ant": "horrible"}, {"w": "traditional", "ar": "تقليدي", "syn": "Old-fashioned", "ant": ""}, {"w": "various", "ar": "مختلف / متنوع", "syn": "different", "ant": ""}]}};
+let __finalGrade=null;
+function finalHost(){const a=$('adminFinalContent');const fp=$('final');if(a&&fp&&!fp.classList.contains('hidden'))return a;return $('studentFinalContent')}
+function showStudentFinal(){showStudentSection('final');renderFinalHome();}
+function finalGradeResolve(grade){
+  const staff=grammarIsStaff();
+  if(staff)return String(grade||__finalGrade||studentGradeGuess()||'1');
+  return String(studentOwnGrammarGrade()||localStorage.getItem('curriculumGrammarGrade')||'');
+}
+function renderFinalHome(grade){
+  const host=finalHost();if(!host)return;
+  const staff=grammarIsStaff();
+  const gradeNames={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
+  if(!staff&&!studentOwnGrammarGrade()&&!localStorage.getItem('curriculumGrammarGrade')){
+    host.innerHTML='<div class="grammar-hero"><h3>🎯 المراجعة النهائية</h3><div>اختر صفك الدراسي عشان تظهر لك مراجعة صفك بس</div></div>'
+      +'<div class="syn-grid" style="grid-template-columns:1fr 1fr 1fr">'+['1','2','3'].map(g=>'<button type="button" class="feat-level" onclick="chooseFinalGrade(\''+g+'\')">'+gradeNames[g]+'</button>').join('')+'</div>';
+    return;
+  }
+  grade=finalGradeResolve(grade);if(!CURRICULUM_GRAMMAR[grade])grade='1';__finalGrade=grade;
+  const rules=CURRICULUM_GRAMMAR[grade]||[];
+  const wcount=Object.values(FINAL_WORDS[grade]||{}).reduce((a,x)=>a+x.length,0);
+  host.innerHTML='<div class="grammar-hero"><h3>🎯 المراجعة النهائية — '+gradeNames[grade]+'</h3><div>راجع بسرعة قبل الامتحان: قواعد وكلمات وامتحانات ونماذج</div></div>'
+    +(staff
+      ?'<div class="syn-grid" style="grid-template-columns:1fr 1fr 1fr">'+['1','2','3'].map(g=>'<button type="button" class="feat-level'+(g===grade?' active':'')+'" onclick="renderFinalHome(\''+g+'\')">'+gradeNames[g]+'</button>').join('')+'</div>'
+      :'<div class="grammar-unit-head" style="cursor:default"><span class="unum">🎓</span><b>'+gradeNames[grade]+'</b><small>مراجعة صفك</small></div>')
+    +'<div class="grammar-home-grid">'
+    +'<button type="button" class="grammar-home-card" onclick="renderFinalRules()"><b>⚡ تذكير سريع بالقاعدة</b><small>'+rules.length+' قواعد · الصيغة والكلمات الدالة ومثال</small></button>'
+    +'<button type="button" class="grammar-home-card" onclick="renderFinalWords()"><b>🔑 الكلمات الأهم</b><small>'+wcount+' كلمة بالمعنى والمرادف والعكس من مربعات الكتاب</small></button>'
+    +'<button type="button" class="grammar-home-card" onclick="renderFinalExams()"><b>📋 الامتحانات</b><small>امتحانات Practice بتاعة صفك وحدة وحدة</small></button>'
+    +'<button type="button" class="grammar-home-card" onclick="renderFinalModels()"><b>📄 النماذج الاسترشادية</b><small>نماذج صفك للتدريب قبل الامتحان</small></button>'
+    +'</div>';
+}
+function chooseFinalGrade(g){try{localStorage.setItem('curriculumGrammarGrade',String(g))}catch(e){}renderFinalHome(g);}
+function finalBackBtn(){return '<button type="button" class="secondary" onclick="renderFinalHome()">⬅️ المراجعة النهائية</button>'}
+function finalUnitWrap(id,u,label,count,inner){
+  return '<div class="grammar-unit" id="'+id+u+'"><button type="button" class="grammar-unit-head" onclick="document.getElementById(\''+id+u+'\').classList.toggle(\'open\')"><span class="unum">'+u+'</span><b>'+label+'</b><small>'+count+'</small><span class="uarrow">▼</span></button><div class="grammar-unit-body">'+inner+'</div></div>';
+}
+const FINAL_UNIT_NAMES={1:'الوحدة الأولى',2:'الوحدة الثانية',3:'الوحدة الثالثة',4:'الوحدة الرابعة',5:'الوحدة الخامسة',6:'الوحدة السادسة'};
+function renderFinalRules(){
+  const host=finalHost();if(!host)return;const grade=__finalGrade||finalGradeResolve();
+  const rules=CURRICULUM_GRAMMAR[grade]||[];
+  let html=finalBackBtn()+'<div class="grammar-hero" style="margin-top:10px"><h3>⚡ تذكير سريع بالقاعدة</h3><div>افتح الوحدة وافتكر كل قاعدة في دقيقة</div></div>';
+  for(let u=1;u<=6;u++){
+    const ur=rules.map((r,i)=>({r,i})).filter(x=>x.r.unit===u);
+    const inner=ur.length?ur.map(x=>{
+      const formula=(String(x.r.bookHtml||'').match(/<div class="grammar-formula"[^>]*>([\s\S]*?)<\/div>/)||[])[1]||'';
+      return '<div class="feat-card" style="margin:10px 0"><h4 dir="auto" style="margin:0 0 6px">'+esc(x.r.title)+'</h4>'
+        +(formula?'<div class="grammar-formula" dir="auto">'+formula+'</div>':'')
+        +'<p>'+esc(x.r.why)+'</p>'
+        +(x.r.examples&&x.r.examples[0]?'<p class="grammar-ex" dir="ltr">'+grammarSpeakBtn()+esc(x.r.examples[0])+'</p>':'')
+        +'<button type="button" onclick="openFullRuleFromFinal(\''+grade+'\','+x.i+')">📘 الشرح الكامل والتدريب</button></div>';
+    }).join(''):'<p class="hint">لسه ما نزلش</p>';
+    html+=finalUnitWrap('finalRuleUnit',u,FINAL_UNIT_NAMES[u],ur.length?ur.length+' قاعدة':'لسه ما نزلش',inner);
+  }
+  host.innerHTML=html;
+}
+function openFullRuleFromFinal(grade,i){
+  if(grammarIsStaff()){const b=document.querySelector('#nav button[data-page="grammar"]');if(b)b.click();}
+  else showStudentSection('grammar');
+  openCurriculumRule(grade,i);
+}
+function renderFinalWords(){
+  const host=finalHost();if(!host)return;const grade=__finalGrade||finalGradeResolve();
+  const byUnit=FINAL_WORDS[grade]||{};
+  let html=finalBackBtn()+'<div class="grammar-hero" style="margin-top:10px"><h3>🔑 الكلمات الأهم</h3><div>اضغط على الكلمة يظهر معناها بالعربي قدامك، وزر 🔊 ينطقها بالإنجليزي · من مربعات الكتاب اللي بتتكرر في الامتحانات</div></div>';
+  for(let u=1;u<=6;u++){
+    const ws=byUnit[String(u)]||[];
+    const inner=ws.length?'<div class="grammar-cards">'+ws.map(w=>'<div class="grammar-card final-word-card" style="cursor:pointer" title="اضغط لإظهار المعنى بالعربي" onclick="this.querySelector(\'.final-word-ar\')?.classList.toggle(\'hidden\')" data-ar="'+esc(w.ar||'')+'"><b dir="ltr"><button type="button" class="gb-speak final-en-speak" title="اسمع الكلمة بالإنجليزي" aria-label="اسمع الكلمة بالإنجليزي" onclick="event.stopPropagation();speakVocab(this.dataset.w)" data-w="'+esc(w.w)+'">🔊</button> '+esc(w.w)+'</b>'
+      +(w.ar?'<small class="final-word-ar hidden" style="font-size:16px;color:#563b8f;font-weight:800">'+esc(w.ar)+'</small>':'<small class="final-word-ar hidden"></small>')
+      +(w.syn?'<small dir="ltr">= '+esc(w.syn)+'</small>':'')
+      +(w.ant?'<small dir="ltr">× '+esc(w.ant)+'</small>':'')
+      +'</div>').join('')+'</div>':'<p class="hint">لسه ما نزلش</p>';
+    html+=finalUnitWrap('finalWordUnit',u,FINAL_UNIT_NAMES[u],ws.length?ws.length+' كلمة':'لسه ما نزلش',inner);
+  }
+  host.innerHTML=html;
+}
+function renderFinalExams(){
+  const host=finalHost();if(!host)return;const grade=__finalGrade||finalGradeResolve();
+  const staff=grammarIsStaff();
+  let html=finalBackBtn()+'<div class="grammar-hero" style="margin-top:10px"><h3>📋 الامتحانات</h3><div>امتحانات Practice المنشورة لمجموعتك، مرتبة بالوحدات</div></div>';
+  if(staff){
+    html+='<p class="hint">الطالب بيشوف هنا امتحانات Practice المنشورة لمجموعته مرتبة بالوحدات، وبيحلها من قسم الامتحانات بنفس المؤقت والتسليم.</p><button type="button" onclick="document.querySelector(\'#nav button[data-page=exams]\')?.click()">📋 افتح قسم الامتحانات</button>';
+    host.innerHTML=html;return;
+  }
+  const exams=(typeof dedupePublishedItems==='function')?dedupePublishedItems(window.__studentExams||[]):(window.__studentExams||[]);
+  if(!exams.length){
+    html+='<p class="hint">لسه ما نزلش امتحانات منشورة لمجموعتك.</p>';
+  }else{
+    const byUnit={};
+    exams.forEach(ex=>{const p=(typeof parseExamUnitTitle==='function')?parseExamUnitTitle(ex.title):null;const u=p&&p.unit?p.unit:0;(byUnit[u]=byUnit[u]||[]).push(ex);});
+    for(let u=1;u<=6;u++){
+      const list=byUnit[u]||[];
+      const inner=list.length?list.map(ex=>'<div class="feat-card" style="margin:10px 0"><b dir="auto">'+esc(ex.title)+'</b><div style="margin-top:8px"><button type="button" onclick="goStudentExamsFromFinal()">📋 حل الامتحان</button></div></div>').join(''):'<p class="hint">لسه ما نزلش</p>';
+      html+=finalUnitWrap('finalExamUnit',u,FINAL_UNIT_NAMES[u],list.length?list.length+' امتحان':'لسه ما نزلش',inner);
+    }
+    if(byUnit[0]&&byUnit[0].length){
+      html+=finalUnitWrap('finalExamUnit',7,'امتحانات أخرى',byUnit[0].length+' امتحان',byUnit[0].map(ex=>'<div class="feat-card" style="margin:10px 0"><b dir="auto">'+esc(ex.title)+'</b><div style="margin-top:8px"><button type="button" onclick="goStudentExamsFromFinal()">📋 حل الامتحان</button></div></div>').join(''));
+    }
+  }
+  host.innerHTML=html;
+}
+function goStudentExamsFromFinal(){showStudentSection('exams');if(typeof renderStudentExams==='function')renderStudentExams();}
+function renderFinalModels(){
+  const host=finalHost();if(!host)return;const grade=__finalGrade||finalGradeResolve();
+  const gradeNames={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
+  host.innerHTML=finalBackBtn()+'<div class="grammar-hero" style="margin-top:10px"><h3>📄 النماذج الاسترشادية — '+gradeNames[grade]+'</h3><div>نماذج للتدريب على شكل الامتحان</div></div>'
+    +'<div class="feat-card"><b>📄 نموذج استرشادي — '+gradeNames[grade]+' (عام) · ترم أول</b>'
+    +'<p class="hint">النموذج جاهز عند المستر كملف PDF، ولسه ما اتنشرش جوه التطبيق للحل الأونلاين. أول ما المستر ينشره كامتحان هيظهر هنا وفي قسم الامتحانات وتحله وتصحح فورًا.</p>'
+    +(grammarIsStaff()?'<button type="button" onclick="document.querySelector(\'#nav button[data-page=exams]\')?.click()">📋 نشر النموذج من قسم الامتحانات</button>':'<button type="button" onclick="goStudentExamsFromFinal()">📋 شوف الامتحانات المنشورة</button>')
+    +'</div>';
+}
+
 </script>
 
+<style id="final-word-speak-fix">
+:is(#studentFinalPanel,#adminFinalPanel) button.gb-speak.final-en-speak{position:static;width:32px;height:32px;vertical-align:middle;flex:none}
+.final-word-card b{display:flex;align-items:center;gap:8px;direction:ltr}
+</style>
 </body>
 </html>
