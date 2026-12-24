@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-و</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ز</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -4351,7 +4351,7 @@ function finishExamPreview(previewId){
   if(firstMissing!==-1){
     st.index=firstMissing;st.showPassage=true;st.started=true;
     renderStudentExamPlayer(previewId);
-    appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك '+(qs[firstMissing].section?'للسؤال '+qs[firstMissing].section+' بند '+(qs[firstMissing].itemNo||1):'للسؤال رقم '+(firstMissing+1))+' عشان تجاوبه قبل التسليم.');
     return false;
   }
   const graded=gradeExamAnswers(qs,st);
@@ -6799,7 +6799,7 @@ async function submitStudentHomeworkAnswers(homeworkId){
     st.index=firstMissing;st.showPassage=true;st.started=true;
     const body=examPlayerBody(pid);if(body)body.classList.remove('hidden');
     renderStudentExamPlayer(pid);
-    return appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    return appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك '+(qs[firstMissing].section?'للسؤال '+qs[firstMissing].section+' بند '+(qs[firstMissing].itemNo||1):'للسؤال رقم '+(firstMissing+1))+' عشان تجاوبه قبل التسليم.');
   }
   const graded=gradeExamAnswers(qs,st);
   const score=Math.round(graded.earned*100)/100;
@@ -7076,7 +7076,7 @@ function finishHomeworkPreview(previewId){
   if(firstMissing!==-1){
     st.index=firstMissing;st.showPassage=true;st.started=true;
     renderStudentExamPlayer(previewId);
-    appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك '+(qs[firstMissing].section?'للسؤال '+qs[firstMissing].section+' بند '+(qs[firstMissing].itemNo||1):'للسؤال رقم '+(firstMissing+1))+' عشان تجاوبه قبل التسليم.');
     return false;
   }
   const graded=gradeExamAnswers(qs,st);
@@ -7232,7 +7232,7 @@ function renderStudentExamPlayer(examId){
   const answered=studentExamAnsweredCount(examId,qs);
   const pct=Math.round((i+1)/qs.length*100);
   let passageHtml='';
-  if(q.listeningText){
+  if(q.listeningText||q.speakText){
     passageHtml=`<div class="seexam-passage" style="text-align:center"><button type="button" class="green" style="font-size:17px;padding:12px 22px" onclick="speakModelListening('${exam.id}',${i})">🔊 استمع للنص</button><p class="seexam-hint">دوس على الزر واسمع النص، وتقدر تدوس وتسمعه تاني براحتك أكتر من مرة.</p></div>`;
   }else if(q.passage&&type==='essay'){
     const sentences=splitPassageSentences(q.passage);
@@ -7269,10 +7269,11 @@ function renderStudentExamPlayer(examId){
   const isLast=i===qs.length-1;
   body.innerHTML=`
     ${isExamPreviewId(exam.id)||isHomeworkPreviewId(exam.id)?'':`<p class="seexam-player-title" dir="auto">${esc(examDisplayTitle(exam.title||''))}</p>`}
-    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span>${examDurationMinutes(exam.title)&&!isHomeworkPlayerId(exam.id)?'<span class="seexam-timer" data-exam-timer="'+exam.id+'">⏱️</span>':''}</div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من ${exam.finalModel?'النموذج':isHomeworkPlayerId(exam.id)||isHomeworkPreviewId(exam.id)?'الواجب':'الامتحان'}</button></div>
+    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>${q.section?'السؤال '+q.section+' من 8 · بند '+(q.itemNo||1):'سؤال '+(i+1)+' من '+qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span>${examDurationMinutes(exam.title)&&!isHomeworkPlayerId(exam.id)?'<span class="seexam-timer" data-exam-timer="'+exam.id+'">⏱️</span>':''}</div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من ${exam.finalModel?'النموذج':isHomeworkPlayerId(exam.id)||isHomeworkPreviewId(exam.id)?'الواجب':'الامتحان'}</button></div>
     <div class="seexam-progress"><div style="width:${pct}%"></div></div>
+    ${q.sectionTitle?`<div style="background:linear-gradient(115deg,#4b2e83,#6845c2);color:#fff;border-radius:12px;padding:10px 14px;margin:10px 0;font-weight:900;font-size:16px">${esc(q.sectionTitle)}</div>`:''}
     ${passageHtml}
-    <p class="seexam-q" dir="auto">${i+1}. ${renderExamRichText(q.q)}</p>
+    <p class="seexam-q" dir="auto">${q.itemNo||i+1}. ${renderExamRichText(q.q)}</p>
     <p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p>
     ${answerHtml}
     <div class="seexam-nav">
@@ -7339,8 +7340,9 @@ function studentExamReviewHtml(exam,result,qs){
       status=ok?'correct':'wrong';badge=ok?'✅ صح':'❌ خطأ';
       detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${ok?'':`<p class="seexam-review-line" dir="auto">الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
     }
-    const listenHtml=q.listeningText?`<p class="seexam-review-line" dir="ltr" style="text-align:left;background:#efe9ff;border-radius:10px;padding:10px"><b>نص الاستماع:</b> ${esc(q.listeningText)}</p>`:'';
-    return `<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${i+1}. ${renderExamRichText(q.q)}</p>${listenHtml}<p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
+    const listenHtml=(q.listeningText&&(!q.itemNo||q.itemNo===1))?`<p class="seexam-review-line" dir="ltr" style="text-align:left;background:#efe9ff;border-radius:10px;padding:10px"><b>نص الاستماع:</b> ${esc(q.listeningText)}</p>`:'';
+    const sectionHead=(q.sectionTitle&&(i===0||qs[i-1].section!==q.section))?`<div style="background:linear-gradient(115deg,#4b2e83,#6845c2);color:#fff;border-radius:12px;padding:10px 14px;margin:16px 0 4px;font-weight:900;font-size:16px">${esc(q.sectionTitle)}</div>`:'';
+    return sectionHead+`<div class="seexam-review-item ${status}"><p class="seexam-q" dir="auto" style="font-size:16px;margin-top:0">${q.itemNo||i+1}. ${renderExamRichText(q.q)}</p>${listenHtml}<p class="seexam-type">${esc(examQuestionTypeLabel(q))}</p><span class="seexam-badge ${status}">${esc(badge)}</span>${detail}</div>`;
   }).join('');
   return `<div class="seexam-review"><div class="seexam-review-summary"><span>⭐ نتيجتك: ${esc(result.score)} / ${esc(exam.max_score)}</span><span>✅ صح: ${correctCount}</span><span>❌ خطأ: ${wrongCount}</span>${essayCount?`<span>📝 مقالي في انتظار المدرس: ${essayCount}</span>`:''}</div>${items}</div>`;
 }
@@ -7426,7 +7428,7 @@ async function submitStudentExam(examId){
     const body=examPlayerBody(examId);
     if(body)body.classList.remove('hidden');
     renderStudentExamPlayer(examId);
-    return appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك للسؤال رقم '+(firstMissing+1)+' عشان تجاوبه قبل التسليم.');
+    return appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك '+(qs[firstMissing].section?'للسؤال '+qs[firstMissing].section+' بند '+(qs[firstMissing].itemNo||1):'للسؤال رقم '+(firstMissing+1))+' عشان تجاوبه قبل التسليم.');
   }
   const{earned,totalPoints,essayCount,answers}=gradeExamAnswers(qs,st);
   const score=totalPoints?Math.round(earned/totalPoints*(Number(exam.max_score)||20)):0;
@@ -9594,32 +9596,43 @@ function renderFinalModels(){
   const gradeNames={'1':'أولى إعدادي','2':'تانية إعدادي','3':'تالتة إعدادي'};
   const models=FINAL_MODELS[grade]||[];
   host.innerHTML=finalBackBtn()+'<div class="grammar-hero" style="margin-top:10px"><h3>📄 النماذج الاسترشادية — '+gradeNames[grade]+'</h3><div>'+(models.length?models.length+' نماذج كاملة · حل وتصحيح فوري':'لسه ما نزلش نماذج لصفك')+'</div></div>'
-    +(models.length?'<div class="grammar-home-grid">'+models.map(m=>'<button type="button" class="grammar-home-card" onclick="openFinalModel('+m.exam+')"><b>📄 نموذج '+m.exam+'</b><small>استماع وقراءة وقصة وكتابة وحوار وبرجراف · 30 درجة</small></button>').join('')+'</div>'
+    +(models.length?'<div class="grammar-home-grid">'+models.map(m=>'<button type="button" class="grammar-home-card" onclick="openFinalModel('+m.exam+')"><b>📄 نموذج '+m.exam+'</b><small>8 أسئلة رئيسية زي ورقة الامتحان · 30 درجة</small></button>').join('')+'</div>'
       :'<div class="feat-card"><b>لسه ما نزلش</b><p class="hint">نماذج '+gradeNames[grade]+' هتظهر هنا أول ما المستر يبعتها.</p></div>');
 }
 function speakModelListening(examId,index){
   const q=studentExamQuestionsFor(examId)[index];
-  if(q&&q.listeningText)speakVocab(q.listeningText);
+  const t=q&&(q.listeningText||q.speakText);if(t)speakVocab(t);
 }
 function finalModelQuestions(m){
   const qs=[];let n=0;const id=()=>'finalmodel-q-'+(++n);
-  m.listening.items.forEach(it=>qs.push({id:id(),q:'🎧 الاستماع — أكمل: '+it.q,type:'fill',answer:it.a,a:it.a,listeningText:m.listening.text,points:1}));
-  m.mcq.forEach(q=>qs.push({id:id(),q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,points:1}));
-  qs.push({id:id(),q:'اقرأ وأكمل بالكلمات في الصندوق',type:'wordbox',
+  const S={
+    1:'🎧 السؤال الأول (A) — Listening: Listen to the text and complete · 3 درجات',
+    2:'🔊 السؤال الثاني (B) — Choose the correct answer from a, b, c or d · 4 درجات',
+    3:'السؤال الثالث — Read and complete the text with the words in the box · 4 درجات',
+    4:'السؤال الرابع — Read the following text, then answer the questions · 5 درجات',
+    5:'السؤال الخامس — Story: Answer the following questions · 3 درجات',
+    6:'السؤال السادس (C) — Writing: Rewrite the following sentences · 4 درجات',
+    7:'السؤال السابع — Complete the following dialogue · 3 درجات',
+    8:'السؤال الثامن — Paragraph · 4 درجات'};
+  const add=(section,itemNo,q)=>qs.push({id:id(),section,sectionTitle:S[section],itemNo,...q});
+  m.listening.items.forEach((it,k)=>add(1,k+1,{q:it.q,type:'fill',answer:it.a,a:it.a,listeningText:m.listening.text,points:1}));
+  m.mcq.forEach((q,k)=>add(2,k+1,{q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,speakText:q.q.replace(/___/g,' blank '),points:1}));
+  add(3,1,{q:'اقرأ وأكمل بالكلمات في الصندوق',type:'wordbox',
     text:m.complete.passage.replace(/\((\d+)\)\s*___/g,'{{$1}}'),
     words:m.complete.box,answers:m.complete.answers,points:m.complete.answers.length});
-  m.reading.mcq.forEach(q=>qs.push({id:id(),q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,passage:m.reading.passage,points:1}));
-  m.reading.open.forEach(q=>qs.push({id:id(),q:q.q,type:'essay',answer:q.a,a:q.a,passage:m.reading.passage,points:1}));
-  m.story.forEach(q=>qs.push({id:id(),q:'القصة: '+q.q,type:'essay',answer:q.a,a:q.a,points:1}));
-  m.rewrite.forEach(q=>qs.push({id:id(),q:'Rewrite: '+q.q,type:'fill',answer:q.a,a:q.a,points:1}));
+  m.reading.mcq.forEach((q,k)=>add(4,k+1,{q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,passage:m.reading.passage,points:0.5}));
+  m.reading.open.forEach((q,k)=>add(4,m.reading.mcq.length+k+1,{q:q.q,type:'essay',answer:q.a,a:q.a,passage:m.reading.passage,points:1}));
+  m.story.forEach((q,k)=>add(5,k+1,{q:q.q,type:'essay',answer:q.a,a:q.a,points:1}));
+  m.rewrite.forEach((q,k)=>add(6,k+1,{q:'Rewrite: '+q.q,type:'fill',answer:q.a,a:q.a,points:1}));
   let di=0;const dialogueBlanks=[];
   const dialogueText=m.dialogue.intro+'\n'+m.dialogue.lines.map(l=>{
     if(!l[1].includes('___'))return l[0]+': '+l[1];
     di++;dialogueBlanks.push({n:di,speaker:l[0],punct:(l[1].match(/___\s*([.?!])/)||[])[1]||'.'});
     return l[0]+': '+l[1].replace('___','('+di+') ……');
   }).join('\n');
-  dialogueBlanks.forEach((b,k)=>qs.push({id:id(),q:'('+b.n+') '+b.speaker+': …… '+b.punct,type:'fill',answer:m.dialogue.answers[k],a:m.dialogue.answers[k],passage:dialogueText,points:1}));
-  qs.push({id:id(),q:'✍️ البرجراف: '+m.paragraph.topic,type:'essay',answer:m.paragraph.model,a:m.paragraph.model,points:3});
+  dialogueBlanks.forEach((b,k)=>add(7,b.n,{q:'('+b.n+') '+b.speaker+': …… '+b.punct,type:'fill',answer:m.dialogue.answers[k],a:m.dialogue.answers[k],passage:dialogueText,points:1}));
+  const topic=/^Write\b/i.test(m.paragraph.topic)?m.paragraph.topic:'Write a paragraph of NINETY (90) words on: "'+m.paragraph.topic+'"';
+  add(8,1,{q:'✍️ '+topic,type:'essay',answer:m.paragraph.model,a:m.paragraph.model,points:4});
   return qs;
 }
 function openFinalModel(n){
@@ -9636,7 +9649,7 @@ function openFinalModel(n){
   delete window.__examPreviewState[previewId];
   const st=studentExamState(previewId);st.started=true;
   host.innerHTML='<button type="button" class="secondary" onclick="exitExamPreview(\''+previewId+'\')">⬅️ النماذج الاسترشادية</button>'
-    +'<div class="grammar-hero" style="margin-top:10px"><h3>📄 نموذج '+m.exam+' — أولى إعدادي</h3><div>'+qs.length+' سؤال · 30 درجة · حل كل الأسئلة ثم سلّم للتصحيح الفوري</div></div>'
+    +'<div class="grammar-hero" style="margin-top:10px"><h3>📄 نموذج '+m.exam+' — أولى إعدادي</h3><div>8 أسئلة رئيسية · 30 درجة · حل كل الأسئلة ثم سلّم للتصحيح الفوري</div></div>'
     +SEXAM_STYLE+'<div id="examPreviewBody" style="margin-top:12px"></div>';
   renderStudentExamPlayer(previewId);
   window.scrollTo(0,0);
