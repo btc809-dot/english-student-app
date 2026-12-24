@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ح</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ط</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -4324,6 +4324,7 @@ async function exitExamPreview(previewId,force){
     const qs0=studentExamQuestionsFor(previewId);
     const answered0=qs0.length?studentExamAnsweredCount(previewId,qs0):0;
     if(!force&&answered0>0&&!await appConfirm('تخرج من النموذج من غير ما تكمّل؟'))return false;
+    if(typeof stopModelListening==='function')stopModelListening(previewId);
     if(window.__examPreviewState)delete window.__examPreviewState[previewId];
     if(window.__examPreviewQuestions)delete window.__examPreviewQuestions[previewId];
     if(window.__examPreviewExams)delete window.__examPreviewExams[previewId];
@@ -4354,6 +4355,7 @@ function finishExamPreview(previewId){
     appNotice('لسه فيه سؤال ما جاوبتش عليه. رجعناك '+(qs[firstMissing].section?'للسؤال '+qs[firstMissing].section+' بند '+(qs[firstMissing].itemNo||1):'للسؤال رقم '+(firstMissing+1))+' عشان تجاوبه قبل التسليم.');
     return false;
   }
+  if(typeof stopModelListening==='function')stopModelListening(previewId);
   const graded=gradeExamAnswers(qs,st);
   const score=graded.totalPoints?Math.round(graded.earned/graded.totalPoints*(Number(exam.max_score)||20)):0;
   const body=examPlayerBody(previewId);
@@ -7047,6 +7049,7 @@ function exitStudentExam(examId){
   return true;
 }
 function confirmExitStudentExam(examId){
+  if(typeof stopModelListening==='function')stopModelListening(examId);
   document.getElementById('seexamExitConfirm')?.remove();
   const isHw=isHomeworkPlayerId(examId);
   const st=studentExamState(examId);
@@ -7216,7 +7219,10 @@ function toggleStudentExamPassage(examId){
 function goStudentExamQuestion(examId,target){
   captureCurrentStudentExamAnswer(examId);
   const st=studentExamState(examId),qs=studentExamQuestionsFor(examId);
-  st.index=Math.max(0,Math.min(qs.length-1,Number(target)||0));
+  const nextIndex=Math.max(0,Math.min(qs.length-1,Number(target)||0));
+  const nextQ=qs[nextIndex];
+  if(!(nextQ&&(nextQ.listeningText||nextQ.speakText))&&typeof stopModelListening==='function')stopModelListening(examId);
+  st.index=nextIndex;
   st.showPassage=true;
   renderStudentExamPlayer(examId);
 }
@@ -7233,7 +7239,8 @@ function renderStudentExamPlayer(examId){
   const pct=Math.round((i+1)/qs.length*100);
   let passageHtml='';
   if(q.listeningText||q.speakText){
-    passageHtml=`<div class="seexam-passage" style="text-align:center"><button type="button" class="green" style="font-size:17px;padding:12px 22px" onclick="speakModelListening('${exam.id}',${i})">🔊 استمع للنص</button><p class="seexam-hint">دوس على الزر واسمع النص، وتقدر تدوس وتسمعه تاني براحتك أكتر من مرة.</p></div>`;
+    const listeningPlaying=!!(window.__modelListeningState&&window.__modelListeningState.examId===exam.id&&window.__modelListeningState.playing);
+    passageHtml=`<div class="seexam-passage" style="text-align:center"><button type="button" class="green" data-model-listening-btn="${exam.id}" aria-pressed="${listeningPlaying?'true':'false'}" style="font-size:17px;padding:12px 22px${listeningPlaying?';background:#c0392b':''}" onclick="speakModelListening('${exam.id}',${i})">${listeningPlaying?'⏹ إيقاف الصوت':'🔊 استمع للنص'}</button><p class="seexam-hint">دوس على الزر واسمع النص براحتك أكتر من مرة، ولو عاوز توقفه وهو شغال دوس عليه تاني.</p></div>`;
   }else if(q.passage&&type==='essay'){
     const sentences=splitPassageSentences(q.passage);
     passageHtml=`<div class="seexam-passage"><button type="button" class="secondary" onclick="toggleStudentExamPassage('${exam.id}')">${st.showPassage?'🙈 إخفاء القطعة':'📖 إظهار القطعة'}</button>${st.showPassage?`<p class="seexam-hint">دوس على الجملة اللي فيها الإجابة في القطعة، أو ظلل جزء منها، وهتظهر في مكان الإجابة وتقدر تعدلها.</p><div id="studentExamPassage_${exam.id}" class="seexam-passage-text" dir="auto">${sentences.map((sentence,j)=>`<span class="seexam-sentence${st.highlights[i]===sentence?' selected':''}" onclick="pickPassageSentence('${exam.id}',${i},${j})">${renderExamRichText(sentence)}</span>`).join(' ')}</div><button type="button" class="secondary" style="margin-top:8px" onclick="usePassageSelection('${exam.id}',${i})">✏️ حط اللي ظللته في الإجابة</button>`:''}</div>`;
@@ -9599,9 +9606,37 @@ function renderFinalModels(){
     +(models.length?'<div class="grammar-home-grid">'+models.map(m=>'<button type="button" class="grammar-home-card" onclick="openFinalModel('+m.exam+')"><b>📄 نموذج '+m.exam+'</b><small>8 أسئلة رئيسية زي ورقة الامتحان · 30 درجة</small></button>').join('')+'</div>'
       :'<div class="feat-card"><b>لسه ما نزلش</b><p class="hint">نماذج '+gradeNames[grade]+' هتظهر هنا أول ما المستر يبعتها.</p></div>');
 }
+function updateModelListeningButtons(){
+  const state=window.__modelListeningState;
+  document.querySelectorAll('[data-model-listening-btn]').forEach(btn=>{
+    const playing=!!(state&&state.playing&&state.examId===btn.getAttribute('data-model-listening-btn'));
+    btn.textContent=playing?'⏹ إيقاف الصوت':'🔊 استمع للنص';
+    btn.setAttribute('aria-pressed',playing?'true':'false');
+    btn.style.background=playing?'#c0392b':'';
+  });
+}
+function stopModelListening(examId){
+  const state=window.__modelListeningState;
+  if(examId&&state&&state.examId!==examId)return;
+  window.__modelListeningState=null;
+  try{stopVocabVoicePlayback();}catch(e){}
+  updateModelListeningButtons();
+}
 function speakModelListening(examId,index){
+  const state=window.__modelListeningState;
+  if(state&&state.playing&&state.examId===examId){stopModelListening(examId);return;}
   const q=studentExamQuestionsFor(examId)[index];
-  const t=q&&(q.listeningText||q.speakText);if(t)speakVocab(t);
+  const t=q&&(q.listeningText||q.speakText);if(!t)return;
+  const token=Date.now()+'-'+Math.random();
+  window.__modelListeningState={examId,index,playing:true,token};
+  updateModelListeningButtons();
+  playOnlineVocabVoice(t).then(()=>{
+    const current=window.__modelListeningState;
+    if(current&&current.token===token){window.__modelListeningState=null;updateModelListeningButtons();}
+  }).catch(()=>{
+    const current=window.__modelListeningState;
+    if(current&&current.token===token){window.__modelListeningState=null;updateModelListeningButtons();}
+  });
 }
 function finalModelQuestions(m){
   const qs=[];let n=0;const id=()=>'finalmodel-q-'+(++n);
@@ -9636,6 +9671,7 @@ function finalModelQuestions(m){
   return qs;
 }
 function openFinalModel(n){
+  stopModelListening();
   const host=finalHost();const grade=__finalGrade||finalGradeResolve();
   const m=(FINAL_MODELS[grade]||[]).find(x=>x.exam===n);if(!m||!host)return;
   __modelExam=m;
