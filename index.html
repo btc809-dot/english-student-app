@@ -3113,6 +3113,8 @@ async function delItem(type,id){
       db.vocabLessons = (db.vocabLessons||[]).filter(x=>x.groupId!==id);
       db.readingLessons = (db.readingLessons||[]).filter(x=>x.groupId!==id);
       db.groups = db.groups.filter(x=>x.id!==id);
+      purgeDeletedFromBaselines('groups',[id]);
+      purgeDeletedFromBaselines('students',groupStudentIds);
       persistLocalDatabase(true);
       renderAll();
       alert('تم حذف المجموعة وكل الطلاب والسجلات المرتبطة بها من قاعدة البيانات.');
@@ -3125,6 +3127,12 @@ async function delItem(type,id){
       return;
     }
     if(!supabaseClient || !currentSession) throw new Error('يجب تسجيل الدخول إلى الحساب السحابي قبل حذف الطالب.');
+    // احذف السجلات المرتبطة أولًا؛ حذف الطالب مباشرة كان يفشل عند وجود
+    // حضور/تقييمات/تسليمات مرتبطة به في قاعدة البيانات.
+    for(const childTable of ['homework_student_answers','homework_submissions','exam_results','attendance','evaluations','payments','notes','vocab_word_progress','vocab_progress']){
+      const {error:childError} = await supabaseClient.from(childTable).delete().eq('student_id',id);
+      if(childError && !/does not exist|schema cache|Could not find/i.test(childError.message||'')) throw childError;
+    }
     const {data,error} = await supabaseClient.from('students').delete().eq('id',id).select('id');
     if(error)throw error;
     if(!data || data.length===0)throw new Error('لم تُحذف أي سجلات. تحقق من صلاحية المدير وسياسة DELETE في RLS.');
@@ -3136,6 +3144,7 @@ async function delItem(type,id){
     db.examResults = (db.examResults||[]).filter(x=>x.studentId!==id);
     db.notes = (db.notes||[]).filter(x=>x.studentId!==id);
     (db.homework||[]).forEach(h=>{h.done=(h.done||[]).filter(studentId=>studentId!==id)});
+    purgeDeletedFromBaselines('students',[id]);
     persistLocalDatabase(true);
     renderAll();
     alert('تم حذف الطالب وسجلاته المرتبطة بنجاح.');
