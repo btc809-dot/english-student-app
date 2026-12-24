@@ -2315,7 +2315,6 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
         <button class="student-menu-item" data-student-section="exams" onclick="showStudentSection('exams')">📋 الامتحانات</button>
         <button class="student-menu-item" data-student-section="vocabulary" onclick="showStudentVocabulary()">🔤 الكلمات</button>
         <button class="student-menu-item" data-student-section="reading" onclick="showStudentReading()">📖 القراءة والاستماع</button>
-        <button class="student-menu-item" data-student-section="levelReading" onclick="showStudentLevelReading()">📚 قراءة مصنفة</button>
         <button class="student-menu-item" data-student-section="grammar" onclick="showStudentGrammar()">⚠️ أخطاء شائعة</button>
         <button class="student-menu-item" data-student-section="evaluations" onclick="showStudentSection('evaluations')">⭐ التقييمات</button>
         <button class="student-menu-item" data-student-section="ranking" onclick="showStudentRanking()">🏆 الأوائل</button>
@@ -2353,7 +2352,6 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
             <p id="readingPlaybackStatus" class="hint" aria-live="polite">اضغط على السماعة بجوار أي جملة للاستماع إليها.</p>
           </div>
         </div>
-        <div id="studentLevelReadingPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>📚 قراءة مصنفة بالمستوى</h2><p class="hint">اختر مستواك واقرأ القطعة واسمعها وشوف الترجمة العربية وجاوب أسئلة الفهم.</p></div></div><div id="studentLevelReadingContent"></div></div>
         <div id="studentGrammarPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>⚠️ أخطاء العرب الشائعة في القواعد</h2><p class="hint">دروس قصيرة بأشهر الغلطات وتصحيحها وتدريب سريع بعد كل درس.</p></div></div><div id="studentGrammarContent"></div></div>
         <div id="studentVocabularyPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🔤 الكلمات</h2><p class="hint">اختر درسًا لتتعلم الكلمات وتسمع النطق أو تبدأ اختبارًا قصيرًا.</p></div></div><div id="studentVocabLessonList"></div><div id="studentVocabPractice" class="hidden"><div class="student-vocab-heading"><h3 id="studentVocabPracticeTitle"></h3><button type="button" id="studentVocabBackBtn" class="secondary hidden" style="min-height:44px;font-weight:800" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button type="button" class="secondary" style="min-height:44px" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div><div id="studentVocabPracticeBody"></div></div></div>
       </div>
@@ -6283,7 +6281,7 @@ function stopAllSectionActivity(){
 
 function showStudentSection(section){
   if(section!==activeStudentSection){stopAllSectionActivity();activeStudentSection=section;}
-  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel',grammar:'studentGrammarPanel',levelReading:'studentLevelReadingPanel'};
+  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel',grammar:'studentGrammarPanel'};
   Object.values(map).forEach(id=>$(id)?.classList.add('hidden'));
   $(map[section])?.classList.remove('hidden');
   document.querySelectorAll('.student-menu-item').forEach(btn=>btn.classList.toggle('active',btn.dataset.studentSection===section));
@@ -8710,9 +8708,27 @@ label>select{flex:0 0 auto!important}
 .seexam-timer{font-weight:900;color:#6845c2;background:#efe9ff;border-radius:999px;padding:4px 12px;white-space:nowrap}
 .seexam-timer.warn{color:#fff;background:#d93025}
 .sv-synonyms{background:#6845c2;color:#fff}
+.syn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.syn-grid .feat-choice{margin:0;height:100%;overflow-wrap:anywhere}
+.syn-grid .feat-choice.wide{grid-column:1/-1}
+/* ===== أخطاء شائعة: تنظيم احترافي ===== */
+.grammar-hero{background:linear-gradient(135deg,#6845c2,#8b6fe8);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
+.grammar-hero h3{margin:0 0 4px}
+.grammar-progress{height:10px;background:rgba(255,255,255,.35);border-radius:999px;overflow:hidden;margin-top:10px}
+.grammar-progress>div{height:100%;background:#ffd54d;border-radius:999px;transition:width .4s}
+.grammar-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.grammar-card{position:relative;text-align:right;background:#fff;border:1.5px solid #e8e0ff;border-radius:14px;padding:14px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;gap:6px}
+.grammar-card:hover{border-color:#6845c2}
+.grammar-card .num{width:30px;height:30px;border-radius:50%;background:#efe9ff;color:#6845c2;font-weight:900;display:flex;align-items:center;justify-content:center}
+.grammar-card.done{border-color:#137333;background:#f2fbf5}
+.grammar-card.done .num{background:#137333;color:#fff}
+.grammar-card b{color:#3b2a6b}
+.grammar-card small{color:#777}
+.grammar-lesson-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.grammar-lesson-head .num{width:36px;height:36px;border-radius:50%;background:#6845c2;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
 </style>
 <script>
-/* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب + قراءة مصنفة ===== */
+/* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب ===== */
 function examDurationMinutes(title){const m=String(title||'').match(/\s*\[مدة:(\d+(?:\.\d+)?)\]\s*$/);return m?Number(m[1]):0}
 function examDisplayTitle(title){return String(title||'').replace(/\s*\[مدة:\d+(?:\.\d+)?\]\s*$/,'')}
 function withExamDuration(title,minutes){const base=examDisplayTitle(title);const n=Number(minutes);return n>0?base+' [مدة:'+n+']':base}
@@ -8779,97 +8795,45 @@ async function autoSubmitStudentExam(examId){
   }catch(err){alert('انتهى الوقت لكن تعذر التسليم التلقائي: '+(err.message||err)+' — إجاباتك محفوظة، دوس تسليم تاني.')}finally{studentExamSubmitting=false}
 }
 
-/* ===== سلم المرادفات ===== */
-const SYNONYM_DICT={
-big:['large','huge','great'],small:['little','tiny'],happy:['glad','pleased'],sad:['unhappy','sorry'],
-fast:['quick','rapid'],slow:['gradual'],easy:['simple'],difficult:['hard','tough'],hard:['difficult'],
-important:['significant','vital'],beautiful:['pretty','lovely'],smart:['clever','intelligent'],clever:['smart'],
-strong:['powerful'],weak:['feeble'],rich:['wealthy'],poor:['needy'],brave:['courageous'],afraid:['scared','frightened'],
-begin:['start'],start:['begin'],finish:['end','complete'],end:['finish'],help:['assist','support'],
-buy:['purchase'],ask:['inquire'],answer:['reply','respond'],reply:['answer'],show:['display','present'],
-make:['create','produce'],use:['utilize'],get:['receive','obtain'],give:['offer','provide'],
-like:['enjoy','love'],love:['adore'],hate:['dislike'],want:['wish','desire'],need:['require'],
-see:['watch','look'],look:['see'],watch:['see'],hear:['listen'],speak:['talk'],talk:['speak'],
-go:['travel','move'],come:['arrive'],arrive:['come','reach'],leave:['depart'],return:['come back'],
-new:['modern','fresh'],old:['ancient'],young:['youthful'],hot:['warm'],cold:['cool','chilly'],
-good:['great','excellent','fine'],bad:['terrible','awful'],great:['excellent','wonderful'],excellent:['great'],
-amazing:['wonderful','fantastic'],wonderful:['amazing'],interesting:['exciting'],exciting:['interesting'],
-famous:['well-known'],popular:['famous'],safe:['secure'],dangerous:['unsafe'],careful:['cautious'],
-healthy:['fit'],sick:['ill'],ill:['sick'],tired:['exhausted'],busy:['occupied'],free:['available'],
-true:['correct','right'],false:['wrong','incorrect'],right:['correct'],wrong:['incorrect'],
-same:['identical','similar'],different:['various'],similar:['same','like'],clean:['tidy'],dirty:['unclean'],
-quiet:['silent','calm'],loud:['noisy'],noisy:['loud'],bright:['shiny','light'],dark:['dim'],
-near:['close'],far:['distant'],high:['tall'],tall:['high'],long:['lengthy'],short:['brief'],
-early:['soon'],late:['delayed'],always:['forever'],often:['frequently'],usually:['normally'],
-maybe:['perhaps'],perhaps:['maybe'],really:['truly','actually'],very:['extremely'],
-job:['work','occupation'],work:['job'],student:['pupil'],teacher:['instructor'],
-house:['home'],home:['house'],road:['street','way'],way:['road','method'],city:['town'],
-child:['kid'],kid:['child'],man:['guy'],woman:['lady'],friend:['mate','companion'],
-food:['meal'],meal:['food'],money:['cash'],price:['cost'],cost:['price'],
-story:['tale'],picture:['photo','image'],photo:['picture'],gift:['present'],present:['gift'],
-idea:['thought'],problem:['issue'],question:['query'],answer2:['reply'],
-protect:['save','guard'],save:['protect','rescue'],damage:['harm','hurt'],harm:['damage'],
-improve:['develop','enhance'],develop:['improve','grow'],grow:['develop','increase'],
-increase:['raise','grow'],raise:['increase'],reduce:['decrease','lower'],decrease:['reduce'],
-choose:['select','pick'],select:['choose'],decide:['choose'],allow:['permit','let'],permit:['allow'],
-prevent:['stop','avoid'],avoid:['prevent'],include:['contain'],contain:['include'],
-discover:['find','explore'],explore:['discover'],invent:['create'],create:['invent','make'],
-travel:['journey','trip'],trip:['journey','travel'],visit:['tour'],enjoy:['like'],
-remember:['recall'],forget:['miss'],learn:['study'],study:['learn'],teach:['educate'],
-win:['beat','succeed'],lose:['fail'],succeed:['win'],fail:['lose'],
-check:['test','examine'],test:['check','exam'],exam:['test'],
-modern:['new'],ancient:['old'],digital:['electronic'],electric:['electrical'],
-adventure:['journey','experience'],experience:['adventure'],
-environment:['nature'],nature:['environment'],pollution:['contamination'],
-energy:['power'],power:['energy','strength'],future:['tomorrow'],past:['history'],
-healthy2:['fit'],exercise:['training','practice'],practice:['exercise','training'],
-competition:['contest'],contest:['competition'],prize:['award'],award:['prize'],
-team:['group'],group:['team'],member:['participant'],leader:['chief','head'],
-};
-const ANTONYM_DICT={
-big:'small',small:'big',happy:'sad',sad:'happy',fast:'slow',slow:'fast',easy:'difficult',difficult:'easy',
-hot:'cold',cold:'hot',good:'bad',bad:'good',new:'old',old:'new',young:'old',strong:'weak',weak:'strong',
-rich:'poor',poor:'rich',brave:'afraid',afraid:'brave',begin:'finish',start:'end',finish:'begin',end:'start',
-near:'far',far:'near',high:'low',low:'high',long:'short',short:'long',early:'late',late:'early',
-always:'never',never:'always',same:'different',different:'same',clean:'dirty',dirty:'clean',
-quiet:'loud',loud:'quiet',bright:'dark',dark:'bright',safe:'dangerous',dangerous:'safe',
-healthy:'sick',sick:'healthy',true:'false',false:'true',right:'wrong',wrong:'right',
-love:'hate',hate:'love',win:'lose',lose:'win',increase:'decrease',decrease:'increase',
-remember:'forget',forget:'remember',buy:'sell',sell:'buy',give:'take',take:'give',
-open:'close',close:'open',up:'down',down:'up',in:'out',out:'in',more:'less',less:'more',
-first:'last',last:'first',best:'worst',worst:'best',beautiful:'ugly',ugly:'beautiful',
-important:'unimportant',interesting:'boring',boring:'interesting',careful:'careless',
-modern:'ancient',ancient:'modern',free:'busy',busy:'free',full:'empty',empty:'full',
-};
+/* ===== سلم المرادفات (كلمات الدرس فقط) ===== */
+const ANTONYM_PAIRS=[['big','small'],['happy','sad'],['fast','slow'],['easy','difficult'],['hot','cold'],['good','bad'],['new','old'],['strong','weak'],['rich','poor'],['brave','afraid'],['begin','finish'],['start','end'],['near','far'],['high','low'],['long','short'],['early','late'],['always','never'],['same','different'],['clean','dirty'],['quiet','loud'],['bright','dark'],['safe','dangerous'],['healthy','sick'],['true','false'],['right','wrong'],['love','hate'],['win','lose'],['increase','decrease'],['remember','forget'],['buy','sell'],['give','take'],['open','close'],['up','down'],['more','less'],['first','last'],['best','worst'],['beautiful','ugly'],['interesting','boring'],['modern','ancient'],['free','busy'],['full','empty'],['young','old'],['tall','short'],['heavy','light'],['wet','dry'],['hard','soft'],['dark','light'],['empty','full'],['safe','dangerous'],['kind','cruel'],['polite','rude'],['careful','careless'],['useful','useless'],['important','unimportant'],['possible','impossible'],['correct','incorrect'],['similar','different'],['inside','outside'],['above','below'],['before','after'],['always','never'],['often','rarely'],['quickly','slowly']];
 function buildSynonymLadder(words){
-  const clean=(words||[]).filter(w=>w&&w.english&&w.arabic);
+  // كل الأسئلة والاختيارات من كلمات الدرس الحالي ومعانيها فقط — لا شيء من خارج الدرس.
+  const seen=new Set();
+  const clean=(words||[]).filter(w=>w&&w.english&&w.arabic).filter(w=>{const k=String(w.english).trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
+  if(clean.length<4)return [];
   const shuffle=a=>a.slice().sort(()=>Math.random()-.5);
+  const byKey={};clean.forEach(w=>byKey[String(w.english).trim().toLowerCase()]=w);
   const rounds=[];
-  const synWords=shuffle(clean.filter(w=>SYNONYM_DICT[String(w.english).trim().toLowerCase()]));
-  synWords.slice(0,5).forEach(w=>{
-    const key=String(w.english).trim().toLowerCase();
-    const correct=SYNONYM_DICT[key][0];
-    const pool=shuffle(clean.map(x=>String(x.english).trim()).filter(e=>e.toLowerCase()!==key&&e.toLowerCase()!==correct.toLowerCase()&&!(SYNONYM_DICT[key]||[]).includes(e.toLowerCase())));
-    const opts=shuffle([correct,...pool.slice(0,3)]);
-    if(opts.length>=3)rounds.push({level:'مرادفات',q:'ما مرادف كلمة «'+w.english+'»؟',options:opts,correct,explain:w.english+' = '+correct+' ('+w.arabic+')'});
+  const opts4=(correct,pool)=>{const o=shuffle([correct,...shuffle(pool).slice(0,3)]);return o.length===4?o:null};
+  // مرادفات: كلمتان من الدرس بنفس المعنى العربي
+  const byArabic={};
+  clean.forEach(w=>{const a=String(w.arabic).trim();(byArabic[a]=byArabic[a]||[]).push(w)});
+  shuffle(Object.values(byArabic).filter(g=>g.length>1)).slice(0,5).forEach(g=>{
+    const[w,correctW]=g;
+    const pool=clean.filter(x=>String(x.arabic).trim()!==String(w.arabic).trim()).map(x=>x.english);
+    const opts=opts4(correctW.english,pool);
+    if(opts)rounds.push({level:'مرادفات',q:'ما مرادف كلمة «'+w.english+'»؟',options:opts,correct:correctW.english,explain:w.english+' = '+correctW.english+' ('+w.arabic+')'});
   });
-  const antWords=shuffle(clean.filter(w=>ANTONYM_DICT[String(w.english).trim().toLowerCase()]));
-  antWords.slice(0,5).forEach(w=>{
-    const key=String(w.english).trim().toLowerCase();
-    const correct=ANTONYM_DICT[key];
-    const pool=shuffle(clean.map(x=>String(x.english).trim()).filter(e=>e.toLowerCase()!==key&&e.toLowerCase()!==correct.toLowerCase()));
-    const opts=shuffle([correct,...pool.slice(0,3)]);
-    if(opts.length>=3)rounds.push({level:'أضداد',q:'ما ضد كلمة «'+w.english+'»؟',options:opts,correct,explain:'ضد '+w.english+' هو '+correct});
+  // أضداد: فقط إن كانت الكلمة وضدها موجودتين في الدرس
+  const antPairs=[];
+  ANTONYM_PAIRS.forEach(([a,b])=>{if(byKey[a]&&byKey[b])antPairs.push([byKey[a],byKey[b]])});
+  shuffle(antPairs).slice(0,5).forEach(([w,correctW])=>{
+    const pool=clean.filter(x=>x!==w&&x!==correctW).map(x=>x.english);
+    const opts=opts4(correctW.english,pool);
+    if(opts)rounds.push({level:'أضداد',q:'ما ضد كلمة «'+w.english+'»؟',options:opts,correct:correctW.english,explain:'ضد '+w.english+' هو '+correctW.english+' ('+w.arabic+' × '+correctW.arabic+')'});
   });
-  shuffle(clean).slice(0,6).forEach(w=>{
-    const pool=shuffle(clean.filter(x=>x!==w));
-    const opts=shuffle([w.arabic,...pool.slice(0,3).map(x=>x.arabic)]);
-    if(opts.length>=3)rounds.push({level:'معنى الكلمة',q:'ما معنى «'+w.english+'»؟',options:opts,correct:w.arabic,explain:w.english+' — '+w.arabic,arabicOptions:true});
+  // معنى الكلمة
+  shuffle(clean).slice(0,8).forEach(w=>{
+    const pool=[...new Set(clean.filter(x=>x!==w).map(x=>x.arabic))].filter(a=>a!==w.arabic);
+    const opts=opts4(w.arabic,pool);
+    if(opts)rounds.push({level:'معنى الكلمة',q:'ما معنى «'+w.english+'»؟',options:opts,correct:w.arabic,explain:w.english+' — '+w.arabic,arabicOptions:true});
   });
-  shuffle(clean).slice(0,4).forEach(w=>{
-    const pool=shuffle(clean.filter(x=>x!==w));
-    const opts=shuffle([w.english,...pool.slice(0,3).map(x=>x.english)]);
-    if(opts.length>=3)rounds.push({level:'الكلمة الإنجليزية',q:'ما الكلمة الإنجليزية التي تعني «'+w.arabic+'»؟',options:opts,correct:w.english,explain:w.arabic+' — '+w.english});
+  // الكلمة الإنجليزية
+  shuffle(clean).slice(0,7).forEach(w=>{
+    const pool=clean.filter(x=>x!==w&&String(x.arabic).trim()!==String(w.arabic).trim()).map(x=>x.english);
+    const opts=opts4(w.english,pool);
+    if(opts)rounds.push({level:'الكلمة الإنجليزية',q:'ما الكلمة الإنجليزية التي تعني «'+w.arabic+'»؟',options:opts,correct:w.english,explain:w.arabic+' — '+w.english});
   });
   return rounds.slice(0,15);
 }
@@ -8896,7 +8860,7 @@ function renderSynonymLadder(isStudent){
   const r=L.rounds[L.index];
   host.innerHTML='<p class="hint">🪜 سلم المرادفات · درجة '+esc(r.level)+' · سؤال '+(L.index+1)+' من '+L.rounds.length+' · نقاطك '+L.score+'</p>'
     +'<div class="vocab-word-card"><h3 dir="auto">'+esc(r.q)+'</h3></div>'
-    +r.options.map(o=>'<button type="button" class="secondary feat-choice" '+(r.arabicOptions?'':'dir="ltr"')+' onclick="answerSynonymLadder(this,'+isStudent+')" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')
+    +'<div class="syn-grid">'+r.options.map(o=>'<button type="button" class="secondary feat-choice'+(String(o).length>28?' wide':'')+'" '+(r.arabicOptions?'':'dir="ltr"')+' onclick="answerSynonymLadder(this,'+isStudent+')" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')+'</div>'
     +'<div id="synLadderFeedback" aria-live="polite"></div>';
 }
 function answerSynonymLadder(btn,isStudent){
@@ -8925,86 +8889,41 @@ const ARAB_ERROR_LESSONS=[
 {title:'people جمع دايمًا',wrong:'Peoples are friendly here. / People is friendly.',right:'People are friendly here.',why:'people جمع person وبتاخد فعل جمع are، وما بتتجمعش بـ s. ونفس الحذر مع information وadvice: ما بتتجمعش.',examples:['Many people speak English.','Thank you for the information.'],quiz:{q:'اختر الصح:',options:['People is kind.','People are kind.'],correct:'People are kind.',explain:'people جمع فبتاخد are.'}},
 ];
 let __grammarState=null;
+function grammarDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('grammarDoneLessons')||'[]'))}catch(e){return new Set()}}
+function markGrammarDone(i){const d=grammarDoneSet();d.add(i);try{localStorage.setItem('grammarDoneLessons',JSON.stringify([...d]))}catch(e){}}
 function showStudentGrammar(){showStudentSection('grammar');renderGrammarLessons();}
 function renderGrammarLessons(){
   const host=$('studentGrammarContent');if(!host)return;
   __grammarState=null;
-  host.innerHTML='<div class="feat-grid">'+ARAB_ERROR_LESSONS.map((l,i)=>'<button type="button" class="feat-level" onclick="openGrammarLesson('+i+')">'+(i+1)+'. '+esc(l.title)+'</button>').join('')+'</div>';
+  const done=grammarDoneSet();
+  const pct=Math.round(done.size/ARAB_ERROR_LESSONS.length*100);
+  host.innerHTML='<div class="grammar-hero"><h3>⚠️ أخطاء العرب الشائعة في القواعد</h3><div>'+ARAB_ERROR_LESSONS.length+' دروس قصيرة · خلصت '+done.size+' منهم'+(done.size===ARAB_ERROR_LESSONS.length?' 🎉 برافو، كملت الكل!':'')+'</div><div class="grammar-progress"><div style="width:'+pct+'%"></div></div><small>تقدمك: '+pct+'%</small></div>'
+    +'<div class="grammar-cards">'+ARAB_ERROR_LESSONS.map((l,i)=>'<button type="button" class="grammar-card'+(done.has(i)?' done':'')+'" onclick="openGrammarLesson('+i+')"><span class="num">'+(done.has(i)?'✓':(i+1))+'</span><b>'+esc(l.title)+'</b><small>'+(done.has(i)?'خلصته ✅':'الخطأ والصواب + تدريب سريع')+'</small></button>').join('')+'</div>';
 }
 function openGrammarLesson(i){
   const l=ARAB_ERROR_LESSONS[i];const host=$('studentGrammarContent');if(!l||!host)return;
   __grammarState={index:i,answered:false};
   host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarLessons()">⬅️ كل الدروس</button>'
-    +'<div class="feat-card"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'
+    +'<div class="feat-card"><div class="grammar-lesson-head"><span class="num">'+(i+1)+'</span><h3 style="margin:0">'+esc(l.title)+'</h3><small class="hint">درس '+(i+1)+' من '+ARAB_ERROR_LESSONS.length+'</small></div>'
     +'<p class="feat-bad" dir="ltr">❌ '+esc(l.wrong)+'</p>'
     +'<p class="feat-ok" dir="ltr">✅ '+esc(l.right)+'</p>'
     +'<p>'+esc(l.why)+'</p>'
     +l.examples.map(e=>'<p class="feat-ar" dir="auto">'+esc(e)+'</p>').join('')
     +'<h4>✍️ تدريب سريع</h4><p dir="auto"><b>'+esc(l.quiz.q)+'</b></p>'
-    +l.quiz.options.map(o=>'<button type="button" class="secondary feat-choice" dir="auto" onclick="answerGrammarQuiz(this)" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')
+    +'<div class="syn-grid">'+l.quiz.options.map(o=>'<button type="button" class="secondary feat-choice'+(String(o).length>28?' wide':'')+'" dir="auto" onclick="answerGrammarQuiz(this)" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')+'</div>'
     +'<div id="grammarFeedback" aria-live="polite"></div></div>';
 }
 function answerGrammarQuiz(btn){
   if(!__grammarState||__grammarState.answered)return;__grammarState.answered=true;
   const l=ARAB_ERROR_LESSONS[__grammarState.index];
   const ok=String(btn.dataset.value)===String(l.quiz.correct);
+  markGrammarDone(__grammarState.index);
   document.querySelectorAll('#studentGrammarContent .feat-choice').forEach(b=>{b.disabled=true;if(String(b.dataset.value)===String(l.quiz.correct)){b.style.background='#d9f2e2';b.style.borderColor='#137333'}});
   if(!ok){btn.style.background='#fde3e1';btn.style.borderColor='#b3261e'}
   const fb=$('grammarFeedback');
   if(fb)fb.innerHTML='<p class="'+(ok?'feat-ok':'feat-bad')+'">'+(ok?'✅ صح! برافو عليك':'❌ خطأ. الصح: '+esc(l.quiz.correct))+'</p><p class="hint">'+esc(l.quiz.explain)+'</p>'
-    +(__grammarState.index<ARAB_ERROR_LESSONS.length-1?'<button type="button" onclick="openGrammarLesson('+(__grammarState.index+1)+')">الدرس اللي بعده ➡️</button>':'<button type="button" onclick="renderGrammarLessons()">خلصت كل الدروس 🎉</button>');
-}
-
-/* ===== قراءة مصنفة بالمستوى ===== */
-const LEVEL_READING=[
-{level:'beginner',label:'🟢 مبتدئ',passages:[
-{title:'My School Day',text:'I get up at six every day. I wash my face and eat breakfast with my family. Then I go to school by bus. My first lesson is English. I like English because it is fun. At break, I play football with my friends. I go home at two o\'clock and do my homework.',translation:'أستيقظ في الساعة السادسة كل يوم. أغسل وجهي وأتناول الفطور مع أسرتي. ثم أذهب إلى المدرسة بالحافلة. أول حصة لي هي اللغة الإنجليزية. أحب الإنجليزية لأنها ممتعة. في الفسحة ألعب كرة القدم مع أصدقائي. أعود إلى البيت في الثانية وأؤدي واجبي.',questions:[{q:'How does he go to school?',options:['By bus','By car','On foot'],correct:'By bus'},{q:'What is his first lesson?',options:['Maths','English','Science'],correct:'English'}]},
-{title:'A Trip to the Zoo',text:'Last Friday, I went to the zoo with my sister. We saw lions, elephants and monkeys. The monkeys were funny. They jumped and played all day. We ate ice cream and took many photos. It was a happy day.',translation:'يوم الجمعة الماضي ذهبت إلى حديقة الحيوان مع أختي. رأينا الأسود والأفيال والقرود. كانت القرود مضحكة؛ قفزت ولعبت طوال اليوم. أكلنا الآيس كريم والتقطنا صورًا كثيرة. كان يومًا سعيدًا.',questions:[{q:'Who went to the zoo with him?',options:['His brother','His sister','His friend'],correct:'His sister'},{q:'Which animals were funny?',options:['Lions','Elephants','Monkeys'],correct:'Monkeys'}]},
-]},
-{level:'intermediate',label:'🟡 متوسط',passages:[
-{title:'The Little Inventor',text:'Omar loved taking things apart to see how they worked. One day, he built a small robot from old toys and wires. The robot could move and carry a cup of water. His teacher was amazed and asked him to show it to the whole school. Omar learned that curiosity and patience can turn a simple idea into something wonderful.',translation:'كان عمر يحب فك الأشياء ليرى كيف تعمل. وفي يوم من الأيام بنى روبوتًا صغيرًا من ألعاب قديمة وأسلاك. كان الروبوت يستطيع التحرك وحمل كوب ماء. اندهش معلمه وطلب منه عرضه على المدرسة كلها. تعلم عمر أن الفضول والصبر يمكن أن يحولا فكرة بسيطة إلى شيء رائع.',questions:[{q:'What did Omar build?',options:['A small robot','A toy car','A computer'],correct:'A small robot'},{q:'What lesson did Omar learn?',options:['Robots are dangerous','Curiosity and patience matter','School is boring'],correct:'Curiosity and patience matter'}]},
-{title:'Saving Water',text:'Water is life, but many people waste it every day. In Egypt, the River Nile gives us water for drinking and farming. If we save water at home, we protect our future. Simple actions, like turning off the tap while brushing our teeth, can save many litres every week.',translation:'الماء هو الحياة، لكن كثيرًا من الناس يهدرونه كل يوم. في مصر يمنحنا نهر النيل الماء للشرب والزراعة. إذا وفرنا الماء في البيت حمينا مستقبلنا. أفعال بسيطة، مثل إغلاق الصنبور أثناء غسل الأسنان، يمكن أن توفر لترات كثيرة كل أسبوع.',questions:[{q:'Why is the Nile important?',options:['For drinking and farming','For swimming only','For fishing only'],correct:'For drinking and farming'},{q:'How can we save water at home?',options:['Leave the tap open','Turn off the tap while brushing','Use more water'],correct:'Turn off the tap while brushing'}]},
-]},
-{level:'advanced',label:'🔴 متقدم',passages:[
-{title:'Technology in Our Lives',text:'Technology has changed the way we learn, work and communicate. Students can now attend lessons from home and search for information in seconds. However, spending too many hours in front of screens can harm our eyes and reduce real conversation with family and friends. The secret is balance: use technology as a tool, not as a master.',translation:'غيّرت التكنولوجيا طريقة تعلمنا وعملنا وتواصلنا. يستطيع الطلاب الآن حضور الدروس من البيت والبحث عن المعلومات في ثوانٍ. لكن قضاء ساعات طويلة أمام الشاشات قد يضر أعيننا ويقلل الحوار الحقيقي مع الأسرة والأصدقاء. السر هو التوازن: استخدم التكنولوجيا أداة لا سيدًا.',questions:[{q:'What is a danger of too much screen time?',options:['Better eyes','Less real conversation','Faster learning'],correct:'Less real conversation'},{q:'What does the writer advise?',options:['Stop using technology','Use it all day','Keep a balance'],correct:'Keep a balance'}]},
-{title:'The Power of Reading',text:'Reading is more than a school subject; it is a key that opens doors to new worlds. Through books, we travel to other countries, meet great minds and understand different cultures without leaving our chairs. People who read regularly usually have richer vocabulary and stronger imagination, which helps them succeed in almost every field.',translation:'القراءة أكثر من مادة مدرسية؛ إنها مفتاح يفتح أبوابًا إلى عوالم جديدة. من خلال الكتب نسافر إلى بلاد أخرى ونقابل عقولًا عظيمة ونفهم ثقافات مختلفة دون أن نغادر مقاعدنا. من يقرأ بانتظام تكون حصيلته اللغوية أغنى وخياله أقوى، مما يساعده على النجاح في كل مجال تقريبًا.',questions:[{q:'According to the text, reading helps us to…',options:['travel without leaving our chairs','avoid school','sleep better'],correct:'travel without leaving our chairs'},{q:'Regular readers usually have…',options:['less imagination','richer vocabulary','weaker memory'],correct:'richer vocabulary'}]},
-]},
-];
-let __levelReading={level:'beginner',passage:null,showTranslation:false,answers:{}};
-function showStudentLevelReading(){showStudentSection('levelReading');renderLevelReading();}
-function renderLevelReading(){
-  const host=$('studentLevelReadingContent');if(!host)return;
-  const group=LEVEL_READING.find(g=>g.level===__levelReading.level)||LEVEL_READING[0];
-  let html='<div class="feat-grid">'+LEVEL_READING.map(g=>'<button type="button" class="feat-level'+(g.level===__levelReading.level?' active':'')+'" onclick="__levelReading={level:\''+g.level+'\',passage:null,showTranslation:false,answers:{}};renderLevelReading()">'+esc(g.label)+'</button>').join('')+'</div>';
-  if(__levelReading.passage===null||__levelReading.passage===undefined){
-    html+=group.passages.map((p,i)=>'<div class="feat-card"><h3 dir="ltr" style="text-align:left">'+esc(p.title)+'</h3><button type="button" onclick="__levelReading.passage='+i+';__levelReading.showTranslation=false;__levelReading.answers={};renderLevelReading()">اقرأ القطعة 📖</button></div>').join('');
-  }else{
-    const p=group.passages[__levelReading.passage];
-    html+='<div class="feat-card"><button type="button" class="secondary" onclick="__levelReading.passage=null;renderLevelReading()">⬅️ كل القطع</button>'
-      +'<h3 dir="ltr" style="text-align:left">'+esc(p.title)+'</h3>'
-      +'<p class="feat-en">'+esc(p.text)+'</p>'
-      +'<div class="toolbar" style="gap:8px;flex-wrap:wrap"><button type="button" onclick="playLevelReadingPassage()">🔊 اسمع القطعة</button>'
-      +'<button type="button" class="secondary" onclick="__levelReading.showTranslation=!__levelReading.showTranslation;renderLevelReading()">'+(__levelReading.showTranslation?'🙈 إخفاء الترجمة':'🇪🇬 إظهار الترجمة العربية')+'</button></div>'
-      +(__levelReading.showTranslation?'<p class="feat-ar">'+esc(p.translation)+'</p>':'')
-      +'<h4>❓ أسئلة فهم</h4>'
-      +p.questions.map((q,qi)=>{
-        const chosen=__levelReading.answers[qi];
-        return '<p dir="ltr" style="text-align:left"><b>'+(qi+1)+'. '+esc(q.q)+'</b></p>'
-          +q.options.map(o=>{
-            let style='';
-            if(chosen!==undefined){if(o===q.correct)style='background:#d9f2e2;border-color:#137333';else if(o===chosen)style='background:#fde3e1;border-color:#b3261e'}
-            return '<button type="button" class="secondary feat-choice" dir="ltr" style="'+style+'" '+(chosen!==undefined?'disabled':'')+' onclick="__levelReading.answers['+qi+']=\''+esc(o).replace(/'/g,"\\'")+'\';renderLevelReading()">'+esc(o)+'</button>';
-          }).join('')
-          +(chosen!==undefined?'<p class="'+(chosen===q.correct?'feat-ok':'feat-bad')+'">'+(chosen===q.correct?'✅ صح!':'❌ خطأ. الصح: '+esc(q.correct))+'</p>':'');
-      }).join('')
-      +'</div>';
-  }
-  host.innerHTML=html;
-}
-function playLevelReadingPassage(){
-  const group=LEVEL_READING.find(g=>g.level===__levelReading.level);
-  const p=group&&group.passages[__levelReading.passage];
-  if(p&&typeof playOnlineVocabVoice==='function')playOnlineVocabVoice(p.text);
+    +(__grammarState.index<ARAB_ERROR_LESSONS.length-1?'<button type="button" onclick="openGrammarLesson('+(__grammarState.index+1)+')">الدرس اللي بعده ➡️</button> ':'<button type="button" onclick="renderGrammarLessons()">خلصت كل الدروس 🎉</button> ')
+    +'<button type="button" class="secondary" onclick="renderGrammarLessons()">قائمة الدروس</button>';
 }
 </script>
 
