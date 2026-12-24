@@ -3127,15 +3127,31 @@ async function delItem(type,id){
       return;
     }
     if(!supabaseClient || !currentSession) throw new Error('يجب تسجيل الدخول إلى الحساب السحابي قبل حذف الطالب.');
-    // احذف السجلات المرتبطة أولًا؛ حذف الطالب مباشرة كان يفشل عند وجود
-    // حضور/تقييمات/تسليمات مرتبطة به في قاعدة البيانات.
-    for(const childTable of ['homework_student_answers','homework_submissions','exam_results','attendance','evaluations','payments','notes','vocab_word_progress','vocab_progress']){
-      const {error:childError} = await supabaseClient.from(childTable).delete().eq('student_id',id);
-      if(childError && !/does not exist|schema cache|Could not find/i.test(childError.message||'')) throw childError;
+    // الحذف الأساسي عبر دالة قاعدة بيانات واحدة (security definer) تتحقق أن
+    // المنفذ مدير، ثم تحذف كل السجلات المرتبطة وحساب دخول الطالب والطالب نفسه
+    // في معاملة واحدة. الحذف المباشر من المتصفح كان يفشل بصمت (صفر صفوف)
+    // لأن جداول students/attendance/evaluations/payments/notes لم تكن ضمن
+    // سياسات DELETE للمدير، ولأن student_accounts المرتبط بالطالب لم يكن يُحذف.
+    let rpcDeleted=false;
+    const {data:rpcData,error:rpcError} = await supabaseClient.rpc('delete_student_with_records',{p_student_id:id});
+    if(!rpcError){
+      if(rpcData && rpcData.deleted_student===false) throw new Error('لم يتم العثور على الطالب في قاعدة البيانات (ربما حُذف من جهاز آخر). حدّث الصفحة.');
+      rpcDeleted=true;
+    }else if(!/delete_student_with_records|schema cache|Could not find|PGRST202/i.test((rpcError.message||'')+' '+(rpcError.code||''))){
+      rpcError.step='دالة حذف الطالب في قاعدة البيانات';
+      throw rpcError;
     }
-    const {data,error} = await supabaseClient.from('students').delete().eq('id',id).select('id');
-    if(error)throw error;
-    if(!data || data.length===0)throw new Error('لم تُحذف أي سجلات. تحقق من صلاحية المدير وسياسة DELETE في RLS.');
+    if(!rpcDeleted){
+      // احتياطي لو الدالة لسه ما اتعملتش في Supabase: حذف مباشر مع تسمية
+      // الخطوة والجدول عند أي فشل بدل الصمت.
+      for(const childTable of ['homework_student_answers','homework_submissions','exam_results','attendance','evaluations','payments','notes','vocab_word_progress','vocab_progress','student_accounts']){
+        const {error:childError} = await supabaseClient.from(childTable).delete().eq('student_id',id);
+        if(childError && !/does not exist|schema cache|Could not find/i.test(childError.message||'')){childError.step='حذف سجلات الطالب من جدول '+childTable;throw childError;}
+      }
+      const {data,error} = await supabaseClient.from('students').delete().eq('id',id).select('id');
+      if(error){error.step='حذف الطالب من جدول students';throw error;}
+      if(!data || data.length===0)throw new Error('قاعدة البيانات لم تحذف الطالب (0 صفوف): صلاحية DELETE للمدير غير مفعّلة على جدول students. شغّل ملف supabase-delete-student-fix.sql مرة واحدة في Supabase ثم جرّب الحذف تاني.');
+    }
 
     db.students = db.students.filter(x=>x.id!==id);
     db.attendance = (db.attendance||[]).filter(x=>x.studentId!==id);
@@ -3150,7 +3166,13 @@ async function delItem(type,id){
     alert('تم حذف الطالب وسجلاته المرتبطة بنجاح.');
   }catch(err){
     console.error('Delete failed:',err);
-    alert('تعذر حذف السجل من Supabase، ولم يتم تأكيد الحذف في التطبيق.\n'+(err.message||err));
+    const parts=['تعذر حذف السجل من Supabase، ولم يتم تأكيد الحذف في التطبيق.'];
+    if(err.step)parts.push('الخطوة اللي وقفت: '+err.step);
+    parts.push('السبب: '+(err.message||err));
+    if(err.code)parts.push('كود الخطأ: '+err.code);
+    if(err.details)parts.push('تفاصيل: '+err.details);
+    if(err.hint)parts.push('إرشاد: '+err.hint);
+    alert(parts.join('\n'));
   }
 }
 function purgeDeletedFromBaselines(type,ids){
