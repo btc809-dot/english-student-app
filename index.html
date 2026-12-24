@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-ب</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -3078,6 +3078,36 @@ async function addStudent(){
     }
   }
 }
+function appConfirm(message,confirmLabel='حذف نهائياً'){
+  return new Promise(resolve=>{
+    document.getElementById('appConfirmOverlay')?.remove();
+    const ov=document.createElement('div');
+    ov.id='appConfirmOverlay';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(20,10,40,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML=`<div style="background:#fff;color:#241b3a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)">
+      <div style="white-space:pre-line;font-size:16px;line-height:1.7">${esc(message)}</div>
+      <div style="display:flex;gap:10px;margin-top:18px">
+        <button id="appConfirmYes" style="flex:1;background:#c0392b;color:#fff;border:0;border-radius:10px;padding:12px;font-size:16px;cursor:pointer">${esc(confirmLabel)}</button>
+        <button id="appConfirmNo" style="flex:1;background:#eee7fb;color:#4a2f8f;border:0;border-radius:10px;padding:12px;font-size:16px;cursor:pointer">إلغاء</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+    const done=v=>{ov.remove();resolve(v);};
+    ov.querySelector('#appConfirmYes').onclick=()=>done(true);
+    ov.querySelector('#appConfirmNo').onclick=()=>done(false);
+    ov.addEventListener('click',e=>{if(e.target===ov)done(false);});
+  });
+}
+function appNotice(message){
+  document.getElementById('appConfirmOverlay')?.remove();
+  const ov=document.createElement('div');
+  ov.id='appConfirmOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(20,10,40,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML=`<div style="background:#fff;color:#241b3a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)">
+    <div style="white-space:pre-line;font-size:16px;line-height:1.7">${esc(message)}</div>
+    <button id="appNoticeOk" style="width:100%;margin-top:18px;background:#6845c2;color:#fff;border:0;border-radius:10px;padding:12px;font-size:16px;cursor:pointer">تمام</button></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#appNoticeOk').onclick=()=>ov.remove();
+}
 async function delItem(type,id){
   if(isAssistant() || !requireRole(['admin']))return;
   const isStudent = type === 'students';
@@ -3092,7 +3122,7 @@ async function delItem(type,id){
     : isGroup
       ? `هل تريد حذف المجموعة ${group.name} نهائياً؟\n\nسيتم حذف ${groupStudentIds.length} طالباً تابعاً لها، وكل سجلاتهم بما فيها الحضور والتقييمات والامتحانات والواجبات والملاحظات والمدفوعات، بالإضافة إلى واجبات وامتحانات وتذكيرات المجموعة. لا يمكن التراجع عن هذا الإجراء.`
       : 'هل تريد حذف هذا السجل؟';
-  if(!confirm(message))return;
+  if(!(await appConfirm(message)))return;
 
   try{
     if(isGroup){
@@ -3117,7 +3147,7 @@ async function delItem(type,id){
       purgeDeletedFromBaselines('students',groupStudentIds);
       persistLocalDatabase(true);
       renderAll();
-      alert('تم حذف المجموعة وكل الطلاب والسجلات المرتبطة بها من قاعدة البيانات.');
+      appNotice('✅ تم حذف المجموعة وكل الطلاب والسجلات المرتبطة بها من قاعدة البيانات.');
       return;
     }
 
@@ -3163,7 +3193,7 @@ async function delItem(type,id){
     purgeDeletedFromBaselines('students',[id]);
     persistLocalDatabase(true);
     renderAll();
-    alert('تم حذف الطالب وسجلاته المرتبطة بنجاح.');
+    appNotice('✅ تم حذف الطالب وسجلاته المرتبطة بنجاح.');
   }catch(err){
     console.error('Delete failed:',err);
     const parts=['تعذر حذف السجل من Supabase، ولم يتم تأكيد الحذف في التطبيق.'];
@@ -3172,7 +3202,7 @@ async function delItem(type,id){
     if(err.code)parts.push('كود الخطأ: '+err.code);
     if(err.details)parts.push('تفاصيل: '+err.details);
     if(err.hint)parts.push('إرشاد: '+err.hint);
-    alert(parts.join('\n'));
+    appNotice(parts.join('\n'));
   }
 }
 function purgeDeletedFromBaselines(type,ids){
