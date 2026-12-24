@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-هـ</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 24-12-و</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -9611,12 +9611,14 @@ function finalModelQuestions(m){
   m.reading.mcq.forEach(q=>qs.push({id:id(),q:q.q,type:'mcq',options:q.options,correct:Math.max(0,q.options.indexOf(q.a)),a:q.a,passage:m.reading.passage,points:1}));
   m.reading.open.forEach(q=>qs.push({id:id(),q:q.q,type:'essay',answer:q.a,a:q.a,passage:m.reading.passage,points:1}));
   m.story.forEach(q=>qs.push({id:id(),q:'القصة: '+q.q,type:'essay',answer:q.a,a:q.a,points:1}));
-  m.rewrite.forEach(q=>qs.push({id:id(),q:'أعد كتابة الجملة لتعطي نفس المعنى: '+q.q,type:'essay',answer:q.a,a:q.a,points:1}));
-  const dialogueText=m.dialogue.intro+'\n'+m.dialogue.lines.map(l=>l[0]+': '+l[1]).join('\n');
-  let di=0;
-  m.dialogue.lines.forEach(l=>{
-    if(l[1].includes('___')){qs.push({id:id(),q:'أكمل الحوار — '+l[0]+': ___',type:'essay',answer:m.dialogue.answers[di],a:m.dialogue.answers[di],passage:dialogueText,points:1});di++;}
-  });
+  m.rewrite.forEach(q=>qs.push({id:id(),q:'Rewrite: '+q.q,type:'fill',answer:q.a,a:q.a,points:1}));
+  let di=0;const dialogueBlanks=[];
+  const dialogueText=m.dialogue.intro+'\n'+m.dialogue.lines.map(l=>{
+    if(!l[1].includes('___'))return l[0]+': '+l[1];
+    di++;dialogueBlanks.push({n:di,speaker:l[0],punct:(l[1].match(/___\s*([.?!])/)||[])[1]||'.'});
+    return l[0]+': '+l[1].replace('___','('+di+') ……');
+  }).join('\n');
+  dialogueBlanks.forEach((b,k)=>qs.push({id:id(),q:'('+b.n+') '+b.speaker+': …… '+b.punct,type:'fill',answer:m.dialogue.answers[k],a:m.dialogue.answers[k],passage:dialogueText,points:1}));
   qs.push({id:id(),q:'✍️ البرجراف: '+m.paragraph.topic,type:'essay',answer:m.paragraph.model,a:m.paragraph.model,points:3});
   return qs;
 }
