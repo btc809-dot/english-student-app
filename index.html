@@ -2315,6 +2315,8 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
         <button class="student-menu-item" data-student-section="exams" onclick="showStudentSection('exams')">📋 الامتحانات</button>
         <button class="student-menu-item" data-student-section="vocabulary" onclick="showStudentVocabulary()">🔤 الكلمات</button>
         <button class="student-menu-item" data-student-section="reading" onclick="showStudentReading()">📖 القراءة والاستماع</button>
+        <button class="student-menu-item" data-student-section="levelReading" onclick="showStudentLevelReading()">📚 قراءة مصنفة</button>
+        <button class="student-menu-item" data-student-section="grammar" onclick="showStudentGrammar()">⚠️ أخطاء شائعة</button>
         <button class="student-menu-item" data-student-section="evaluations" onclick="showStudentSection('evaluations')">⭐ التقييمات</button>
         <button class="student-menu-item" data-student-section="ranking" onclick="showStudentRanking()">🏆 الأوائل</button>
         <button class="student-menu-item" data-student-section="attendance" onclick="showStudentSection('attendance')">✅ الحضور والانصراف</button>
@@ -2351,6 +2353,8 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
             <p id="readingPlaybackStatus" class="hint" aria-live="polite">اضغط على السماعة بجوار أي جملة للاستماع إليها.</p>
           </div>
         </div>
+        <div id="studentLevelReadingPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>📚 قراءة مصنفة بالمستوى</h2><p class="hint">اختر مستواك واقرأ القطعة واسمعها وشوف الترجمة العربية وجاوب أسئلة الفهم.</p></div></div><div id="studentLevelReadingContent"></div></div>
+        <div id="studentGrammarPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>⚠️ أخطاء العرب الشائعة في القواعد</h2><p class="hint">دروس قصيرة بأشهر الغلطات وتصحيحها وتدريب سريع بعد كل درس.</p></div></div><div id="studentGrammarContent"></div></div>
         <div id="studentVocabularyPanel" class="panel student-section hidden"><div class="student-vocab-heading"><div><h2>🔤 الكلمات</h2><p class="hint">اختر درسًا لتتعلم الكلمات وتسمع النطق أو تبدأ اختبارًا قصيرًا.</p></div></div><div id="studentVocabLessonList"></div><div id="studentVocabPractice" class="hidden"><div class="student-vocab-heading"><h3 id="studentVocabPracticeTitle"></h3><button type="button" id="studentVocabBackBtn" class="secondary hidden" style="min-height:44px;font-weight:800" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button type="button" class="secondary" style="min-height:44px" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div><div id="studentVocabPracticeBody"></div></div></div>
       </div>
     </div>
@@ -2555,7 +2559,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 .exam-group-empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:14px;padding:14px 0;margin:0}
 @media(max-width:480px){.exam-group-list{grid-template-columns:1fr 1fr}.exam-group-item{padding:9px 10px}.exam-group-name{font-size:14px}.exam-group-toggle-label{white-space:normal}}
 @media(max-width:340px){.exam-group-list{grid-template-columns:1fr}}
-</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ استيراد الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعات</span></div><div id="examStep1"><div class="exam-import-card"><h3>📥 استيراد ملف أسئلة جاهز</h3><p class="hint">اختر ملف الامتحان أو الوحدة اللي بعتهولك، وكل الأسئلة هتتضاف مرة واحدة بدروسها بالترتيب.</p><div class="exam-import-file"><input id="examImportFile" type="file" onchange="importExamQuestionsFile(this)"></div><div class="exam-import-paste-toggle"><button type="button" class="secondary" onclick="document.getElementById('examImportPaste').classList.toggle('hidden')">أو الصق محتوى الملف</button></div><div id="examImportPaste" class="exam-import-paste hidden"><textarea id="examImportText" rows="4" placeholder="الصق محتوى ملف الأسئلة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تستورد أسئلة بعد. ارجع إلى الخطوة 1 واستورد ملف الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: استيراد الأسئلة</button><button type="button" class="secondary" onclick="goExamStep(1)">📥 استيراد ملف آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعات ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعات</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان / الوحدة<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label></div><div id="examGroupPicker"></div><p class="hint">تُحسب درجة كل الأسئلة تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والمقالي يُصحح على نموذج الإجابة ويمكن للمدرس تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعات المختارة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><p id="examPublishedCount" class="hint"></p><div id="examPublishedGroupPicker" class="hw-group-filter"></div><div id="examPublishPanel" style="margin-top:14px"></div><div id="examRows" style="margin-top:15px"></div><div id="examPreviewPanel" style="margin-top:14px"></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
+</style><div class="exam-wizard-steps"><span class="exam-step-dot active">1️⃣ استيراد الأسئلة</span><span class="exam-step-dot">2️⃣ مراجعة الأسئلة</span><span class="exam-step-dot">3️⃣ النشر للمجموعات</span></div><div id="examStep1"><div class="exam-import-card"><h3>📥 استيراد ملف أسئلة جاهز</h3><p class="hint">اختر ملف الامتحان أو الوحدة اللي بعتهولك، وكل الأسئلة هتتضاف مرة واحدة بدروسها بالترتيب.</p><div class="exam-import-file"><input id="examImportFile" type="file" onchange="importExamQuestionsFile(this)"></div><div class="exam-import-paste-toggle"><button type="button" class="secondary" onclick="document.getElementById('examImportPaste').classList.toggle('hidden')">أو الصق محتوى الملف</button></div><div id="examImportPaste" class="exam-import-paste hidden"><textarea id="examImportText" rows="4" placeholder="الصق محتوى ملف الأسئلة هنا"></textarea><button type="button" class="secondary" style="margin-top:8px" onclick="importExamQuestionsText()">📥 استيراد الأسئلة الملصقة</button></div></div><div class="exam-wizard-nav"><button type="button" class="green" onclick="goExamStep(2)">التالي: مراجعة الأسئلة ➡️</button></div></div><div id="examStep2" class="hidden"><h3>الخطوة 2: راجع الأسئلة قبل النشر</h3><div id="pendingExamQuestions" style="margin-top:14px"><p class="hint">لم تستورد أسئلة بعد. ارجع إلى الخطوة 1 واستورد ملف الأسئلة.</p></div><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(1)">⬅️ رجوع: استيراد الأسئلة</button><button type="button" class="secondary" onclick="goExamStep(1)">📥 استيراد ملف آخر</button><button type="button" class="green" onclick="goExamStep(3)">التالي: النشر للمجموعات ➡️</button></div></div><div id="examStep3" class="hidden"><h3>الخطوة 3: انشر الامتحان للمجموعات</h3><p id="examPublishSummary" class="hint"></p><div class="formgrid"><label>اسم الامتحان / الوحدة<input id="examTitle" placeholder="اختبار الوحدة الأولى"></label><label>الدرجة النهائية<input id="examMax" type="number" min="1" value="20"></label><label>مدة الامتحان بالدقائق (اختياري)<input id="examDuration" type="number" min="0" placeholder="0 = من غير مؤقت"></label></div><div id="examGroupPicker"></div><p class="hint">تُحسب درجة كل الأسئلة تلقائيًا وتُحوّل إلى الدرجة النهائية للامتحان، والمقالي يُصحح على نموذج الإجابة ويمكن للمدرس تعديل الدرجة النهائية من «إجابات الطلاب». لا يستطيع الطالب إعادة الامتحان بعد التسليم.</p><div class="exam-wizard-nav"><button type="button" class="secondary" onclick="goExamStep(2)">⬅️ رجوع: مراجعة الأسئلة</button><button type="button" onclick="addExam()">💾 إنشاء الامتحان ونشره للمجموعات المختارة</button></div></div></div><div class="panel" style="margin-top:16px"><h2>📋 الامتحانات المنشورة</h2><p id="examPublishedCount" class="hint"></p><div id="examPublishedGroupPicker" class="hw-group-filter"></div><div id="examPublishPanel" style="margin-top:14px"></div><div id="examRows" style="margin-top:15px"></div><div id="examPreviewPanel" style="margin-top:14px"></div><div id="examAnswersPanel" style="margin-top:14px"></div></div></div>
 <div id="vocabulary" class="page hidden">
 <div class="panel">
   <div class="toolbar"><div><h2>🔤 الكلمات</h2><p class="hint">ارفع PDF أو صور صفحات الكتاب، راجع الكلمات ومعانيها، ثم أنشئ تدريبات للحفظ.</p></div></div>
@@ -4046,7 +4050,7 @@ function renderExamRows(){
   const visible=dedupePublishedItems(selectedGroupId?sorted.filter(e=>String(e.groupId)===String(selectedGroupId)):sorted);
   const count=$('examPublishedCount');
   if(count)count.textContent=visible.length+' امتحان منشور';
-  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order+curriculumStoryPartBoost(parsed.unit),sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(e.title)}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
+  host.innerHTML=curriculumAdminHtml(visible.map(e=>{const parsed=parseExamUnitTitle(e.title);return parsed?{item:e,slot:curriculumSlotKey(parsed.unit,e.title),lesson:curriculumLessonIndex(parsed.lessonLabel),order:parsed.order+curriculumStoryPartBoost(parsed.unit),sortTitle:e.title+' '+groupName(e)}:{item:e,slot:curriculumSlotKey('',e.title),lesson:curriculumLessonIndex(e.title),order:999,sortTitle:e.title+' '+groupName(e)};}),e=>`<article class="exam-manager-card"><h3 dir="auto">${esc(examDisplayTitle(e.title))}</h3><div class="hint">👥 ${esc(groupName(e))} · الدرجة النهائية ${esc(e.max)} · ${(e.questions||[]).length} سؤال · ${(db.examResults||[]).filter(r=>r.examId===e.id).length} تسليم${examDurationMinutes(e.title)?' · ⏱️ المدة '+examDurationMinutes(e.title)+' دقيقة (تسليم تلقائي)':''}</div><div class="exam-manager-actions"><button onclick="runExam('${e.id}')">معاينة</button><button class="secondary" onclick="setExamDuration('${e.id}')">⏱️ المدة</button><button class="secondary" onclick="showExamAnswers('${e.id}')">إجابات الطلاب</button><button class="secondary" onclick="showPublishToOtherGroups('${e.id}')">📤 نشر لمجموعات أخرى</button>${!isAssistant()?`<button class="red" onclick="deleteRecord('exams','${e.id}')">حذف</button>`:''}</div></article>`,'exams');}
 function showPublishToOtherGroups(examId){
   if(!requireRole(['admin','assistant']))return;
   const source=(db.exams||[]).find(e=>String(e.id)===String(examId));
@@ -4090,7 +4094,7 @@ function addExam(){
     if(duplicateGroups&&!confirm('الوحدة دي منشورة قبل كده لـ '+duplicateGroups+' من المجموعات المختارة، تنشر نسخة تانية من دروسها؟'))return;
     const lessons=pendingExamUnit.lessons.slice();
     lessons.forEach(lesson=>{
-      publishExamCopies(lessonExamTitle(lesson.unit||title,lesson),lesson.max,lesson.questions,groupIds);
+      publishExamCopies(withExamDuration(lessonExamTitle(lesson.unit||title,lesson),Number($('examDuration')?.value)||0),lesson.max,lesson.questions,groupIds);
     });
     const lessonCount=lessons.length;
     pendingExamUnit=null;
@@ -4111,7 +4115,7 @@ function addExam(){
   if(!groupIds.length)return alert('اختر مجموعة واحدة على الأقل من قائمة المجموعات');
   const duplicates=groupIds.filter(groupId=>(db.exams||[]).some(e=>String(e.title).trim()===title&&String(e.groupId)===String(groupId))).length;
   if(duplicates&&!confirm('الامتحان ده منشور قبل كده لـ '+duplicates+' من المجموعات المختارة، تنشر نسخة تانية؟'))return;
-  const count=publishExamCopies(title,maxScore,pendingExamQuestions,groupIds);
+  const count=publishExamCopies(withExamDuration(title,Number($('examDuration')?.value)||0),maxScore,pendingExamQuestions,groupIds);
   pendingExamQuestions=[];
   $('examTitle').value='';
   window.__examPickers.main.selected.clear();
@@ -4672,7 +4676,7 @@ function renderVocabulary(){
   }
   const selectedGroup=filter?.value||'';
   const lessons=dedupePublishedItems(selectedGroup?allLessons.filter(l=>String(l.groupId||'')===String(selectedGroup)):allLessons);
-  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
+  host.innerHTML=curriculumAdminHtml(lessons.map(l=>{const info=studentVocabUnitInfo(l);return{item:l,slot:curriculumSlotKey(l.unit,l.title),lesson:curriculumLessonIndex(l.title)??curriculumLessonIndex(l.unit),order:info.order+curriculumStoryPartBoost(l.unit),sortTitle:l.title+' '+(db.groups.find(g=>g.id===l.groupId)?.name||'')};}),l=>`<div class="vocab-lesson"><div class="vocab-lesson-head"><div>${l.unit?`<div class="hint">${esc(l.unit)}</div>`:''}<b>${esc(l.title)}</b><div class="hint">${esc(db.groups.find(g=>g.id===l.groupId)?.name||'كل المجموعات')} · ${(l.words||[]).length} كلمة</div></div><div class="actions"><button onclick="startVocabPractice('${l.id}','learn')">📖 التعلم والاستماع</button><button class="secondary" onclick="startVocabPractice('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="green" onclick="startVocabPractice('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="secondary" onclick="startVocabPractice('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="green" onclick="startVocabPractice('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button onclick="startVocabPractice('${l.id}','synonyms')">🪜 سلم المرادفات</button><button class="secondary" onclick="editVocabLesson('${l.id}')">تعديل</button><button class="red" onclick="deleteVocabLesson('${l.id}')">حذف</button></div></div><p class="hint">${(l.words||[]).slice(0,5).map(w=>esc(w.english)+' — '+esc(w.arabic)).join(' · ')}${(l.words||[]).length>5?' …':''}</p></div>`,'vocabulary');
   renderVocabularyStats();
 }
 let vocabStatsRefreshInFlight=false;
@@ -4927,7 +4931,7 @@ function startVocabPractice(id,mode){
   vocabActive={lessonId:id,index:0,mode,score:0,answered:0,cardRevealed:false,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(lesson.words):lesson.words.slice()};
   if(mode==='miniQuiz'){if(lesson.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');vocabActive.sessionWords=shuffleVocabWords(lesson.words).slice(0,10);vocabActive.miniChoices=[];vocabActive.timeLeft=15;}
   $('vocabPractice').classList.remove('hidden');
-  $('vocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ الاختبار المصغر: '}[mode]||'تدريب الكلمات: ')+lesson.title;
+  $('vocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ الاختبار المصغر: ',synonyms:'🪜 سلم المرادفات: '}[mode]||'تدريب الكلمات: ')+lesson.title;
   renderVocabPractice();
   $('vocabPractice').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -4953,6 +4957,7 @@ function renderVocabPractice(){
     return;
   }
   if(vocabActive.mode==='miniQuiz'){renderMiniVocabQuiz(false);return;}
+  if(vocabActive.mode==='synonyms'){__synLadder=null;renderSynonymLadder(false);return;}
   const type=vocabActive.mode==='spelling'?'spelling':(vocabActive.index%2===0?'meaning':'spelling');
   if(type==='meaning'){
     const pool=words.filter(x=>x.id!==w.id).sort(()=>Math.random()-.5).slice(0,3);
@@ -6278,7 +6283,7 @@ function stopAllSectionActivity(){
 
 function showStudentSection(section){
   if(section!==activeStudentSection){stopAllSectionActivity();activeStudentSection=section;}
-  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel'};
+  const map={home:'studentHomePanel',profile:'studentProfilePanel',attendance:'studentAttendancePanel',homework:'studentHomeworkPanel',exams:'studentExamsPanel',evaluations:'studentEvaluationsPanel',ranking:'studentRankingPanel',reading:'studentReadingPanel',vocabulary:'studentVocabularyPanel',grammar:'studentGrammarPanel',levelReading:'studentLevelReadingPanel'};
   Object.values(map).forEach(id=>$(id)?.classList.add('hidden'));
   $(map[section])?.classList.remove('hidden');
   document.querySelectorAll('.student-menu-item').forEach(btn=>btn.classList.toggle('active',btn.dataset.studentSection===section));
@@ -6347,7 +6352,7 @@ function renderStudentVocabularyLessons(){
   const started=allWordProgress.some(x=>x.lessonId===l.id);
   const status=best!==null?`✅ أفضل نتيجة ${best}%`:(started?'▶️ أكمل':'جديد');
   const search=((l.unit||'')+' '+l.title+' '+words.map(w=>w.english+' '+w.arabic).join(' ')).toLowerCase();
-  return `<div class="sv-lesson" data-lesson-id="${esc(l.id)}" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)||[])[0]?((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)[0])+' — '):'')}${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','learn')">📖 التعلم والاستماع</button><button class="sv-cards" onclick="startStudentVocab('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="sv-spelling" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="sv-mini" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button></div></div>`;
+  return `<div class="sv-lesson" data-lesson-id="${esc(l.id)}" data-vocab-search="${esc(search)}"><button class="sv-lesson-row" aria-expanded="false" onclick="const a=this.nextElementSibling;a.classList.toggle('hidden');this.setAttribute('aria-expanded',String(!a.classList.contains('hidden')))"><b>📘 ${esc((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)||[])[0]?((String(l.unit||'').match(/الجزء\s+(?:الأول|الثاني|الثالث)/)[0])+' — '):'')}${esc(l.title)}</b><span class="sv-meta">${words.length} كلمة · ${status}</span></button><div class="sv-actions hidden"><button class="sv-learn" onclick="startStudentVocab('${l.id}','learn')">📖 التعلم والاستماع</button><button class="sv-cards" onclick="startStudentVocab('${l.id}','cards')">🃏 الكروت التفاعلية</button><button class="sv-spelling" onclick="startStudentVocab('${l.id}','spelling')">✍️ تحدي الكتابة</button><button class="sv-quiz" onclick="startStudentVocab('${l.id}','quiz')">🎯 الاختبار الشامل</button><button class="sv-mini" onclick="startStudentVocab('${l.id}','miniQuiz')">⚡ اختبار مصغر (10 أسئلة)</button><button class="sv-synonyms" onclick="startStudentVocab('${l.id}','synonyms')">🪜 سلم المرادفات</button></div></div>`;
  };
  const voice=getSelectedVocabVoice();
  host.innerHTML=
@@ -6359,7 +6364,7 @@ function renderStudentVocabularyLessons(){
   `<button class="sv-progress-link" onclick="renderStudentVocabProgress()">📊 تقدمي</button>`;
 }
 function filterStudentVocabLessons(q){const term=String(q||'').trim().toLowerCase();document.querySelectorAll('#studentVocabLessonList .sv-unit').forEach(unit=>{let any=false;unit.querySelectorAll('[data-vocab-search]').forEach(row=>{const hit=!term||row.dataset.vocabSearch.includes(term);row.classList.toggle('hidden',!hit);if(hit)any=true;});unit.classList.toggle('hidden',!!term&&!any);if(term&&any)unit.open=true;if(!term)unit.open=false;});}
-function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ اختبار مصغر (10 أسئلة): ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
+function startStudentVocab(id,mode){const l=(db.vocabLessons||[]).find(x=>x.id===id);if(!l||!l.words?.length)return;studentVocabActive={lessonId:id,index:0,mode,score:0,answered:0,sessionWords:['cards','spelling','quiz','miniQuiz'].includes(mode)?shuffleVocabWords(l.words):l.words.slice()};if(mode==='miniQuiz'){if(l.words.length<10)return alert('يجب أن يحتوي الدرس على 10 كلمات على الأقل لبدء الاختبار المصغر.');studentVocabActive.sessionWords=shuffleVocabWords(l.words).slice(0,10);studentVocabActive.miniChoices=[];studentVocabActive.timeLeft=15;}studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.remove('hidden');$('studentVocabPracticeTitle').textContent=({learn:'📖 التعلم والاستماع: ',cards:'🃏 الكروت التفاعلية: ',spelling:'✍️ تحدي الكتابة: ',quiz:'🎯 الاختبار الشامل: ',miniQuiz:'⚡ اختبار مصغر (10 أسئلة): ',synonyms:'🪜 سلم المرادفات: ',review:'مراجعة الكلمات الصعبة: '}[mode]||'تدريب: ')+l.title;renderStudentVocabPractice();}
 const VOCAB_SYNC_QUEUE_KEY='student-vocab-sync-queue-v1';
 function readVocabSyncQueue(){try{const q=JSON.parse(localStorage.getItem(VOCAB_SYNC_QUEUE_KEY)||'[]');return Array.isArray(q)?q:[];}catch(_){return [];}}
 function writeVocabSyncQueue(queue){try{localStorage.setItem(VOCAB_SYNC_QUEUE_KEY,JSON.stringify(queue));}catch(err){console.error('تعذر حفظ قائمة مزامنة الكلمات محليًا',err);}}
@@ -6386,7 +6391,7 @@ window.addEventListener('online',()=>{
 function renderStudentVocabProgress(){const host=$('studentVocabPracticeBody');if(!host)return;const lessons=dedupePublishedItems((db.vocabLessons||[]).filter(l=>!l.groupId||l.groupId===studentPortalGroupId)),history=(db.vocabProgress||[]).filter(p=>p.studentId===studentPortalStudentId).sort((a,b)=>String(b.date).localeCompare(String(a.date))),words=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId),hard=words.filter(x=>Number(x.wrongCount)>Number(x.correctCount)),mastered=words.filter(x=>Number(x.correctCount)>=3&&Number(x.correctCount)>Number(x.wrongCount));const avg=history.length?Math.round(history.reduce((n,p)=>n+(Number(p.total)?Number(p.score)/Number(p.total)*100:0),0)/history.length):0; $('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.add('hidden');$('studentVocabPracticeTitle').textContent='📊 سجل تقدمك في الكلمات';host.classList.add('student-vocab-practice-wrap');host.innerHTML=`<div class="student-vocab-stats"><div class="student-vocab-stat"><b>${words.length}</b><span>كلمات راجعتها</span></div><div class="student-vocab-stat"><b>${mastered.length}</b><span>كلمات متقنة</span></div><div class="student-vocab-stat"><b>${hard.length}</b><span>كلمات صعبة</span></div></div><div class="student-vocab-progress-panel"><h3>📈 متوسط نتائج الاختبارات: ${avg}%</h3><div class="student-vocab-progress"><span style="width:${avg}%"></span></div><p class="hint">عدد الاختبارات المسجلة: ${history.length}</p></div><div class="student-vocab-progress-panel"><h3>📚 نتائج الدروس</h3>${lessons.map(l=>{const h=history.filter(p=>p.lessonId===l.id),best=h.length?Math.max(...h.map(p=>Math.round((Number(p.score)||0)/(Number(p.total)||1)*100))):0;return `<div class="student-vocab-progress-row"><span>${esc(l.title)}</span><b>${h.length?best+'%':'لم تختبر بعد'}</b></div>`}).join('')||'<p class="hint">لا توجد دروس.</p>'}</div><div class="student-vocab-progress-panel"><h3>🕒 آخر المحاولات</h3>${history.slice(0,8).map(p=>`<div class="student-vocab-progress-row"><span>${esc(lessons.find(l=>l.id===p.lessonId)?.title||'درس')}</span><b>${Number(p.score)||0}/${Number(p.total)||0} · ${new Date(p.date).toLocaleDateString('ar-EG')}</b></div>`).join('')||'<p class="hint">لم تسجل أي محاولة حتى الآن.</p>'}</div><button class="secondary" onclick="studentVocabBackToLessons()">العودة للدروس</button>`;}
 function startStudentVocabReview(){const hard=(db.vocabWordProgress||[]).filter(x=>x.studentId===studentPortalStudentId&&Number(x.wrongCount)>Number(x.correctCount));if(!hard.length)return alert('ممتاز! لا توجد كلمات صعبة حاليًا.');const now=Date.now(),due=hard.filter(x=>!x.nextReview||!Number.isFinite(Date.parse(x.nextReview))||Date.parse(x.nextReview)<=now).sort((a,b)=>String(a.nextReview||'').localeCompare(String(b.nextReview||'')));if(!due.length){const next=hard.map(x=>Date.parse(x.nextReview)).filter(t=>Number.isFinite(t)&&t>now).sort((a,b)=>a-b)[0];const when=next?new Date(next).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'}):'لاحقًا';return alert(`رائع! لا توجد كلمات مستحقة للمراجعة الآن. موعد المراجعة القادمة: ${when}.`);}const firstLesson=(db.vocabLessons||[]).find(l=>l.id===due[0].lessonId);if(!firstLesson)return alert('الدرس الأصلي لم يعد متاحًا.');studentVocabActive={lessonId:firstLesson.id,index:0,mode:'review',score:0,answered:0,reviewWords:due.map(x=>({...x,id:x.wordId}))};studentVocabCardRevealed=false;$('studentVocabLessonList').classList.add('hidden');$('studentVocabPractice').classList.remove('hidden');$('studentVocabBackBtn')?.classList.add('hidden');$('studentVocabPracticeTitle').textContent=`🧠 مراجعة الكلمات المستحقة (${due.length})` ;renderStudentVocabPractice();}
 function studentVocabCurrentWords(){if(studentVocabActive.mode==='review'&&studentVocabActive.reviewWords)return studentVocabActive.reviewWords;if(Array.isArray(studentVocabActive.sessionWords))return studentVocabActive.sessionWords;return db.vocabLessons.find(x=>x.id===studentVocabActive.lessonId)?.words||[];}
-function renderStudentVocabPractice(){const l=db.vocabLessons.find(x=>x.id===studentVocabActive.lessonId);if(!l)return;const words=studentVocabCurrentWords(),w=words[studentVocabActive.index],host=$('studentVocabPracticeBody');host.classList.add('student-vocab-practice-wrap');if(studentVocabActive.mode==='miniQuiz'){renderMiniVocabQuiz(true);return;}if(!w){const pct=studentVocabActive.answered?Math.round(studentVocabActive.score/studentVocabActive.answered*100):100;saveStudentVocabSession(l.id,studentVocabActive.score,studentVocabActive.answered);host.innerHTML=`<div class="vocab-word-card"><h3>انتهى التدريب 🎉</h3><p>إجابات صحيحة: <b>${studentVocabActive.score}</b> من <b>${studentVocabActive.answered}</b></p><p>النتيجة: <b>${pct}%</b></p><button onclick="startStudentVocab('${l.id}','quiz')">إعادة الاختبار</button><button class="secondary" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button class="secondary" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div>`;return;}
+function renderStudentVocabPractice(){const l=db.vocabLessons.find(x=>x.id===studentVocabActive.lessonId);if(!l)return;const words=studentVocabCurrentWords(),w=words[studentVocabActive.index],host=$('studentVocabPracticeBody');host.classList.add('student-vocab-practice-wrap');if(studentVocabActive.mode==='miniQuiz'){renderMiniVocabQuiz(true);return;}if(studentVocabActive.mode==='synonyms'){__synLadder=null;renderSynonymLadder(true);return;}if(!w){const pct=studentVocabActive.answered?Math.round(studentVocabActive.score/studentVocabActive.answered*100):100;saveStudentVocabSession(l.id,studentVocabActive.score,studentVocabActive.answered);host.innerHTML=`<div class="vocab-word-card"><h3>انتهى التدريب 🎉</h3><p>إجابات صحيحة: <b>${studentVocabActive.score}</b> من <b>${studentVocabActive.answered}</b></p><p>النتيجة: <b>${pct}%</b></p><button onclick="startStudentVocab('${l.id}','quiz')">إعادة الاختبار</button><button class="secondary" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button><button class="secondary" onclick="studentVocabBackToLessons()">قائمة الدروس</button></div>`;return;}
  if(studentVocabActive.mode==='cards'){host.innerHTML=`<p class="hint">الكارت ${studentVocabActive.index+1} من ${words.length} · اضغط على الكارت ليلف ويظهر المعنى بالعربي</p><div class="student-vocab-flash ${studentVocabCardRevealed?'is-flipped':''}" role="button" tabindex="0" aria-label="كارت ${esc(w.english)}؛ اضغط لقلب الكارت وإظهار المعنى" aria-pressed="${studentVocabCardRevealed}" onclick="studentVocabCardRevealed=!studentVocabCardRevealed;this.classList.toggle('is-flipped',studentVocabCardRevealed);this.setAttribute('aria-pressed',String(studentVocabCardRevealed))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();studentVocabCardRevealed=!studentVocabCardRevealed;this.classList.toggle('is-flipped',studentVocabCardRevealed);this.setAttribute('aria-pressed',String(studentVocabCardRevealed))}"><div class="student-vocab-flip-inner"><div class="student-vocab-flash-face student-vocab-flash-front"><span class="student-vocab-flash-label">ENGLISH</span><div class="en">${esc(w.english)}</div><div class="student-vocab-flash-hint">👆 اضغط لقلب الكارت</div></div><div class="student-vocab-flash-face student-vocab-flash-back"><span class="student-vocab-flash-label">المعنى بالعربي</span><div class="ar">${esc(w.arabic)}</div><div class="student-vocab-flash-hint">اضغط مرة أخرى للعودة للكلمة</div></div></div></div><div class="actions"><button class="secondary" onclick="speakVocab(this.closest('.student-vocab-practice-wrap').querySelector('.student-vocab-flash .en')?.textContent || '')">🔊 استمع للنطق</button><button class="secondary" onclick="studentVocabRateCard(false)">❌ محتاج أراجعها</button><button class="green" onclick="studentVocabRateCard(true)">✅ عارفها</button></div><div class="toolbar"><button class="secondary" ${studentVocabActive.index===0?'disabled':''} onclick="studentVocabMove(-1)">السابق</button><button onclick="studentVocabMove(1)">${studentVocabActive.index===words.length-1?'إنهاء الكروت':'التالي'}</button></div>`;return;}
  if(studentVocabActive.mode==='learn'){host.innerHTML=`<p class="hint">الكلمة ${studentVocabActive.index+1} من ${words.length}</p><div class="vocab-word-card"><div class="en">${esc(w.english)}</div><div class="ar">${esc(w.arabic)}</div><button style="margin-top:14px" onclick="speakVocab(this.parentElement.querySelector('.en')?.textContent || '')">🔊 استمع للنطق (اضغط للتكرار)</button></div><div class="toolbar"><button class="secondary" ${studentVocabActive.index===0?'disabled':''} onclick="studentVocabMove(-1)">السابق</button><button onclick="studentVocabMove(1)">${studentVocabActive.index===words.length-1?'إنهاء التعلم':'الكلمة التالية'}</button></div>`;return;}
  if(studentVocabActive.mode==='miniQuiz'){renderMiniVocabQuiz(true);return;}
@@ -6829,7 +6834,7 @@ function saveStudentExamProgress(examId){
   try{
     const st=(window.__studentExamState||{})[examId];
     if(!st)return;
-    localStorage.setItem(studentExamProgressKey(examId),JSON.stringify({index:st.index||0,answers:st.answers||{},highlights:st.highlights||{},highlightText:st.highlightText||{}}));
+    localStorage.setItem(studentExamProgressKey(examId),JSON.stringify({index:st.index||0,answers:st.answers||{},highlights:st.highlights||{},highlightText:st.highlightText||{},deadline:st.deadline||null}));
   }catch(_){}
 }
 function clearStudentExamProgress(examId){
@@ -6856,6 +6861,7 @@ function studentExamState(examId){
       highlights:saved&&saved.highlights&&typeof saved.highlights==='object'?saved.highlights:{},
       highlightText:saved&&saved.highlightText&&typeof saved.highlightText==='object'?saved.highlightText:{},
       wordboxSelected:{},
+      deadline:saved&&Number.isFinite(Number(saved.deadline))?Number(saved.deadline):null,
       ownerId:studentPortalStudentId||null
     };
   }
@@ -7098,8 +7104,8 @@ function renderStudentExamPlayer(examId){
   }
   const isLast=i===qs.length-1;
   body.innerHTML=`
-    ${isExamPreviewId(exam.id)||isHomeworkPreviewId(exam.id)?'':`<p class="seexam-player-title" dir="auto">${esc(exam.title||'')}</p>`}
-    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span></div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من ${isHomeworkPlayerId(exam.id)||isHomeworkPreviewId(exam.id)?'الواجب':'الامتحان'}</button></div>
+    ${isExamPreviewId(exam.id)||isHomeworkPreviewId(exam.id)?'':`<p class="seexam-player-title" dir="auto">${esc(examDisplayTitle(exam.title||''))}</p>`}
+    <div class="seexam-head"><div class="seexam-meta" style="flex:1"><span>سؤال ${i+1} من ${qs.length}</span><span id="studentExamAnswered_${exam.id}">أجبت عن ${answered} من ${qs.length}</span>${examDurationMinutes(exam.title)&&!isHomeworkPlayerId(exam.id)?'<span class="seexam-timer" data-exam-timer="'+exam.id+'">⏱️</span>':''}</div><button type="button" class="seexam-exit" onclick="exitStudentExam('${exam.id}')">🚪 خروج من ${isHomeworkPlayerId(exam.id)||isHomeworkPreviewId(exam.id)?'الواجب':'الامتحان'}</button></div>
     <div class="seexam-progress"><div style="width:${pct}%"></div></div>
     ${passageHtml}
     <p class="seexam-q" dir="auto">${i+1}. ${renderExamRichText(q.q)}</p>
@@ -7177,7 +7183,7 @@ function studentExamCardHtml(exam,questions,resultMap,lessonInfo){
   const qs=questions.filter(q=>q.examId===exam.id).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   const heading=lessonInfo
     ? '📘 '+(String(lessonInfo.lessonLabel).startsWith('Chapter')?'':'Lesson ')+esc(lessonInfo.lessonLabel)+(lessonInfo.lessonName?' — '+esc(lessonInfo.lessonName):'')
-    : '📋 '+esc(exam.title);
+    : '📋 '+esc(examDisplayTitle(exam.title));
   if(resultMap.has(exam.id)){
     clearStudentExamProgress(exam.id);
     if(window.__studentExamState)delete window.__studentExamState[exam.id];
@@ -7191,7 +7197,7 @@ function studentExamCardHtml(exam,questions,resultMap,lessonInfo){
   const st=studentExamState(exam.id);
   const answeredCount=studentExamAnsweredCount(exam.id,qs);
   const hasAnswers=answeredCount>0;
-  return `<article class="panel sexam-card"><div id="studentExamIntro_${exam.id}" class="${st.started?'hidden':''}"><h3 dir="auto">${heading}</h3><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(exam.max_score)} · ${hasEssay?'الأسئلة المكتوبة بتتصحح تلقائيًا على نموذج الإجابة، والمدرس يقدر يعدّل الدرجة':'التصحيح فوري بعد التسليم'}</p><button type="button" class="green" onclick="startStudentExam('${exam.id}')">${hasAnswers?'▶️ أكمل الامتحان (أجبت عن '+answeredCount+' من '+qs.length+')':'▶️ بدء الامتحان'}</button></div><div id="studentExamBody_${exam.id}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></article>`;
+  return `<article class="panel sexam-card"><div id="studentExamIntro_${exam.id}" class="${st.started?'hidden':''}"><h3 dir="auto">${heading}</h3><p class="hint">${qs.length} سؤال · الدرجة النهائية ${esc(exam.max_score)} · ${examDurationMinutes(exam.title)?'⏱️ المدة '+examDurationMinutes(exam.title)+' دقيقة والتسليم تلقائي عند انتهاء الوقت · ':''} ${hasEssay?'الأسئلة المكتوبة بتتصحح تلقائيًا على نموذج الإجابة، والمدرس يقدر يعدّل الدرجة':'التصحيح فوري بعد التسليم'}</p><button type="button" class="green" onclick="startStudentExam('${exam.id}')">${hasAnswers?'▶️ أكمل الامتحان (أجبت عن '+answeredCount+' من '+qs.length+')':'▶️ بدء الامتحان'}</button></div><div id="studentExamBody_${exam.id}" class="${st.started?'':'hidden'}" style="margin-top:12px"></div></article>`;
 }
 function toggleStudentExamUnit(encodedKey,defaultOpen){
   const key=decodeURIComponent(encodedKey);
@@ -7235,6 +7241,7 @@ function startStudentExam(examId){
   const body=examPlayerBody(examId);
   if(body)body.classList.remove('hidden');
   renderStudentExamPlayer(examId);
+  startExamTimerIfNeeded(examId);
 }
 let studentExamSubmitting=false;
 async function submitStudentExam(examId){
@@ -7258,7 +7265,7 @@ async function submitStudentExam(examId){
   }
   const{earned,totalPoints,essayCount,answers}=gradeExamAnswers(qs,st);
   const score=totalPoints?Math.round(earned/totalPoints*(Number(exam.max_score)||20)):0;
-  studentExamSubmitting=true;
+  studentExamSubmitting=true;stopExamTimer(examId);
   try{
     const row={id:stableId(examId+':'+studentPortalStudentId+':exam-result'),exam_id:examId,student_id:studentPortalStudentId,score};
     let {error}=await supabaseClient.from('exam_results').insert({...row,answers});
@@ -8690,5 +8697,316 @@ label>select{flex:0 0 auto!important}
 #finance>.panel>h2+div button{order:1!important;margin-right:0!important;margin-left:auto!important;flex:0 0 auto!important}
 #finance>.panel>h2+div:before{order:2!important;text-align:right!important}
 </style>
+<style>
+.feat-card{background:#fff;border:1.5px solid #e8e0ff;border-radius:14px;padding:14px;margin:10px 0}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.feat-level{border:2px solid #e8e0ff;background:#f7f5ff;border-radius:14px;padding:14px;font-weight:800;color:#3b2a6b;cursor:pointer;min-height:56px}
+.feat-level.active{border-color:#6845c2;background:#6845c2;color:#fff}
+.feat-en{direction:ltr;text-align:left;font-size:17px;line-height:1.9}
+.feat-ar{background:#f7f5ff;border-radius:10px;padding:10px 12px;line-height:1.9}
+.feat-choice{display:block;width:100%;text-align:right;margin:6px 0;min-height:48px}
+.feat-choice[dir=ltr]{text-align:left}
+.feat-ok{color:#137333;font-weight:800}.feat-bad{color:#b3261e;font-weight:800}
+.seexam-timer{font-weight:900;color:#6845c2;background:#efe9ff;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.seexam-timer.warn{color:#fff;background:#d93025}
+.sv-synonyms{background:#6845c2;color:#fff}
+</style>
+<script>
+/* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب + قراءة مصنفة ===== */
+function examDurationMinutes(title){const m=String(title||'').match(/\s*\[مدة:(\d+(?:\.\d+)?)\]\s*$/);return m?Number(m[1]):0}
+function examDisplayTitle(title){return String(title||'').replace(/\s*\[مدة:\d+(?:\.\d+)?\]\s*$/,'')}
+function withExamDuration(title,minutes){const base=examDisplayTitle(title);const n=Number(minutes);return n>0?base+' [مدة:'+n+']':base}
+function setExamDuration(examId){
+  if(!requireRole(['admin']))return;
+  const source=(db.exams||[]).find(e=>String(e.id)===String(examId));if(!source)return;
+  const current=examDurationMinutes(source.title);
+  const answer=prompt('مدة الامتحان بالدقائق (0 أو فاضي = من غير مؤقت):',current||'');
+  if(answer===null)return;
+  const minutes=Number(String(answer).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  if(!Number.isFinite(minutes)||minutes<0)return alert('اكتب رقم دقائق صحيح.');
+  const base=examDisplayTitle(source.title);
+  let changed=0;
+  (db.exams||[]).forEach(e=>{if(examDisplayTitle(e.title)===base){e.title=withExamDuration(e.title,minutes);changed++}});
+  save();renderExamRows();
+  alert(minutes>0?('اتحددت مدة الامتحان '+minutes+' دقيقة لـ '+changed+' نسخة ✅ التسليم هيبقى تلقائي عند انتهاء الوقت.'):'اتشال المؤقت من الامتحان ✅');
+}
+const __examTimers={};
+function stopExamTimer(examId){if(__examTimers[examId]){clearInterval(__examTimers[examId]);delete __examTimers[examId]}}
+function examTimerText(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function startExamTimerIfNeeded(examId){
+  if(isPlayerPreviewId(examId)||isHomeworkPlayerId(examId))return;
+  const exam=(window.__studentExams||[]).find(x=>x.id===examId);if(!exam)return;
+  const minutes=examDurationMinutes(exam.title);if(!minutes)return;
+  const st=studentExamState(examId);
+  if(!st.deadline){st.deadline=Date.now()+minutes*60000;saveStudentExamProgress(examId)}
+  stopExamTimer(examId);
+  const tick=()=>{
+    const left=st.deadline-Date.now();
+    document.querySelectorAll('[data-exam-timer="'+examId+'"]').forEach(el=>{el.textContent='⏱️ باقي '+examTimerText(left);el.classList.toggle('warn',left<=60000)});
+    if(left<=60000&&left>59000&&!st.timerWarned){st.timerWarned=true;const el=document.querySelector('[data-exam-timer="'+examId+'"]');if(el)el.textContent='⚠️ باقي دقيقة واحدة!'}
+    if(left<=0){stopExamTimer(examId);autoSubmitStudentExam(examId)}
+  };
+  tick();__examTimers[examId]=setInterval(tick,1000);
+}
+async function autoSubmitStudentExam(examId){
+  captureCurrentStudentExamAnswer(examId);
+  const exam=(window.__studentExams||[]).find(x=>x.id===examId);
+  const qs=studentExamQuestionsFor(examId);
+  if(!exam||!qs.length||studentExamSubmitting)return;
+  if((window.__studentExamResults||[]).some(x=>x.exam_id===examId))return;
+  const st=studentExamState(examId);
+  const{earned,totalPoints,essayCount,answers}=gradeExamAnswers(qs,st);
+  const score=totalPoints?Math.round(earned/totalPoints*(Number(exam.max_score)||20)):0;
+  studentExamSubmitting=true;
+  try{
+    const row={id:stableId(examId+':'+studentPortalStudentId+':exam-result'),exam_id:examId,student_id:studentPortalStudentId,score};
+    let{error}=await supabaseClient.from('exam_results').insert({...row,answers});
+    if(error){
+      const code=String(error.code||''),message=String(error.message||'').toLowerCase();
+      const duplicate=code==='23505'||message.includes('duplicate key')||message.includes('already exists');
+      const missingAnswersColumn=code==='42703'||code==='PGRST204'||(message.includes('answers')&&(message.includes('column')||message.includes('schema cache')));
+      if(duplicate){window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];clearStudentExamProgress(examId);if(window.__studentExamState)delete window.__studentExamState[examId];renderStudentExams();return}
+      if(!missingAnswersColumn)throw error;
+      const retry=await supabaseClient.from('exam_results').insert(row);
+      if(retry.error)throw retry.error;
+    }
+    window.__studentExamResults=[...(window.__studentExamResults||[]),{exam_id:examId,score,answers}];
+    window.__studentExamReviewOpen=window.__studentExamReviewOpen||{};window.__studentExamReviewOpen[examId]=true;
+    if(window.__studentExamState)delete window.__studentExamState[examId];
+    clearStudentExamProgress(examId);
+    renderStudentExams();
+    alert('⏰ انتهى وقت الامتحان واتسلم تلقائيًا بإجاباتك الحالية. نتيجتك: '+score+' من '+exam.max_score+(essayCount?' (فيه أسئلة مقالية في انتظار تصحيح المدرس)':''));
+  }catch(err){alert('انتهى الوقت لكن تعذر التسليم التلقائي: '+(err.message||err)+' — إجاباتك محفوظة، دوس تسليم تاني.')}finally{studentExamSubmitting=false}
+}
+
+/* ===== سلم المرادفات ===== */
+const SYNONYM_DICT={
+big:['large','huge','great'],small:['little','tiny'],happy:['glad','pleased'],sad:['unhappy','sorry'],
+fast:['quick','rapid'],slow:['gradual'],easy:['simple'],difficult:['hard','tough'],hard:['difficult'],
+important:['significant','vital'],beautiful:['pretty','lovely'],smart:['clever','intelligent'],clever:['smart'],
+strong:['powerful'],weak:['feeble'],rich:['wealthy'],poor:['needy'],brave:['courageous'],afraid:['scared','frightened'],
+begin:['start'],start:['begin'],finish:['end','complete'],end:['finish'],help:['assist','support'],
+buy:['purchase'],ask:['inquire'],answer:['reply','respond'],reply:['answer'],show:['display','present'],
+make:['create','produce'],use:['utilize'],get:['receive','obtain'],give:['offer','provide'],
+like:['enjoy','love'],love:['adore'],hate:['dislike'],want:['wish','desire'],need:['require'],
+see:['watch','look'],look:['see'],watch:['see'],hear:['listen'],speak:['talk'],talk:['speak'],
+go:['travel','move'],come:['arrive'],arrive:['come','reach'],leave:['depart'],return:['come back'],
+new:['modern','fresh'],old:['ancient'],young:['youthful'],hot:['warm'],cold:['cool','chilly'],
+good:['great','excellent','fine'],bad:['terrible','awful'],great:['excellent','wonderful'],excellent:['great'],
+amazing:['wonderful','fantastic'],wonderful:['amazing'],interesting:['exciting'],exciting:['interesting'],
+famous:['well-known'],popular:['famous'],safe:['secure'],dangerous:['unsafe'],careful:['cautious'],
+healthy:['fit'],sick:['ill'],ill:['sick'],tired:['exhausted'],busy:['occupied'],free:['available'],
+true:['correct','right'],false:['wrong','incorrect'],right:['correct'],wrong:['incorrect'],
+same:['identical','similar'],different:['various'],similar:['same','like'],clean:['tidy'],dirty:['unclean'],
+quiet:['silent','calm'],loud:['noisy'],noisy:['loud'],bright:['shiny','light'],dark:['dim'],
+near:['close'],far:['distant'],high:['tall'],tall:['high'],long:['lengthy'],short:['brief'],
+early:['soon'],late:['delayed'],always:['forever'],often:['frequently'],usually:['normally'],
+maybe:['perhaps'],perhaps:['maybe'],really:['truly','actually'],very:['extremely'],
+job:['work','occupation'],work:['job'],student:['pupil'],teacher:['instructor'],
+house:['home'],home:['house'],road:['street','way'],way:['road','method'],city:['town'],
+child:['kid'],kid:['child'],man:['guy'],woman:['lady'],friend:['mate','companion'],
+food:['meal'],meal:['food'],money:['cash'],price:['cost'],cost:['price'],
+story:['tale'],picture:['photo','image'],photo:['picture'],gift:['present'],present:['gift'],
+idea:['thought'],problem:['issue'],question:['query'],answer2:['reply'],
+protect:['save','guard'],save:['protect','rescue'],damage:['harm','hurt'],harm:['damage'],
+improve:['develop','enhance'],develop:['improve','grow'],grow:['develop','increase'],
+increase:['raise','grow'],raise:['increase'],reduce:['decrease','lower'],decrease:['reduce'],
+choose:['select','pick'],select:['choose'],decide:['choose'],allow:['permit','let'],permit:['allow'],
+prevent:['stop','avoid'],avoid:['prevent'],include:['contain'],contain:['include'],
+discover:['find','explore'],explore:['discover'],invent:['create'],create:['invent','make'],
+travel:['journey','trip'],trip:['journey','travel'],visit:['tour'],enjoy:['like'],
+remember:['recall'],forget:['miss'],learn:['study'],study:['learn'],teach:['educate'],
+win:['beat','succeed'],lose:['fail'],succeed:['win'],fail:['lose'],
+check:['test','examine'],test:['check','exam'],exam:['test'],
+modern:['new'],ancient:['old'],digital:['electronic'],electric:['electrical'],
+adventure:['journey','experience'],experience:['adventure'],
+environment:['nature'],nature:['environment'],pollution:['contamination'],
+energy:['power'],power:['energy','strength'],future:['tomorrow'],past:['history'],
+healthy2:['fit'],exercise:['training','practice'],practice:['exercise','training'],
+competition:['contest'],contest:['competition'],prize:['award'],award:['prize'],
+team:['group'],group:['team'],member:['participant'],leader:['chief','head'],
+};
+const ANTONYM_DICT={
+big:'small',small:'big',happy:'sad',sad:'happy',fast:'slow',slow:'fast',easy:'difficult',difficult:'easy',
+hot:'cold',cold:'hot',good:'bad',bad:'good',new:'old',old:'new',young:'old',strong:'weak',weak:'strong',
+rich:'poor',poor:'rich',brave:'afraid',afraid:'brave',begin:'finish',start:'end',finish:'begin',end:'start',
+near:'far',far:'near',high:'low',low:'high',long:'short',short:'long',early:'late',late:'early',
+always:'never',never:'always',same:'different',different:'same',clean:'dirty',dirty:'clean',
+quiet:'loud',loud:'quiet',bright:'dark',dark:'bright',safe:'dangerous',dangerous:'safe',
+healthy:'sick',sick:'healthy',true:'false',false:'true',right:'wrong',wrong:'right',
+love:'hate',hate:'love',win:'lose',lose:'win',increase:'decrease',decrease:'increase',
+remember:'forget',forget:'remember',buy:'sell',sell:'buy',give:'take',take:'give',
+open:'close',close:'open',up:'down',down:'up',in:'out',out:'in',more:'less',less:'more',
+first:'last',last:'first',best:'worst',worst:'best',beautiful:'ugly',ugly:'beautiful',
+important:'unimportant',interesting:'boring',boring:'interesting',careful:'careless',
+modern:'ancient',ancient:'modern',free:'busy',busy:'free',full:'empty',empty:'full',
+};
+function buildSynonymLadder(words){
+  const clean=(words||[]).filter(w=>w&&w.english&&w.arabic);
+  const shuffle=a=>a.slice().sort(()=>Math.random()-.5);
+  const rounds=[];
+  const synWords=shuffle(clean.filter(w=>SYNONYM_DICT[String(w.english).trim().toLowerCase()]));
+  synWords.slice(0,5).forEach(w=>{
+    const key=String(w.english).trim().toLowerCase();
+    const correct=SYNONYM_DICT[key][0];
+    const pool=shuffle(clean.map(x=>String(x.english).trim()).filter(e=>e.toLowerCase()!==key&&e.toLowerCase()!==correct.toLowerCase()&&!(SYNONYM_DICT[key]||[]).includes(e.toLowerCase())));
+    const opts=shuffle([correct,...pool.slice(0,3)]);
+    if(opts.length>=3)rounds.push({level:'مرادفات',q:'ما مرادف كلمة «'+w.english+'»؟',options:opts,correct,explain:w.english+' = '+correct+' ('+w.arabic+')'});
+  });
+  const antWords=shuffle(clean.filter(w=>ANTONYM_DICT[String(w.english).trim().toLowerCase()]));
+  antWords.slice(0,5).forEach(w=>{
+    const key=String(w.english).trim().toLowerCase();
+    const correct=ANTONYM_DICT[key];
+    const pool=shuffle(clean.map(x=>String(x.english).trim()).filter(e=>e.toLowerCase()!==key&&e.toLowerCase()!==correct.toLowerCase()));
+    const opts=shuffle([correct,...pool.slice(0,3)]);
+    if(opts.length>=3)rounds.push({level:'أضداد',q:'ما ضد كلمة «'+w.english+'»؟',options:opts,correct,explain:'ضد '+w.english+' هو '+correct});
+  });
+  shuffle(clean).slice(0,6).forEach(w=>{
+    const pool=shuffle(clean.filter(x=>x!==w));
+    const opts=shuffle([w.arabic,...pool.slice(0,3).map(x=>x.arabic)]);
+    if(opts.length>=3)rounds.push({level:'معنى الكلمة',q:'ما معنى «'+w.english+'»؟',options:opts,correct:w.arabic,explain:w.english+' — '+w.arabic,arabicOptions:true});
+  });
+  shuffle(clean).slice(0,4).forEach(w=>{
+    const pool=shuffle(clean.filter(x=>x!==w));
+    const opts=shuffle([w.english,...pool.slice(0,3).map(x=>x.english)]);
+    if(opts.length>=3)rounds.push({level:'الكلمة الإنجليزية',q:'ما الكلمة الإنجليزية التي تعني «'+w.arabic+'»؟',options:opts,correct:w.english,explain:w.arabic+' — '+w.english});
+  });
+  return rounds.slice(0,15);
+}
+let __synLadder=null;
+function renderSynonymLadder(isStudent){
+  const active=isStudent?studentVocabActive:vocabActive;
+  const host=$(isStudent?'studentVocabPracticeBody':'vocabPracticeBody');
+  const lesson=db.vocabLessons.find(x=>x.id===active.lessonId);
+  if(!lesson||!host)return;
+  if(!__synLadder||__synLadder.lessonId!==lesson.id||__synLadder.isStudent!==isStudent){
+    __synLadder={lessonId:lesson.id,isStudent,rounds:buildSynonymLadder(lesson.words),index:0,score:0,answered:0,locked:false};
+  }
+  const L=__synLadder;
+  if(!L.rounds.length){host.innerHTML='<div class="vocab-word-card"><h3>🪜 سلم المرادفات</h3><p>كلمات الدرس ده قليلة على بناء السلم. جرّب درسًا فيه كلمات أكثر.</p></div>';return}
+  if(L.index>=L.rounds.length){
+    const pct=L.answered?Math.round(L.score/L.answered*100):100;
+    if(isStudent)saveStudentVocabSession(lesson.id,L.score,L.answered);
+    host.innerHTML='<div class="vocab-word-card"><h3>🪜 خلصت سلم المرادفات 🎉</h3><p>درجتك: <b>'+L.score+' / '+L.answered+'</b> · '+pct+'%</p>'
+      +'<button type="button" onclick="__synLadder=null;renderSynonymLadder('+isStudent+')">العب تاني</button> '
+      +(isStudent?'<button type="button" class="secondary" onclick="studentVocabBackToModes()">⬅️ رجوع للاختبارات</button>':'<button type="button" class="secondary" onclick="closeVocabPractice()">إغلاق</button>')
+      +'</div>';
+    return;
+  }
+  const r=L.rounds[L.index];
+  host.innerHTML='<p class="hint">🪜 سلم المرادفات · درجة '+esc(r.level)+' · سؤال '+(L.index+1)+' من '+L.rounds.length+' · نقاطك '+L.score+'</p>'
+    +'<div class="vocab-word-card"><h3 dir="auto">'+esc(r.q)+'</h3></div>'
+    +r.options.map(o=>'<button type="button" class="secondary feat-choice" '+(r.arabicOptions?'':'dir="ltr"')+' onclick="answerSynonymLadder(this,'+isStudent+')" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')
+    +'<div id="synLadderFeedback" aria-live="polite"></div>';
+}
+function answerSynonymLadder(btn,isStudent){
+  const L=__synLadder;if(!L||L.locked)return;L.locked=true;
+  const r=L.rounds[L.index];
+  const ok=String(btn.dataset.value)===String(r.correct);
+  L.answered++;if(ok)L.score++;
+  btn.style.background=ok?'#d9f2e2':'#fde3e1';
+  btn.style.borderColor=ok?'#137333':'#b3261e';
+  document.querySelectorAll('.feat-choice').forEach(b=>{b.disabled=true;if(String(b.dataset.value)===String(r.correct)){b.style.background='#d9f2e2';b.style.borderColor='#137333'}});
+  const fb=$('synLadderFeedback');
+  if(fb)fb.innerHTML='<p class="'+(ok?'feat-ok':'feat-bad')+'">'+(ok?'✅ صح! أحسنت':'❌ خطأ. الإجابة الصحيحة: '+esc(r.correct))+'</p><p class="hint" dir="auto">'+esc(r.explain)+'</p><button type="button" onclick="__synLadder.index++;__synLadder.locked=false;renderSynonymLadder('+isStudent+')">'+(L.index===L.rounds.length-1?'شوف النتيجة 🏁':'السؤال اللي بعده ➡️')+'</button>';
+}
+
+/* ===== دروس أخطاء العرب الشائعة ===== */
+const ARAB_ERROR_LESSONS=[
+{title:'a ولا an؟',wrong:'I saw a elephant.',right:'I saw an elephant.',why:'بنستخدم an قبل الكلمة اللي بتبدأ بصوت متحرك (a, e, i, o, u)، وa قبل الصوت الساكن. العبرة بالصوت مش بالحرف: an hour لأن h ساكنة، وa university لأنها بتبدأ بصوت «يو».',examples:['an apple — تفاحة','a book — كتاب','an hour — ساعة'],quiz:{q:'اختر الصح: ___ honest man',options:['a','an'],correct:'an',explain:'honest بتبدأ بصوت متحرك لأن h ساكنة.'}},
+{title:'الصفة قبل الاسم',wrong:'I have a car red.',right:'I have a red car.',why:'في الإنجليزي الصفة بتيجي قبل الاسم، عكس العربي: «عربية حمراء» تبقى red car. وكمان ترتيب الصفات: رأي ثم حجم ثم لون، زي a nice big red car.',examples:['a tall boy — ولد طويل','an interesting book — كتاب شيق'],quiz:{q:'اختر الصح:',options:['She has hair long.','She has long hair.'],correct:'She has long hair.',explain:'الصفة long قبل الاسم hair.'}},
+{title:'he / she مع الفعل',wrong:'He play football every day.',right:'He plays football every day.',why:'في المضارع البسيط مع he / she / it بنزود s للفعل. دي من أكثر الغلطات شيوعًا لأن العربي ما فيهوش القاعدة دي بنفس الشكل.',examples:['She watches TV.','It rains in winter.'],quiz:{q:'اختر الصح:',options:['She go to school by bus.','She goes to school by bus.'],correct:'She goes to school by bus.',explain:'مع she بنزود es للفعل go.'}},
+{title:'do ولا does؟',wrong:'Does he plays tennis?',right:'Does he play tennis?',why:'بعد does الفعل بيرجع لأصله من غير s، لأن does نفسها واخدة علامة المفرد. ونفس الكلام في النفي: He doesn\'t play.',examples:['Do you like tea?','Does she speak English?'],quiz:{q:'اختر الصح:',options:['Does Ali likes pizza?','Does Ali like pizza?'],correct:'Does Ali like pizza?',explain:'بعد does الفعل من غير s.'}},
+{title:'much ولا many؟',wrong:'How much students are there?',right:'How many students are there?',why:'many مع اللي بيتعد (students, books)، وmuch مع اللي ما بيتعدش (water, money, time). اسأل نفسك: أقدر أعدّها واحد اتنين؟ يبقى many.',examples:['many friends — أصدقاء كتير','much water — مية كتير'],quiz:{q:'اختر الصح: How ___ money do you have?',options:['many','much'],correct:'much',explain:'money ما بتتعدش، فبنستخدم much.'}},
+{title:'حروف الجر مع الوقت',wrong:'I wake up in 7 o\'clock.',right:'I wake up at 7 o\'clock.',why:'at مع الساعة بالظبط، on مع الأيام والتواريخ، in مع الشهور والسنين وفصول السنة. ما تترجمش «في» حرفيًا كل مرة.',examples:['at night — بالليل','on Monday — يوم الاثنين','in June — في يونيو'],quiz:{q:'اختر الصح: The exam is ___ Sunday.',options:['in','on','at'],correct:'on',explain:'مع الأيام بنستخدم on.'}},
+{title:'الماضي البسيط وyesterday',wrong:'Yesterday I go to the market.',right:'Yesterday I went to the market.',why:'كلمات زي yesterday وlast week وago بتجبرك تستخدم الماضي البسيط. الفعل go ماضيه went، ودي أفعال شاذة لازم تتحفظ.',examples:['Last night we watched a film.','She visited Luxor two years ago.'],quiz:{q:'اختر الصح: Last week, they ___ a new car.',options:['buy','bought','buys'],correct:'bought',explain:'last week يعني ماضي، وbuy ماضيها bought.'}},
+{title:'الترجمة الحرفية',wrong:'I am from Egypt and I have 15 years.',right:'I am from Egypt and I am 15 years old.',why:'العمر بالإنجليزي بـ am/is/are مش have. وكمان «أنا جعان» تبقى I am hungry مش I have hunger. ما تترجمش كلمة كلمة.',examples:['I am thirsty. — أنا عطشان','She is afraid. — هي خايفة'],quiz:{q:'اختر الصح:',options:['I have 14 years.','I am 14 years old.'],correct:'I am 14 years old.',explain:'العمر بيستخدم فعل be.'}},
+{title:'ترتيب السؤال',wrong:'Where you live?',right:'Where do you live?',why:'السؤال في المضارع البسيط محتاج do/does قبل الفاعل: كلمة السؤال + do/does + الفاعل + الفعل الأصلي.',examples:['What does she do?','When do they start?'],quiz:{q:'اختر الصح:',options:['What you want?','What do you want?'],correct:'What do you want?',explain:'السؤال محتاج do قبل you.'}},
+{title:'people جمع دايمًا',wrong:'Peoples are friendly here. / People is friendly.',right:'People are friendly here.',why:'people جمع person وبتاخد فعل جمع are، وما بتتجمعش بـ s. ونفس الحذر مع information وadvice: ما بتتجمعش.',examples:['Many people speak English.','Thank you for the information.'],quiz:{q:'اختر الصح:',options:['People is kind.','People are kind.'],correct:'People are kind.',explain:'people جمع فبتاخد are.'}},
+];
+let __grammarState=null;
+function showStudentGrammar(){showStudentSection('grammar');renderGrammarLessons();}
+function renderGrammarLessons(){
+  const host=$('studentGrammarContent');if(!host)return;
+  __grammarState=null;
+  host.innerHTML='<div class="feat-grid">'+ARAB_ERROR_LESSONS.map((l,i)=>'<button type="button" class="feat-level" onclick="openGrammarLesson('+i+')">'+(i+1)+'. '+esc(l.title)+'</button>').join('')+'</div>';
+}
+function openGrammarLesson(i){
+  const l=ARAB_ERROR_LESSONS[i];const host=$('studentGrammarContent');if(!l||!host)return;
+  __grammarState={index:i,answered:false};
+  host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarLessons()">⬅️ كل الدروس</button>'
+    +'<div class="feat-card"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'
+    +'<p class="feat-bad" dir="ltr">❌ '+esc(l.wrong)+'</p>'
+    +'<p class="feat-ok" dir="ltr">✅ '+esc(l.right)+'</p>'
+    +'<p>'+esc(l.why)+'</p>'
+    +l.examples.map(e=>'<p class="feat-ar" dir="auto">'+esc(e)+'</p>').join('')
+    +'<h4>✍️ تدريب سريع</h4><p dir="auto"><b>'+esc(l.quiz.q)+'</b></p>'
+    +l.quiz.options.map(o=>'<button type="button" class="secondary feat-choice" dir="auto" onclick="answerGrammarQuiz(this)" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')
+    +'<div id="grammarFeedback" aria-live="polite"></div></div>';
+}
+function answerGrammarQuiz(btn){
+  if(!__grammarState||__grammarState.answered)return;__grammarState.answered=true;
+  const l=ARAB_ERROR_LESSONS[__grammarState.index];
+  const ok=String(btn.dataset.value)===String(l.quiz.correct);
+  document.querySelectorAll('#studentGrammarContent .feat-choice').forEach(b=>{b.disabled=true;if(String(b.dataset.value)===String(l.quiz.correct)){b.style.background='#d9f2e2';b.style.borderColor='#137333'}});
+  if(!ok){btn.style.background='#fde3e1';btn.style.borderColor='#b3261e'}
+  const fb=$('grammarFeedback');
+  if(fb)fb.innerHTML='<p class="'+(ok?'feat-ok':'feat-bad')+'">'+(ok?'✅ صح! برافو عليك':'❌ خطأ. الصح: '+esc(l.quiz.correct))+'</p><p class="hint">'+esc(l.quiz.explain)+'</p>'
+    +(__grammarState.index<ARAB_ERROR_LESSONS.length-1?'<button type="button" onclick="openGrammarLesson('+(__grammarState.index+1)+')">الدرس اللي بعده ➡️</button>':'<button type="button" onclick="renderGrammarLessons()">خلصت كل الدروس 🎉</button>');
+}
+
+/* ===== قراءة مصنفة بالمستوى ===== */
+const LEVEL_READING=[
+{level:'beginner',label:'🟢 مبتدئ',passages:[
+{title:'My School Day',text:'I get up at six every day. I wash my face and eat breakfast with my family. Then I go to school by bus. My first lesson is English. I like English because it is fun. At break, I play football with my friends. I go home at two o\'clock and do my homework.',translation:'أستيقظ في الساعة السادسة كل يوم. أغسل وجهي وأتناول الفطور مع أسرتي. ثم أذهب إلى المدرسة بالحافلة. أول حصة لي هي اللغة الإنجليزية. أحب الإنجليزية لأنها ممتعة. في الفسحة ألعب كرة القدم مع أصدقائي. أعود إلى البيت في الثانية وأؤدي واجبي.',questions:[{q:'How does he go to school?',options:['By bus','By car','On foot'],correct:'By bus'},{q:'What is his first lesson?',options:['Maths','English','Science'],correct:'English'}]},
+{title:'A Trip to the Zoo',text:'Last Friday, I went to the zoo with my sister. We saw lions, elephants and monkeys. The monkeys were funny. They jumped and played all day. We ate ice cream and took many photos. It was a happy day.',translation:'يوم الجمعة الماضي ذهبت إلى حديقة الحيوان مع أختي. رأينا الأسود والأفيال والقرود. كانت القرود مضحكة؛ قفزت ولعبت طوال اليوم. أكلنا الآيس كريم والتقطنا صورًا كثيرة. كان يومًا سعيدًا.',questions:[{q:'Who went to the zoo with him?',options:['His brother','His sister','His friend'],correct:'His sister'},{q:'Which animals were funny?',options:['Lions','Elephants','Monkeys'],correct:'Monkeys'}]},
+]},
+{level:'intermediate',label:'🟡 متوسط',passages:[
+{title:'The Little Inventor',text:'Omar loved taking things apart to see how they worked. One day, he built a small robot from old toys and wires. The robot could move and carry a cup of water. His teacher was amazed and asked him to show it to the whole school. Omar learned that curiosity and patience can turn a simple idea into something wonderful.',translation:'كان عمر يحب فك الأشياء ليرى كيف تعمل. وفي يوم من الأيام بنى روبوتًا صغيرًا من ألعاب قديمة وأسلاك. كان الروبوت يستطيع التحرك وحمل كوب ماء. اندهش معلمه وطلب منه عرضه على المدرسة كلها. تعلم عمر أن الفضول والصبر يمكن أن يحولا فكرة بسيطة إلى شيء رائع.',questions:[{q:'What did Omar build?',options:['A small robot','A toy car','A computer'],correct:'A small robot'},{q:'What lesson did Omar learn?',options:['Robots are dangerous','Curiosity and patience matter','School is boring'],correct:'Curiosity and patience matter'}]},
+{title:'Saving Water',text:'Water is life, but many people waste it every day. In Egypt, the River Nile gives us water for drinking and farming. If we save water at home, we protect our future. Simple actions, like turning off the tap while brushing our teeth, can save many litres every week.',translation:'الماء هو الحياة، لكن كثيرًا من الناس يهدرونه كل يوم. في مصر يمنحنا نهر النيل الماء للشرب والزراعة. إذا وفرنا الماء في البيت حمينا مستقبلنا. أفعال بسيطة، مثل إغلاق الصنبور أثناء غسل الأسنان، يمكن أن توفر لترات كثيرة كل أسبوع.',questions:[{q:'Why is the Nile important?',options:['For drinking and farming','For swimming only','For fishing only'],correct:'For drinking and farming'},{q:'How can we save water at home?',options:['Leave the tap open','Turn off the tap while brushing','Use more water'],correct:'Turn off the tap while brushing'}]},
+]},
+{level:'advanced',label:'🔴 متقدم',passages:[
+{title:'Technology in Our Lives',text:'Technology has changed the way we learn, work and communicate. Students can now attend lessons from home and search for information in seconds. However, spending too many hours in front of screens can harm our eyes and reduce real conversation with family and friends. The secret is balance: use technology as a tool, not as a master.',translation:'غيّرت التكنولوجيا طريقة تعلمنا وعملنا وتواصلنا. يستطيع الطلاب الآن حضور الدروس من البيت والبحث عن المعلومات في ثوانٍ. لكن قضاء ساعات طويلة أمام الشاشات قد يضر أعيننا ويقلل الحوار الحقيقي مع الأسرة والأصدقاء. السر هو التوازن: استخدم التكنولوجيا أداة لا سيدًا.',questions:[{q:'What is a danger of too much screen time?',options:['Better eyes','Less real conversation','Faster learning'],correct:'Less real conversation'},{q:'What does the writer advise?',options:['Stop using technology','Use it all day','Keep a balance'],correct:'Keep a balance'}]},
+{title:'The Power of Reading',text:'Reading is more than a school subject; it is a key that opens doors to new worlds. Through books, we travel to other countries, meet great minds and understand different cultures without leaving our chairs. People who read regularly usually have richer vocabulary and stronger imagination, which helps them succeed in almost every field.',translation:'القراءة أكثر من مادة مدرسية؛ إنها مفتاح يفتح أبوابًا إلى عوالم جديدة. من خلال الكتب نسافر إلى بلاد أخرى ونقابل عقولًا عظيمة ونفهم ثقافات مختلفة دون أن نغادر مقاعدنا. من يقرأ بانتظام تكون حصيلته اللغوية أغنى وخياله أقوى، مما يساعده على النجاح في كل مجال تقريبًا.',questions:[{q:'According to the text, reading helps us to…',options:['travel without leaving our chairs','avoid school','sleep better'],correct:'travel without leaving our chairs'},{q:'Regular readers usually have…',options:['less imagination','richer vocabulary','weaker memory'],correct:'richer vocabulary'}]},
+]},
+];
+let __levelReading={level:'beginner',passage:null,showTranslation:false,answers:{}};
+function showStudentLevelReading(){showStudentSection('levelReading');renderLevelReading();}
+function renderLevelReading(){
+  const host=$('studentLevelReadingContent');if(!host)return;
+  const group=LEVEL_READING.find(g=>g.level===__levelReading.level)||LEVEL_READING[0];
+  let html='<div class="feat-grid">'+LEVEL_READING.map(g=>'<button type="button" class="feat-level'+(g.level===__levelReading.level?' active':'')+'" onclick="__levelReading={level:\''+g.level+'\',passage:null,showTranslation:false,answers:{}};renderLevelReading()">'+esc(g.label)+'</button>').join('')+'</div>';
+  if(__levelReading.passage===null||__levelReading.passage===undefined){
+    html+=group.passages.map((p,i)=>'<div class="feat-card"><h3 dir="ltr" style="text-align:left">'+esc(p.title)+'</h3><button type="button" onclick="__levelReading.passage='+i+';__levelReading.showTranslation=false;__levelReading.answers={};renderLevelReading()">اقرأ القطعة 📖</button></div>').join('');
+  }else{
+    const p=group.passages[__levelReading.passage];
+    html+='<div class="feat-card"><button type="button" class="secondary" onclick="__levelReading.passage=null;renderLevelReading()">⬅️ كل القطع</button>'
+      +'<h3 dir="ltr" style="text-align:left">'+esc(p.title)+'</h3>'
+      +'<p class="feat-en">'+esc(p.text)+'</p>'
+      +'<div class="toolbar" style="gap:8px;flex-wrap:wrap"><button type="button" onclick="playLevelReadingPassage()">🔊 اسمع القطعة</button>'
+      +'<button type="button" class="secondary" onclick="__levelReading.showTranslation=!__levelReading.showTranslation;renderLevelReading()">'+(__levelReading.showTranslation?'🙈 إخفاء الترجمة':'🇪🇬 إظهار الترجمة العربية')+'</button></div>'
+      +(__levelReading.showTranslation?'<p class="feat-ar">'+esc(p.translation)+'</p>':'')
+      +'<h4>❓ أسئلة فهم</h4>'
+      +p.questions.map((q,qi)=>{
+        const chosen=__levelReading.answers[qi];
+        return '<p dir="ltr" style="text-align:left"><b>'+(qi+1)+'. '+esc(q.q)+'</b></p>'
+          +q.options.map(o=>{
+            let style='';
+            if(chosen!==undefined){if(o===q.correct)style='background:#d9f2e2;border-color:#137333';else if(o===chosen)style='background:#fde3e1;border-color:#b3261e'}
+            return '<button type="button" class="secondary feat-choice" dir="ltr" style="'+style+'" '+(chosen!==undefined?'disabled':'')+' onclick="__levelReading.answers['+qi+']=\''+esc(o).replace(/'/g,"\\'")+'\';renderLevelReading()">'+esc(o)+'</button>';
+          }).join('')
+          +(chosen!==undefined?'<p class="'+(chosen===q.correct?'feat-ok':'feat-bad')+'">'+(chosen===q.correct?'✅ صح!':'❌ خطأ. الصح: '+esc(q.correct))+'</p>':'');
+      }).join('')
+      +'</div>';
+  }
+  host.innerHTML=html;
+}
+function playLevelReadingPassage(){
+  const group=LEVEL_READING.find(g=>g.level===__levelReading.level);
+  const p=group&&group.passages[__levelReading.passage];
+  if(p&&typeof playOnlineVocabVoice==='function')playOnlineVocabVoice(p.text);
+}
+</script>
+
 </body>
 </html>
