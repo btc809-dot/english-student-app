@@ -8820,6 +8820,11 @@ label>select{flex:0 0 auto!important}
 #studentGrammarPanel .grammar-table th{background:var(--gb,#6845c2)}
 #studentGrammarPanel .gb-jump{display:block;width:100%;margin:16px 0 4px;padding:15px;border:none;border-radius:14px;background:linear-gradient(120deg,#6845c2,#a03d9e);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(104,69,194,.3)}
 #studentGrammarPanel .gb-jump:hover{filter:brightness(1.08)}
+#studentGrammarPanel .grammar-wrong-ex{border-color:#f3c2c0;border-right-color:#c2436e;background:#fff7f8;text-decoration:line-through;text-decoration-color:rgba(194,67,110,.55)}
+#studentGrammarPanel .gb-sec .grammar-formula{margin:10px 0}
+#studentGrammarPanel .grammar-right-ex{border:2px dashed var(--gb);background:#fff;font-size:17px;text-align:center}
+#studentGrammarPanel .gb-ques .feat-choice{background:#fff}
+
 #studentGrammarPanel .grammar-book li{margin:5px 0;line-height:1.9}
 #studentGrammarPanel .grammar-book strong{color:#563b8f}
 </style>
@@ -9027,19 +9032,28 @@ function renderGrammarLessons(){
   host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarHome()">⬅️ أقسام القواعد</button><div class="grammar-hero" style="margin-top:10px"><h3>⚠️ أخطاء العرب الشائعة في القواعد</h3><div>'+ARAB_ERROR_LESSONS.length+' دروس قصيرة · خلصت '+done.size+' منهم'+(done.size===ARAB_ERROR_LESSONS.length?' 🎉 برافو، كملت الكل!':'')+'</div><div class="grammar-progress"><div style="width:'+pct+'%"></div></div><small>تقدمك: '+pct+'%</small></div>'
     +'<div class="grammar-cards">'+ARAB_ERROR_LESSONS.map((l,i)=>'<button type="button" class="grammar-card'+(done.has(i)?' done':'')+'" onclick="openGrammarLesson('+i+')"><span class="num">'+(done.has(i)?'✓':(i+1))+'</span><b>'+esc(l.title)+'</b><small>'+(done.has(i)?'خلصته ✓':'الخطأ والصواب + تدريب سريع')+'</small></button>').join('')+'</div>';
 }
+function grammarSpeakBtn(){return '<button type="button" class="gb-speak" title="اسمع" aria-label="اسمع" onclick="speakGrammarExample(this)">🔊</button>'}
+function grammarSection(kind,icon,title,body){
+  return '<section class="gb-sec '+kind+'"><button type="button" class="gb-head" onclick="this.parentElement.classList.toggle(\'closed\')"><span class="gb-ico">'+icon+'</span><b>'+title+'</b><span class="gb-arrow">▼</span></button><div class="gb-body">'+body+'</div></section>';
+}
 function openGrammarLesson(i){
   const l=ARAB_ERROR_LESSONS[i];const host=$('studentGrammarContent');if(!l||!host)return;
   __grammarState={index:i,answered:false};
+  const done=grammarDoneSet();
   host.innerHTML='<button type="button" class="secondary" onclick="renderGrammarLessons()">⬅️ كل الدروس</button>'
-    +'<div class="feat-card"><div class="grammar-lesson-head"><span class="num">'+(i+1)+'</span><h3 style="margin:0">'+esc(l.title)+'</h3><small class="hint">درس '+(i+1)+' من '+ARAB_ERROR_LESSONS.length+'</small></div>'
-    +'<h4 style="color:#6845c2;margin:14px 0 4px">❌ الخطأ الشائع</h4><div class="grammar-wrong" dir="ltr">'+esc(l.wrong)+'</div>'
-    +'<h4 style="color:#6845c2;margin:14px 0 4px"><span class="grammar-check">✓</span> الصواب</h4><div class="grammar-right" dir="ltr">'+esc(l.right)+'</div>'
-    +'<h4 style="color:#6845c2;margin:14px 0 4px">💡 ليه؟</h4><p>'+esc(l.why)+'</p>'
-    +'<h4 style="color:#6845c2;margin:14px 0 4px">📌 أمثلة</h4>'
-    +l.examples.map(e=>'<p class="grammar-ex" dir="auto">'+esc(e)+'</p>').join('')
-    +'<h4>✍️ تدريب سريع</h4><p dir="auto"><b>'+esc(l.quiz.q)+'</b></p>'
+    +'<div class="feat-card" style="margin-top:10px"><div class="grammar-lesson-head"><span class="num">'+(done.has(i)?'✓':(i+1))+'</span><h3 style="margin:0">'+esc(l.title)+'</h3><small class="hint">درس '+(i+1)+' من '+ARAB_ERROR_LESSONS.length+'</small></div>'
+    +'<div class="grammar-book">'
+    +grammarSection('gb-neg','❌','الخطأ الشائع','<p class="grammar-ex grammar-wrong-ex" dir="ltr">'+grammarSpeakBtn()+esc(l.wrong)+'</p>')
+    +grammarSection('gb-use','✓','الصواب','<p class="grammar-ex grammar-right-ex" dir="ltr">'+grammarSpeakBtn()+'<b>'+esc(l.right)+'</b></p>')
+    +grammarSection('gb-note','💡','ليه؟','<p>'+esc(l.why)+'</p>')
+    +grammarSection('gb-other','📌','أمثلة',l.examples.map(e=>'<p class="grammar-ex" dir="auto">'+grammarSpeakBtn()+esc(e)+'</p>').join(''))
+    +'</div>'
+    +'<button type="button" class="gb-jump" onclick="document.getElementById(\'grammarQuiz\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">✍️ خلصت الشرح؟ يلا على التدريب ⬇️</button>'
+    +'<div class="grammar-book"><section class="gb-sec gb-ques" id="grammarQuiz"><button type="button" class="gb-head" onclick="this.parentElement.classList.toggle(\'closed\')"><span class="gb-ico">✍️</span><b>تدريب سريع</b><span class="gb-arrow">▼</span></button><div class="gb-body">'
+    +'<p dir="auto"><b>'+esc(l.quiz.q)+'</b></p>'
     +'<div class="syn-grid">'+l.quiz.options.map(o=>'<button type="button" class="secondary feat-choice'+(String(o).length>28?' wide':'')+'" dir="auto" onclick="answerGrammarQuiz(this)" data-value="'+esc(o)+'">'+esc(o)+'</button>').join('')+'</div>'
-    +'<div id="grammarFeedback" aria-live="polite"></div></div>';
+    +'<div id="grammarFeedback" aria-live="polite"></div>'
+    +'</div></section></div></div>';
 }
 function answerGrammarQuiz(btn){
   if(!__grammarState||__grammarState.answered)return;__grammarState.answered=true;
