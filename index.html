@@ -8829,6 +8829,36 @@ label>select{flex:0 0 auto!important}
 
 :is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book li{margin:5px 0;line-height:1.9}
 :is(#studentGrammarPanel,#adminGrammarPanel) .grammar-book strong{color:#563b8f}
+/* ===== تباين أوضح للنصوص (شكوى الطلبة: الكلام مش باين) ===== */
+:is(#studentGrammarPanel,#adminGrammarPanel) .hint,:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-card small{color:#5f5478}
+:is(#studentGrammarPanel,#adminGrammarPanel) button{background:linear-gradient(110deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-hero,:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card{background:linear-gradient(135deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-home-card small{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-unit-head .unum{background:linear-gradient(135deg,#6845c2,#7455d6)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-use{--gb:#6845c2;--gb2:#7455d6}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-form{--gb:#3f5fc4;--gb2:#4a68b8}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-neg{--gb:#b83a63;--gb2:#be456e}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-ques{--gb:#9c5a10;--gb2:#a85a0d}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-keys{--gb:#8a3387;--gb2:#a84ea5}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-other{--gb:#6640b8;--gb2:#7f5cc9}
+:is(#studentGrammarPanel,#adminGrammarPanel) button.gb-head:hover,:is(#studentGrammarPanel,#adminGrammarPanel) .gb-jump:hover{filter:none}
+:is(#studentGrammarPanel,#adminGrammarPanel) .gb-head .gb-arrow{background:#fff;color:var(--gb)}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-table th{color:#fff}
+:is(#studentGrammarPanel,#adminGrammarPanel) .grammar-ex{color:#2c2145}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-choice:disabled{opacity:1;color:#3b2a6b}
+:is(#studentGrammarPanel,#adminGrammarPanel) .feat-bad{color:#a11d1d}
+/* نصوص ثانوية باهتة في باقي أقسام الطالب */
+body.cloud-authenticated{--muted:#54655a}
+body.cloud-authenticated .dashboard-heading p,body.cloud-authenticated #dashboard .dashboard-heading p{color:#5d6d62!important}
+body.cloud-authenticated .stat-note{color:#6b6278}
+#studentVocabularyPanel .student-vocab-tool small{color:#546b7d!important}
+#studentVocabularyPanel .student-vocab-pill{color:#8a5606!important}
+#studentVocabularyPanel .student-vocab-lesson .actions button:nth-child(4){color:#a34e36!important}
+#studentVocabularyPanel .student-vocab-flash-back .student-vocab-flash-hint{color:#8f563f!important}
+#studentVocabularyPanel .student-vocab-practice-wrap .actions button[onclick*="studentVocabRateCard(false)"]{color:#9c5a10!important}
+.leader-group-head p,.leader-list-row small{color:#5d6d62}
+.cloud-card>p.hint{color:#6a5f85}
+.cloud-card input::placeholder{color:#7d7392}
 </style>
 <script>
 /* ===== ميزات 2026-12-24: مؤقت الامتحان + سلم المرادفات + أخطاء العرب ===== */
