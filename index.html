@@ -4758,7 +4758,7 @@ async function deleteVocabLesson(id,silent=false){
   await save();renderVocabulary();
 }
 // Azure Neural TTS (en-US-JennyNeural) shared by vocabulary and reading, with IndexedDB audio caching.
-let vocabFallbackAudio=null, vocabAudioObjectUrl=null, vocabPlaybackToken=0, vocabPlaybackResolve=null;
+let vocabFallbackAudio=null, vocabAudioObjectUrl=null, vocabPlaybackToken=0, vocabPlaybackResolve=null, vocabDeviceVoiceWarned=false;
 const VOCAB_AUDIO_DB='mr-ibrahim-vocab-audio-v2', VOCAB_AUDIO_STORE='clips';
 const AZURE_VOCAB_VOICE='en-US-JennyNeural';
 const AZURE_BRITISH_VOICE='en-GB-SoniaNeural';
@@ -4786,7 +4786,7 @@ function openVocabAudioDB(){
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('تعذر فتح مخزن الصوت'));
   });
 }
-function vocabAudioKey(phrase,voice=getSelectedVocabVoice()){return voice+'|v2|'+phrase.trim().toLowerCase();}
+function vocabAudioKey(phrase,voice=getSelectedVocabVoice()){return voice+'|v3|'+phrase.trim().toLowerCase();}
 async function getCachedVocabAudio(phrase,voice=getSelectedVocabVoice()){
   const db=await openVocabAudioDB();
   return new Promise((resolve,reject)=>{const tx=db.transaction(VOCAB_AUDIO_STORE,'readonly'),req=tx.objectStore(VOCAB_AUDIO_STORE).get(vocabAudioKey(phrase,voice));req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});
@@ -4846,8 +4846,8 @@ async function playOnlineVocabVoice(phrase,options={}){
         const voices=window.speechSynthesis.getVoices();
         const preferred=voices.find(v=>new RegExp('^'+(isBritish?'en-GB':'en-US')+'$','i').test(v.lang))||voices.find(v=>new RegExp('^'+(isBritish?'en-GB':'en-US')+'-','i').test(v.lang))||voices.find(v=>/^en-/i.test(v.lang));
         if(preferred)utterance.voice=preferred;
-        utterance.onstart=()=>{if(isActive()&&status)status.textContent=options.playingMessage||('يعمل النطق بالصوت الإنجليزي '+voiceLabel+' المتاح على هذا الجهاز.');};
-        utterance.onend=()=>{if(isActive()){if(status)status.textContent='انتهى النطق.';finish(true);}};
+        utterance.onstart=()=>{if(!isActive())return;if(status)status.textContent='⚠️ صوت Azure مش متاح، فالنطق شغال بصوت الجهاز الأقل وضوحًا. اتأكد من النت وحاول تاني.';if(!vocabDeviceVoiceWarned){vocabDeviceVoiceWarned=true;alert('⚠️ صوت Azure مش متاح دلوقتي، فالنطق هيشتغل بصوت الجهاز الأقل وضوحًا. اتأكد من الاتصال بالإنترنت وحاول تاني.');}};
+        utterance.onend=()=>{if(isActive()){if(status)status.textContent='⚠️ انتهى النطق بصوت الجهاز الأقل وضوحًا، لأن صوت Azure مش متاح.';finish(true);}};
         utterance.onerror=()=>{if(isActive()){if(status)status.textContent='تعذر تشغيل الصوت. حاول مرة أخرى.';finish(false);}};
         window.speechSynthesis.speak(utterance);
       }catch(e){if(status)status.textContent='تعذر تشغيل الصوت السحابي أو الصوت المحلي.';finish(false);}
@@ -4859,10 +4859,15 @@ async function playOnlineVocabVoice(phrase,options={}){
         if(!isActive()){finish(false);return;}
         if(!audioBlob){
           if(!supabaseClient)throw new Error('اتصال Supabase غير جاهز.');
-          const {data,error}=await supabaseClient.functions.invoke('azure-tts',{body:{text:phrase,voice:selectedVoice}});
-          if(!isActive()){finish(false);return;}
-          if(error)throw new Error(error.message||'تعذر الاتصال بخدمة Azure Speech.');
-          if(!data?.audioBase64)throw new Error(data?.error||'لم تُرجع خدمة Azure ملفاً صوتياً.');
+          let data=null,lastError=null;
+          for(let attempt=0;attempt<2&&!data?.audioBase64;attempt++){
+            const result=await supabaseClient.functions.invoke('azure-tts',{body:{text:phrase,voice:selectedVoice}});
+            if(!isActive()){finish(false);return;}
+            if(result.error)lastError=new Error(result.error.message||'تعذر الاتصال بخدمة Azure Speech.');
+            else if(!result.data?.audioBase64)lastError=new Error(result.data?.error||'لم تُرجع خدمة Azure ملفاً صوتياً.');
+            else data=result.data;
+          }
+          if(!data?.audioBase64)throw lastError||new Error('لم تُرجع خدمة Azure ملفاً صوتياً.');
           audioBlob=base64ToAudioBlob(data.audioBase64,data.contentType||'audio/mpeg');
           if(!audioBlob.size)throw new Error('ملف الصوت المستلم فارغ.');
           try{await saveCachedVocabAudio(phrase,audioBlob,selectedVoice);}catch(cacheError){console.warn('Audio cache write failed:',cacheError);}
