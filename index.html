@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-د</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-هـ</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -3834,10 +3834,10 @@ const BOOK_EXAM_TEMPLATES=[{"title": "3 Prep - Vocabulary (Lesson 5&6)", "questi
 let pendingExamQuestions=[];
 let pendingExamUnit=null;
 /* Interactive exam question types: mcq (tap a choice), fill (write in the blank, auto-graded), essay (write, teacher reviews). */
-function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq','fill','essay','wordbox'].includes(t))return t;return Array.isArray(q?.options)&&q.options.length?'mcq':'fill'}
+function examQuestionType(q){const t=String(q?.type||'').toLowerCase();if(['mcq','mcq2','fill','essay','wordbox'].includes(t))return t;return Array.isArray(q?.options)&&q.options.length?'mcq':'fill'}
 function examQuestionPoints(q){const p=Number(q?.points);if(Number.isFinite(p)&&p>0)return p;if(examQuestionType(q)==='wordbox'&&Array.isArray(q?.answers)&&q.answers.length)return q.answers.length;return 1}
 function examOptionsAreLong(options){return (options||[]).some(o=>{const t=String(o||'').trim();return t.length>22||t.split(/\s+/).filter(Boolean).length>3})}
-function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',fill:'أكمل الفراغ',essay:'مقالي',wordbox:'أكمل من صندوق الكلمات'}[examQuestionType(q)]}
+function examQuestionTypeLabel(q){return{mcq:'اختيار من متعدد',mcq2:'اختر إجابتين صحيحتين',fill:'أكمل الفراغ',essay:'مقالي',wordbox:'أكمل من صندوق الكلمات'}[examQuestionType(q)]}
 function wordboxCorrectCount(q,placed){const answers=Array.isArray(q?.answers)?q.answers:[];if(!Array.isArray(placed))return 0;return answers.reduce((n,answer,i)=>n+(normalizeFillAnswer(placed[i])&&normalizeFillAnswer(placed[i])===normalizeFillAnswer(answer)?1:0),0)}
 function stripExamMarkup(text){return String(text??'').replace(/__([^_\n]+?)__/g,'$1')}
 function renderExamRichText(text){return esc(text).replace(/__([^_\n]+?)__/g,'<u class="seexam-underlined">$1</u>')}
@@ -4279,7 +4279,13 @@ function gradeExamAnswers(qs,st){
   for(let i=0;i<qs.length;i++){
     const q=qs[i],type=examQuestionType(q),points=examQuestionPoints(q);
     totalPoints+=points;
-    if(type==='mcq'){
+    if(type==='mcq2'){
+      const picked=Array.isArray(st.answers[i])?st.answers[i].map(Number):[];
+      const correctIdx=(q.correctIndices||[]).map(Number);
+      const hits=picked.filter(j=>correctIdx.includes(j)).length;
+      if(correctIdx.length)earned+=points*hits/correctIdx.length;
+      answers.push({questionId:q.id,q:q.q,type,answer:picked.map(j=>(q.options||[])[j]??'').join(' / '),correct:correctIdx.length>0&&hits===correctIdx.length&&picked.length===correctIdx.length});
+    }else if(type==='mcq'){
       const selectedIndex=st.answers[i];
       const correct=Number(selectedIndex)===Number(q.correct);
       if(correct)earned+=points;
@@ -7092,6 +7098,7 @@ function finishHomeworkPreview(previewId){
 function isStudentExamAnswered(q,v){
   const type=examQuestionType(q);
   if(type==='mcq')return typeof v==='number';
+  if(type==='mcq2')return Array.isArray(v)&&v.length===2;
   if(type==='wordbox')return Array.isArray(v)&&Array.isArray(q.answers)&&v.length===q.answers.length&&v.every(x=>typeof x==='string'&&x.trim()!=='');
   return typeof v==='string'&&v.trim()!=='';
 }
@@ -7189,7 +7196,10 @@ function usePassageSelection(examId,index){
 function captureCurrentStudentExamAnswer(examId){
   const st=studentExamState(examId),qs=studentExamQuestionsFor(examId),q=qs[st.index];
   if(!q)return;
-  if(examQuestionType(q)==='mcq'){
+  if(examQuestionType(q)==='mcq2'){
+    const checked=[...document.querySelectorAll(`input[name="studentExam_${examId}_${st.index}"]:checked`)].map(x=>Number(x.value));
+    if(checked.length)st.answers[st.index]=checked.slice(0,2);
+  }else if(examQuestionType(q)==='mcq'){
     const selected=document.querySelector(`input[name="studentExam_${examId}_${st.index}"]:checked`);
     if(selected)st.answers[st.index]=Number(selected.value);
   }else if(examQuestionType(q)==='wordbox'){
@@ -7205,6 +7215,24 @@ function saveStudentExamMcq(examId,index,optionIndex){
   const body=examPlayerBody(examId);
   if(body&&body.querySelectorAll){
     body.querySelectorAll('.seexam-option').forEach((label,j)=>label.classList.toggle('selected',j===Number(optionIndex)));
+    const meta=$('studentExamAnswered_'+examId);
+    if(meta)meta.textContent='أجبت عن '+studentExamAnsweredCount(examId,studentExamQuestionsFor(examId))+' من '+studentExamQuestionsFor(examId).length;
+  }
+  saveStudentExamProgress(examId);
+}
+function toggleStudentExamMcq2(examId,index,optionIndex,el){
+  const st=studentExamState(examId);
+  let cur=Array.isArray(st.answers[index])?st.answers[index].slice():[];
+  const j=Number(optionIndex);
+  if(cur.includes(j))cur=cur.filter(x=>x!==j);
+  else if(cur.length<2)cur.push(j);
+  else{if(el)el.checked=false;appNotice('اختر إجابتين بس. شيل واحدة الأول لو عاوز تغيّر.');return}
+  st.answers[index]=cur;
+  const body=examPlayerBody(examId);
+  if(body&&body.querySelectorAll){
+    body.querySelectorAll('.seexam-option').forEach((label,k)=>label.classList.toggle('selected',cur.includes(k)));
+    const hint=$('studentExamMcq2Hint_'+examId+'_'+index);
+    if(hint)hint.textContent='اختر إجابتين صحيحتين ('+cur.length+' من 2)'+(cur.length===2?' — تمام، دوس التالي':'');
     const meta=$('studentExamAnswered_'+examId);
     if(meta)meta.textContent='أجبت عن '+studentExamAnsweredCount(examId,studentExamQuestionsFor(examId))+' من '+studentExamQuestionsFor(examId).length;
   }
@@ -7251,6 +7279,9 @@ function renderStudentExamPlayer(examId){
   let answerHtml='';
   if(type==='mcq'){
     answerHtml=`<div class="seexam-options${examOptionsAreLong(q.options)?' seexam-options-long':''}" dir="ltr">${(q.options||[]).map((o,j)=>`<label class="seexam-option${st.answers[i]===j?' selected':''}"><input type="radio" name="studentExam_${exam.id}_${i}" value="${j}"${st.answers[i]===j?' checked':''} onchange="saveStudentExamMcq('${exam.id}',${i},${j})"><span class="seexam-letter">${'ABCD'[j]||j+1}</span><span dir="auto">${esc(o)}</span></label>`).join('')}</div>`;
+  }else if(type==='mcq2'){
+    const picked=Array.isArray(st.answers[i])?st.answers[i]:[];
+    answerHtml=`<p class="seexam-hint" id="studentExamMcq2Hint_${exam.id}_${i}">اختر إجابتين صحيحتين (${picked.length} من 2)${picked.length===2?' — تمام، دوس التالي':''}</p><div class="seexam-options${examOptionsAreLong(q.options)?' seexam-options-long':''}" dir="ltr">${(q.options||[]).map((o,j)=>`<label class="seexam-option${picked.includes(j)?' selected':''}"><input type="checkbox" name="studentExam_${exam.id}_${i}" value="${j}"${picked.includes(j)?' checked':''} onchange="toggleStudentExamMcq2('${exam.id}',${i},${j},this)"><span class="seexam-letter">${'ABCDE'[j]||j+1}</span><span dir="auto">${esc(o)}</span></label>`).join('')}</div>`;
   }else if(type==='wordbox'){
     const placed=wordboxPlaced(exam.id,i);
     const usedCounts={};placed.forEach(w=>{if(w)usedCounts[w]=(usedCounts[w]||0)+1});
@@ -7335,6 +7366,14 @@ function studentExamReviewHtml(exam,result,qs){
         const ok=normalizeFillAnswer(studentWord)&&normalizeFillAnswer(studentWord)===normalizeFillAnswer(correctWord);
         return `<p class="seexam-review-blank" dir="auto">(${j+1}) ${ok?'✅':'❌'} إجابتك: <span class="${ok?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(studentWord||'—')}</span>${ok?'':` · الإجابة الصحيحة: <span class="seexam-correct-answer">${esc(correctWord)}</span>`}</p>`;
       }).join('');
+    }else if(type==='mcq2'){
+      const correctText=(q.correctIndices||[]).map(j=>(q.options||[])[Number(j)]??'').join(' / ');
+      const pickedTexts=String(entry.answer||'').split(' / ').filter(Boolean);
+      const hits=pickedTexts.filter(t=>(q.correctIndices||[]).some(j=>String((q.options||[])[Number(j)]??'')===t)).length;
+      const allOk=hits===(q.correctIndices||[]).length&&pickedTexts.length===(q.correctIndices||[]).length;
+      if(allOk)correctCount++;else wrongCount++;
+      status=allOk?'correct':'wrong';badge=allOk?'✅ صح':'❌ خطأ — '+hits+' من '+(q.correctIndices||[]).length+' إجابات صح';
+      detail=`<p class="seexam-review-line" dir="auto">إجابتك: <span class="${allOk?'seexam-correct-answer':'seexam-wrong-answer'}">${esc(entry.answer||'—')}</span></p>${allOk?'':`<p class="seexam-review-line" dir="auto">الإجابتان الصحيحتان: <span class="seexam-correct-answer">${esc(correctText)}</span></p>`}`;
     }else if(type==='mcq'){
       const correctText=(q.options||[])[Number(q.correct)]??q.a??'';
       const ok=String(entry.answer??'')===String(correctText);
@@ -9692,7 +9731,7 @@ function secModelQuestions(m){
    if(it.type==='reading'){it.items.forEach(sub=>addItem(sub,it.passage));return;}
    itemNo++;
    if(it.type==='mcq')add(itemNo,{q:it.q,type:'mcq',options:it.options,correct:Math.max(0,it.options.indexOf(it.a)),a:it.a,passage,points:1});
-   else if(it.type==='mcq2'){(it.a||[]).forEach((ans,k)=>add(itemNo,{q:it.q+' (اختر إجابة صحيحة '+(k+1)+' من 2)',type:'mcq',options:it.options,correct:Math.max(0,it.options.indexOf(ans)),a:ans,passage,points:1}));}
+   else if(it.type==='mcq2')add(itemNo,{q:it.q,type:'mcq2',options:it.options,correctIndices:(it.a||[]).map(ans=>Math.max(0,it.options.indexOf(ans))),a:it.a,passage,points:(it.a||[]).length||2});
    else if(it.type==='dialogue'){
     let di=0;const blanks=[];
     const text=(it.intro?it.intro+'\n':'')+it.lines.map(l=>{if(!String(l[1]).includes('___'))return l[0]+': '+l[1];di++;blanks.push({n:di,speaker:l[0]});return l[0]+': '+String(l[1]).replace('___','('+di+') ……');}).join('\n');
@@ -9716,7 +9755,7 @@ function openFinalModelSec(track,n){
  const previewId='preview:secmodel-'+track+'-'+n;
  const qs=secModelQuestions(m);
  window.__examPreviewExams=window.__examPreviewExams||{};window.__examPreviewQuestions=window.__examPreviewQuestions||{};window.__examPreviewState=window.__examPreviewState||{};
- window.__examPreviewExams[previewId]={id:previewId,title:'نموذج '+m.exam+' — '+names[track],max_score:qs.length,finalModel:true,secTrack:track};
+ window.__examPreviewExams[previewId]={id:previewId,title:'نموذج '+m.exam+' — '+names[track],max_score:qs.reduce((t,q)=>t+(Number(q.points)||1),0),finalModel:true,secTrack:track};
  window.__examPreviewQuestions[previewId]=qs.map((q,i)=>({...q,examId:previewId,order:i}));
  delete window.__examPreviewState[previewId];
  const st=studentExamState(previewId);st.started=true;
