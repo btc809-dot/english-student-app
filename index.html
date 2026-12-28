@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-ب</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-ج</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -9855,5 +9855,116 @@ function openFinalModel(n){
 .final-word-card b{display:flex;align-items:center;gap:8px;direction:ltr}
 .final-synant{background:#efe9ff!important;color:#3d2a6b!important;border:1px solid #b9a5e8;border-radius:8px;padding:2px 10px;font-weight:700;cursor:pointer;font-size:15px}
 </style>
+<style id="word-meaning-style">
+#wordMeaningPop{position:fixed;z-index:99999;max-width:min(320px,calc(100vw - 24px));background:#fff;color:#2b2140;border:2px solid #6845c2;border-radius:14px;box-shadow:0 14px 38px rgba(43,33,64,.28);padding:12px 14px;font-family:inherit}
+#wordMeaningPop .wm-en{direction:ltr;text-align:left;font-size:19px;font-weight:900;color:#4b2e8f}
+#wordMeaningPop .wm-ar{font-size:17px;font-weight:800;margin-top:4px;line-height:1.6}
+#wordMeaningPop .wm-none{font-size:14px;color:#6f6480;margin-top:4px;line-height:1.6}
+#wordMeaningPop .wm-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#wordMeaningPop button{border:0;border-radius:9px;padding:8px 14px;font-weight:800;cursor:pointer;font-family:inherit;font-size:14px}
+#wordMeaningPop .wm-pick{background:#6845c2;color:#fff}
+#wordMeaningPop .wm-close{background:#efe9ff;color:#4b2e8f}
+</style>
+<script id="word-meaning-feature">
+(function(){
+'use strict';
+var AREAS='#studentExamsPanel,#studentHomeworkPanel,#studentReadingPanel,#studentGrammarPanel,#studentFinalPanel,#studentVocabularyPanel,#adminFinalPanel,#adminGrammarPanel,#adminReadingPlayer,#examPreviewPanel,#examAnswersPanel,#hwQuizPreviewBody,#readingContent,#vocabPracticeBody,#vocabPractice';
+var COMMON={the:'الـ (أداة تعريف)',a:'واحد / أداة نكرة',an:'واحد / أداة نكرة',and:'و',or:'أو',but:'لكن',if:'إذا / لو',when:'عندما / متى',where:'أين / حيث',what:'ماذا / ما',who:'من / الذي',whom:'من (للمفعول)',whose:'لمن / الذي',which:'أي / الذي',why:'لماذا',how:'كيف',this:'هذا',that:'ذلك / أن',these:'هؤلاء / هذه',those:'أولئك / تلك',i:'أنا',you:'أنت / أنتم',he:'هو',she:'هي',it:'هو / هي (لغير العاقل)',we:'نحن',they:'هم',me:'ني / لي',him:'ه (للمفعول)',her:'ها / لها',us:'نا / لنا',them:'هم (للمفعول)',my:'لي / خاصتي',your:'لك / خاصتك',his:'له / خاصته',its:'له / خاصته (لغير العاقل)',our:'لنا / خاصتنا',their:'لهم / خاصتهم',mine:'لي',yours:'لك',hers:'لها',ours:'لنا',theirs:'لهم',am:'أكون',is:'يكون',are:'يكونون / تكون',was:'كان',were:'كانوا',be:'يكون',been:'كان (تصريف ثالث)',being:'كونه',have:'يملك / لديه',has:'يملك / لديه',had:'كان لديه',do:'يفعل',does:'يفعل',did:'فعل',done:'تم فعله',will:'سوف',would:'سوف / كان سيـ',can:'يستطيع / يمكن',could:'استطاع / يمكن',may:'قد / يمكن',might:'قد / ربما',must:'يجب',shall:'سوف',should:'ينبغي / يجب',in:'في',on:'على',at:'في / عند',to:'إلى',from:'من',of:'من / لـ',for:'لأجل / لمدة',with:'مع / بـ',without:'بدون',by:'بواسطة / بجانب',about:'عن / حول',into:'إلى داخل',out:'خارج',up:'أعلى',down:'أسفل',over:'فوق / أكثر من',under:'تحت',between:'بين',among:'بين / وسط',through:'عبر / خلال',during:'أثناء / خلال',before:'قبل',after:'بعد',since:'منذ / لأن',until:'حتى',because:'لأن',so:'لذلك / جدًا',very:'جدًا',too:'أيضًا / جدًا',also:'أيضًا',only:'فقط',just:'فقط / للتو',now:'الآن',then:'ثم / عندئذ',today:'اليوم',tomorrow:'غدًا',yesterday:'أمس',here:'هنا',there:'هناك',all:'كل / جميع',any:'أي',some:'بعض',no:'لا / ليس',not:'لا / لم / ليس',yes:'نعم',more:'أكثر',most:'الأكثر / معظم',much:'كثير (لغير المعدود)',many:'كثير (للمعدود)',few:'قليل',little:'قليل / صغير',other:'آخر / أخرى',another:'آخر',same:'نفس',different:'مختلف',first:'الأول',second:'الثاني',last:'الأخير / الماضي',next:'التالي',every:'كل',each:'كل واحد',both:'كلاهما',either:'إما / أي منهما',neither:'لا هذا ولا ذاك',one:'واحد',two:'اثنان',three:'ثلاثة',four:'أربعة',five:'خمسة',six:'ستة',seven:'سبعة',eight:'ثمانية',nine:'تسعة',ten:'عشرة',hundred:'مائة',thousand:'ألف',day:'يوم',night:'ليل / ليلة',morning:'صباح',evening:'مساء',week:'أسبوع',month:'شهر',year:'سنة',time:'وقت / مرة',hour:'ساعة',minute:'دقيقة',people:'ناس / شعب',man:'رجل',woman:'امرأة',boy:'ولد',girl:'بنت',child:'طفل',children:'أطفال',friend:'صديق',family:'عائلة / أسرة',father:'أب',mother:'أم',brother:'أخ',sister:'أخت',son:'ابن',daughter:'ابنة',teacher:'معلم / مدرس',student:'طالب',school:'مدرسة',class:'فصل / حصة',lesson:'درس',book:'كتاب',word:'كلمة',question:'سؤال',answer:'إجابة / يجيب',exam:'امتحان',homework:'واجب منزلي',story:'قصة',reading:'قراءة',writing:'كتابة',english:'اللغة الإنجليزية',arabic:'اللغة العربية',language:'لغة',name:'اسم',place:'مكان',home:'بيت / منزل',house:'منزل',room:'غرفة',city:'مدينة',village:'قرية',country:'بلد / دولة',world:'عالم',water:'ماء',food:'طعام',bread:'خبز',milk:'حليب / لبن',tea:'شاي',coffee:'قهوة',money:'مال / نقود',price:'سعر',market:'سوق',shop:'محل / متجر',car:'سيارة',bus:'حافلة / أتوبيس',train:'قطار',road:'طريق',street:'شارع',bridge:'جسر / كوبري',river:'نهر',sea:'بحر',sun:'شمس',moon:'قمر',sky:'سماء',earth:'أرض',tree:'شجرة',animal:'حيوان',dog:'كلب',cat:'قطة',bird:'طائر',fish:'سمكة / سمك',horse:'حصان',good:'جيد / حسن',bad:'سيئ',big:'كبير',small:'صغير',long:'طويل',short:'قصير',high:'عالٍ / مرتفع',low:'منخفض',new:'جديد',old:'قديم / كبير في السن',young:'صغير في السن / شاب',happy:'سعيد',sad:'حزين',easy:'سهل',difficult:'صعب',hard:'صعب / قاسٍ',important:'مهم',beautiful:'جميل',clean:'نظيف',dirty:'متسخ',hot:'ساخن / حار',cold:'بارد',warm:'دافئ',fast:'سريع',slow:'بطيء',strong:'قوي',weak:'ضعيف',rich:'غني',poor:'فقير',busy:'مشغول',free:'حر / مجاني / فارغ',ready:'جاهز / مستعد',sure:'متأكد',true:'صحيح / حقيقي',false:'خاطئ / زائف',right:'صحيح / يمين',wrong:'خاطئ',go:'يذهب',come:'يأتي',see:'يرى',look:'ينظر / يبدو',watch:'يشاهد',listen:'يستمع',hear:'يسمع',speak:'يتكلم',talk:'يتحدث',say:'يقول',tell:'يخبر / يقول',ask:'يسأل / يطلب',read:'يقرأ',write:'يكتب',learn:'يتعلم',teach:'يعلّم / يدرّس',study:'يذاكر / يدرس',work:'يعمل / عمل',play:'يلعب',eat:'يأكل',drink:'يشرب',sleep:'ينام',wake:'يستيقظ',live:'يعيش',die:'يموت',buy:'يشتري',sell:'يبيع',pay:'يدفع',give:'يعطي',take:'يأخذ',bring:'يحضر / يجلب',send:'يرسل',receive:'يستلم / يتلقى',open:'يفتح / مفتوح',close:'يغلق / قريب',start:'يبدأ',begin:'يبدأ',finish:'ينهي / ينتهي',end:'نهاية / ينتهي',stop:'يتوقف / يوقف',help:'يساعد / مساعدة',make:'يصنع / يجعل',do2:'يفعل',use:'يستخدم / استخدام',need:'يحتاج',want:'يريد',like:'يحب / مثل',love:'يحب',hate:'يكره',know:'يعرف',think:'يفكر / يعتقد',believe:'يؤمن / يعتقد',feel:'يشعر',find:'يجد',lose:'يفقد / يخسر',win:'يفوز / يكسب',meet:'يقابل',visit:'يزور',travel:'يسافر',arrive:'يصل',leave:'يغادر / يترك',stay:'يبقى / يقيم',wait:'ينتظر',try:'يحاول',hope:'يأمل / أمل',wish:'يتمنى',remember:'يتذكر',forget:'ينسى',understand:'يفهم',mean:'يعني / يقصد',show:'يُظهر / يعرض',call:'ينادي / يتصل',put:'يضع',get:'يحصل على / يصبح',keep:'يحتفظ / يستمر',let:'يدع / يسمح',seem:'يبدو',become:'يصبح',happen:'يحدث',change:'يغير / تغيير',move:'يتحرك / ينقل',walk:'يمشي',run:'يجري',sit:'يجلس',stand:'يقف',fall:'يسقط / خريف',grow:'ينمو / يزرع',build:'يبني',break:'يكسر / استراحة',cut:'يقطع',catch:'يمسك / يلحق',choose:'يختار',decide:'يقرر',agree:'يوافق',thank:'يشكر',please:'من فضلك / يُسعد',sorry:'آسف',hello:'مرحبًا',goodbye:'وداعًا / مع السلامة',always:'دائمًا',usually:'عادةً',often:'غالبًا',sometimes:'أحيانًا',never:'أبدًا',already:'بالفعل',still:'ما زال / لا يزال',again:'مرة أخرى',together:'معًا',alone:'وحيدًا / بمفرده',really:'حقًا / فعلًا',well:'جيدًا / حسنًا',back:'عودة / ظهر',away:'بعيدًا',far:'بعيد',near:'قريب',inside:'داخل',outside:'خارج',above:'فوق',below:'تحت / أسفل',behind:'خلف / وراء',front:'أمام / واجهة',left:'يسار / غادر',right2:'يمين',thing:'شيء',way:'طريقة / طريق',part:'جزء',kind:'نوع / لطيف',group:'مجموعة',number:'رقم / عدد',point:'نقطة',idea:'فكرة',problem:'مشكلة',example:'مثال',fact:'حقيقة',life:'حياة',hand:'يد',eye:'عين',head:'رأس',face:'وجه',heart:'قلب',body:'جسم / جسد',door:'باب',window:'نافذة / شباك',table:'طاولة / جدول',chair:'كرسي',phone:'هاتف / تليفون',computer:'كمبيوتر / حاسوب',picture:'صورة',photo:'صورة فوتوغرافية',letter:'خطاب / حرف',paper:'ورق / ورقة',pen:'قلم',pencil:'قلم رصاص',bag:'حقيبة / شنطة',key:'مفتاح',game:'لعبة / مباراة',music:'موسيقى',song:'أغنية',film:'فيلم',movie:'فيلم',news:'أخبار',weather:'طقس / جو',rain:'مطر',wind:'رياح',fire:'نار / حريق',light:'ضوء / خفيف',dark:'مظلم / ظلام',color:'لون',red:'أحمر',blue:'أزرق',green:'أخضر',yellow:'أصفر',white:'أبيض',black:'أسود',allah:'الله',prophet:'نبي',messenger:'رسول',faith:'إيمان',prayer:'صلاة / دعاء',pray:'يصلي / يدعو',mosque:'مسجد',quran:'القرآن الكريم',holy:'مقدس',angel:'ملاك',heaven:'الجنة / السماء',hell:'جهنم / النار',fasting:'صيام',charity:'صدقة / زكاة',pilgrimage:'حج',worship:'عبادة / يعبد',believer:'مؤمن',muslim:'مسلم',islam:'الإسلام',revelation:'وحي',verse:'آية',chapter:'سورة / فصل',covenant:'عهد / ميثاق',mercy:'رحمة',forgive:'يغفر / يسامح',blessing:'بركة / نعمة',soul:'روح / نفس',spirit:'روح',sin:'ذنب / خطيئة',reward:'ثواب / مكافأة',punishment:'عقاب',judgment:'حكم / قضاء',resurrection:'بعث / قيامة',creation:'خلق / إنشاء',creator:'خالق',lord:'رب / سيد',divine:'إلهي',eternal:'أبدي / خالد',sacred:'مقدس',obligation:'فرض / التزام',duty:'واجب',pillar:'ركن / عمود',testimony:'شهادة',declaration:'إعلان / إقرار',ablution:'وضوء',congregation:'جماعة',sermon:'خطبة',donation:'تبرع',poor2:'فقير',needy:'محتاج',orphan:'يتيم',pilgrim:'حاج',kaaba:'الكعبة',mecca:'مكة المكرمة',medina:'المدينة المنورة'};
+var dict=null,dictAt=0;
+function norm(w){return String(w||'').toLowerCase().replace(/[’]/g,"'").replace(/^[^a-z]+|[^a-z']+$/g,'');}
+function add(en,ar){en=norm(en);ar=String(ar||'').trim();if(en&&ar&&en.length>1&&!dict[en])dict[en]=ar;}
+function walk(o){if(!o||typeof o!=='object')return;if(o.w&&o.ar){add(o.w,o.ar);if(o.syn&&o.synAr)add(o.syn,o.synAr);if(o.ant&&o.antAr)add(o.ant,o.antAr);}for(var k in o){var v=o[k];if(v&&typeof v==='object')walk(v);}}
+function build(){
+  dict={};for(var k in COMMON)dict[k.replace(/[0-9]+$/,'')]=COMMON[k];
+  try{walk(typeof FINAL_WORDS!=='undefined'?FINAL_WORDS:null);}catch(e){}
+  try{walk(typeof FINAL_KEY_WORDS!=='undefined'?FINAL_KEY_WORDS:null);}catch(e){}
+  try{(typeof FINAL_ISLAMIC_AZHAR!=='undefined'?FINAL_ISLAMIC_AZHAR:[]).forEach(function(l){(l.vocab||[]).forEach(function(p){add(p[0],p[1]);});});}catch(e){}
+  try{(((typeof db!=='undefined'&&db&&db.vocabLessons)||[])).forEach(function(l){(l.words||[]).forEach(function(w){add(w.english,w.arabic);});});}catch(e){}
+  dictAt=Date.now();
+}
+var IRREG={went:'go',gone:'go',came:'come',saw:'see',seen:'see',took:'take',taken:'take',gave:'give',given:'give',wrote:'write',written:'write',read2:'read',spoke:'speak',spoken:'speak',bought:'buy',sold:'sell',brought:'bring',thought:'think',taught:'teach',caught:'catch',found:'find',lost:'lose',won:'win',met:'meet',left:'leave',felt:'feel',kept:'keep',slept:'sleep',ate:'eat',eaten:'eat',drank:'drink',ran:'run',sat:'sit',stood:'stand',fell:'fall',grew:'grow',built:'build',broke:'break',broken:'break',chose:'choose',chosen:'choose',children:'child',men:'man',women:'woman',people:'people',better:'good',best:'good',worse:'bad',worst:'bad',more:'more',most:'most',less:'little',least:'little'};
+function lookup(w){
+  if(!dict||Date.now()-dictAt>10000)build();
+  w=norm(w);if(!w)return null;
+  if(dict[w])return dict[w];
+  var base=IRREG[w];if(base&&dict[base])return dict[base];
+  var cands=[];
+  if(w.endsWith("'s"))cands.push(w.slice(0,-2));
+  if(w.endsWith('ies')&&w.length>4)cands.push(w.slice(0,-3)+'y');
+  if(w.endsWith('es'))cands.push(w.slice(0,-2));
+  if(w.endsWith('s')&&!w.endsWith('ss'))cands.push(w.slice(0,-1));
+  if(w.endsWith('ing')){cands.push(w.slice(0,-3));cands.push(w.slice(0,-3)+'e');if(w.length>5&&w[w.length-4]===w[w.length-5])cands.push(w.slice(0,-4));}
+  if(w.endsWith('ed')){cands.push(w.slice(0,-2));cands.push(w.slice(0,-1));if(w.endsWith('ied'))cands.push(w.slice(0,-3)+'y');if(w.length>4&&w[w.length-3]===w[w.length-4])cands.push(w.slice(0,-3));}
+  if(w.endsWith('est')){cands.push(w.slice(0,-3));cands.push(w.slice(0,-3)+'e');}
+  if(w.endsWith('er')){cands.push(w.slice(0,-2));cands.push(w.slice(0,-2)+'e');}
+  if(w.endsWith('ly'))cands.push(w.slice(0,-2));
+  if(w.endsWith('ness'))cands.push(w.slice(0,-4));
+  if(w.endsWith('ment'))cands.push(w.slice(0,-4));
+  if(w.endsWith('ful'))cands.push(w.slice(0,-3));
+  if(w.endsWith('less'))cands.push(w.slice(0,-4));
+  if(w.endsWith('tion'))cands.push(w.slice(0,-4)+'te');
+  for(var i=0;i<cands.length;i++){if(dict[cands[i]])return dict[cands[i]];}
+  return null;
+}
+function wordAt(x,y){
+  var node=null,offset=0;
+  if(document.caretRangeFromPoint){var r=document.caretRangeFromPoint(x,y);if(r){node=r.startContainer;offset=r.startOffset;}}
+  else if(document.caretPositionFromPoint){var p=document.caretPositionFromPoint(x,y);if(p){node=p.offsetNode;offset=p.offset;}}
+  if(!node||node.nodeType!==3)return null;
+  var text=node.textContent||'';
+  var re=/[A-Za-z][A-Za-z'’-]*/g,m;
+  while((m=re.exec(text))){if(offset>=m.index&&offset<=m.index+m[0].length){
+    var words=text.match(/[A-Za-z][A-Za-z'’-]*/g)||[];
+    return {word:m[0],text:text,index:m.index};
+  }}
+  return null;
+}
+function phraseMeaning(info){
+  var before=info.text.slice(0,info.index).match(/([A-Za-z][A-Za-z'’-]*)\s*$/);
+  var after=info.text.slice(info.index+info.word.length).match(/^\s*([A-Za-z][A-Za-z'’-]*)/);
+  if(before){var p1=before[1]+' '+info.word;var a1=lookup(p1);if(a1)return {en:p1,ar:a1};}
+  if(after){var p2=info.word+' '+after[1];var a2=lookup(p2);if(a2)return {en:p2,ar:a2};}
+  return {en:info.word,ar:lookup(info.word)};
+}
+var pop=null;
+function closePop(){if(pop){pop.remove();pop=null;}}
+function showPop(en,ar,x,y,pickEl){
+  closePop();
+  pop=document.createElement('div');pop.id='wordMeaningPop';pop.setAttribute('dir','rtl');
+  var enDiv=document.createElement('div');enDiv.className='wm-en';enDiv.textContent=en;pop.appendChild(enDiv);
+  var arDiv=document.createElement('div');
+  if(ar){arDiv.className='wm-ar';arDiv.textContent=ar;}
+  else{arDiv.className='wm-none';arDiv.textContent='المعنى مش موجود في قاموس التطبيق لسه.';}
+  pop.appendChild(arDiv);
+  var row=document.createElement('div');row.className='wm-row';
+  if(pickEl){var pick=document.createElement('button');pick.type='button';pick.className='wm-pick';pick.textContent='✅ اختيار هذه الإجابة';
+    pick.addEventListener('click',function(ev){ev.stopPropagation();closePop();pickEl.click();});row.appendChild(pick);}
+  var close=document.createElement('button');close.type='button';close.className='wm-close';close.textContent='إغلاق';
+  close.addEventListener('click',function(ev){ev.stopPropagation();closePop();});row.appendChild(close);
+  pop.appendChild(row);
+  document.body.appendChild(pop);
+  var w=pop.offsetWidth,h=pop.offsetHeight;
+  var left=Math.max(12,Math.min(x-w/2,window.innerWidth-w-12));
+  var top=y+16;if(top+h>window.innerHeight-12)top=Math.max(12,y-h-16);
+  pop.style.left=left+'px';pop.style.top=top+'px';
+}
+document.addEventListener('click',function(ev){
+  if(pop&&pop.contains(ev.target))return;
+  var t=ev.target;
+  if(!t||!t.closest){closePop();return;}
+  if(!t.closest(AREAS)){closePop();return;}
+  if(t.closest('input,textarea,select,[contenteditable="true"],.final-word-card,.final-synant,.gb-speak,.final-en-speak'))return;
+  var info=wordAt(ev.clientX,ev.clientY);
+  if(!info||info.word.length<2){closePop();return;}
+  var res=phraseMeaning(info);
+  var pickEl=t.closest('.seexam-option,.vocab-choices button,label');
+  ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();
+  showPop(res.en,res.ar,ev.clientX,ev.clientY,pickEl);
+},true);
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closePop();});
+window.__wordMeaningLookup=lookup;
+})();
+</script>
+
 </body>
 </html>
