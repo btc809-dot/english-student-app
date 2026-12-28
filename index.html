@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-ج</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-د</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -9954,6 +9954,7 @@ document.addEventListener('click',function(ev){
   if(!t||!t.closest){closePop();return;}
   if(!t.closest(AREAS)){closePop();return;}
   if(t.closest('input,textarea,select,[contenteditable="true"],.final-word-card,.final-synant,.gb-speak,.final-en-speak'))return;
+  if(t.closest('button,a,label,.seexam-option,[onclick]')){closePop();return;}
   var info=wordAt(ev.clientX,ev.clientY);
   if(!info||info.word.length<2){closePop();return;}
   var res=phraseMeaning(info);
