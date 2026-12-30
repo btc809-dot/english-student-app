@@ -2411,7 +2411,7 @@ body:not(.cloud-authenticated){margin:0!important;overflow:hidden!important}
 <div class="panel"><h2>متابعة سريعة</h2><div id="dashboardDetails" class="dashboard-tasks"><p class="hint">جاري تجهيز الملخص...</p></div></div>
 </div>
 </div>
-<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 28-12-هـ</span></div>
+<div id="students" class="page hidden"><div class="panel"><div class="toolbar"><h2>إدارة الطلاب</h2><span class="hint">أضف بيانات الطلاب والمجموعة</span><span class="hint" id="appVersionTag">إصدار 30-12-أ</span></div>
 <div class="formgrid"><label>اسم الطالب<input id="studentName" placeholder="اسم الطالب"></label><label>رقم الهاتف<input id="studentPhone" placeholder="01xxxxxxxxx"></label><label>ولي الأمر<input id="guardian" placeholder="اسم / هاتف ولي الأمر"></label><label>المرحلة<input id="studentStage" placeholder="مثلاً: ثالثة إعدادي"></label><label>المجموعة<select id="studentGroup"></select></label><label>الاشتراك الشهري (ج.م)<input id="studentFee" type="number" min="0" value="0"></label></div>
 <div class="student-account-create-box" style="margin:14px 0;padding:14px;border:1px solid #e6def5;border-radius:14px;background:#faf8ff">
   <label style="display:flex;align-items:center;gap:9px;font-weight:700;cursor:pointer"><input id="studentCreateAccount" type="checkbox" style="width:18px;height:18px"> 🔐 إنشاء حساب دخول للطالب تلقائياً</label>
@@ -2879,6 +2879,17 @@ function addGroup(){
   $('groupName').value='';$('groupStage').value='';$('groupTime').value='';
   save();
 }
+// تأكيد من السحابة نفسها بعد الحفظ: نقرأ الصف ونقارنه بالتعديل،
+// فلا تظهر رسالة نجاح إلا لو التعديل موجود فعلًا في قاعدة البيانات.
+async function verifyCloudRow(table,id,expected){
+  if(!supabaseClient||!currentSession)return {ok:false,reason:'لا توجد جلسة سحابية للتحقق من الحفظ.'};
+  const {data,error}=await supabaseClient.from(table).select('*').eq('id',id).single();
+  if(error)return {ok:false,reason:'تعذر قراءة الصف من قاعدة البيانات للتحقق: '+(error.message||error)};
+  if(!data)return {ok:false,reason:'الصف غير موجود في قاعدة البيانات.'};
+  const norm=v=>v===null||v===undefined?'':String(v);
+  const diffs=Object.keys(expected).filter(k=>norm(data[k])!==norm(expected[k]));
+  return diffs.length?{ok:false,reason:'قاعدة البيانات لسه فيها القيم القديمة في: '+diffs.join('، ')+'. غالبًا صلاحية UPDATE غير مفعّلة؛ شغّل ملف supabase-admin-update-policies.sql مرة واحدة في Supabase ثم أعد التعديل.'}:{ok:true};
+}
 async function editGroup(id){
   if(isAssistant() || !requireRole(['admin']))return;
   const g=db.groups.find(x=>x.id===id);if(!g)return;
@@ -2887,7 +2898,11 @@ async function editGroup(id){
   const stage=await appPrompt('المرحلة والصف الدراسي:',g.stage||'');if(stage===null)return;
   const time=await appPrompt('موعد المجموعة:',g.time||'');if(time===null)return;
   g.name=name.trim();g.stage=stage.trim();g.time=time.trim();
-  await save();
+  const saved=await save();
+  if(!saved)return appNotice('⚠️ تعديل المجموعة لسه ما اتأكدش في السحابة، فمش هنقول إنه اتحفظ. التعديل موجود على الجهاز وهيتحاول تاني مع المزامنة؛ راجع سبب فشل الحفظ اللي ظهر قبل الرسالة دي.');
+  const check=await verifyCloudRow('groups',g.id,{name:g.name,stage:g.stage||null,meeting_time:g.time||null});
+  if(!check.ok)return appNotice('⚠️ تعديل المجموعة ما اتأكدش في قاعدة البيانات.\n'+check.reason);
+  appNotice('✅ تم حفظ تعديلات المجموعة '+g.name+' وتأكيدها من قاعدة البيانات.');
 }
 function showGroupStudents(id){
   const g=db.groups.find(x=>x.id===id);if(!g)return;
@@ -2913,8 +2928,11 @@ async function editStudent(id){
   if(!values.name.trim())return appNotice('اسم الطالب مطلوب');
   s.name=values.name.trim(); s.phone=values.phone.trim(); s.guardian=values.guardian.trim();
   s.stage=values.stage.trim(); s.fee=Math.max(0,Number(values.fee)||0); s.groupId=values.groupId||'';
-  await save();
-  appNotice('✅ تم حفظ تعديلات الطالب '+s.name);
+  const saved=await save();
+  if(!saved)return appNotice('⚠️ تعديل الطالب لسه ما اتأكدش في السحابة، فمش هنقول إنه اتحفظ. التعديل موجود على الجهاز وهيتحاول تاني مع المزامنة؛ راجع سبب فشل الحفظ اللي ظهر قبل الرسالة دي.');
+  const check=await verifyCloudRow('students',s.id,{name:s.name,phone:s.phone||null,guardian:s.guardian||null,stage:s.stage||null,group_id:s.groupId||null,monthly_fee:s.fee});
+  if(!check.ok)return appNotice('⚠️ تعديل الطالب ما اتأكدش في قاعدة البيانات.\n'+check.reason);
+  appNotice('✅ تم حفظ تعديلات الطالب '+s.name+' وتأكيدها من قاعدة البيانات.');
 }
 async function getStudentAccountErrorMessage(err){
   const fallback = err?.message || String(err || 'حدث خطأ غير معروف.');
@@ -3575,9 +3593,9 @@ async function syncHomeworkQuestionsCloud(homework){
   if(!supabaseClient||!currentSession||!['admin','assistant'].includes(currentRole))return;
   const questions=Array.isArray(homework.questions)?homework.questions:[];
   const rows=questions.map((q,i)=>homeworkQuestionToRow(homework.id,q,i));
-  if(rows.length){const {error}=await supabaseClient.from('homework_questions').upsert(rows,{onConflict:'id'});if(error)throw error;}
+  if(rows.length)await verifiedUpsert('homework_questions',rows);
   const keys=questions.filter(q=>examQuestionType(q)==='mcq'&&Number.isFinite(Number(q.correct))).map(q=>({question_id:q.id,correct_index:Number(q.correct)}));
-  if(keys.length){const {error}=await supabaseClient.from('homework_question_keys').upsert(keys,{onConflict:'question_id'});if(error)throw error;}
+  if(keys.length)await verifiedUpsert('homework_question_keys',keys,'question_id','question_id');
   const {data:existing,error:readError}=await supabaseClient.from('homework_questions').select('id').eq('homework_id',homework.id);
   if(readError)throw readError;
   const keep=new Set(questions.map(q=>q.id));
@@ -7773,8 +7791,7 @@ async function upsertChangedRows(table, rows, baselineRows){
   for(const row of rows){
     const old = oldById.get(row.id);
     if(!old || !sameRecord(old,row)){
-      const {error} = await supabaseClient.from(table).upsert(row,{onConflict:'id'});
-      if(error) throw error;
+      await verifiedUpsert(table,row);
     }
   }
 }
@@ -7827,11 +7844,22 @@ function diffSyncRows(rows,baselineRows){
     missing:(baselineRows||[]).filter(row=>!currentIds.has(row.id)).map(row=>row.id)
   };
 }
-async function applySyncUpserts(table,rows){
-  for(let i=0;i<rows.length;i+=500){
-    const {error}=await supabaseClient.from(table).upsert(rows.slice(i,i+500),{onConflict:'id'});
+// حفظ سحابي مؤكد: نطلب الصفوف الراجعة ونتأكد من عددها، لأن غياب سياسة
+// UPDATE في RLS ممكن يخلي الحفظ يرجع من غير خطأ ومن غير ما يخزن حاجة،
+// فيظهر «تم التعديل» والتعديل يختفي بعد تحديث الصفحة.
+async function verifiedUpsert(table,rows,conflict='id',idColumn='id'){
+  const list=Array.isArray(rows)?rows:[rows];
+  for(let i=0;i<list.length;i+=500){
+    const chunk=list.slice(i,i+500);
+    const {data,error}=await supabaseClient.from(table).upsert(chunk,{onConflict:conflict}).select(idColumn);
     if(error)throw error;
+    if(!data||data.length!==chunk.length){
+      throw new Error('قاعدة البيانات لم تؤكد حفظ التعديل في جدول '+table+' (اتأكد '+(data?data.length:0)+' من '+chunk.length+' صف). غالبًا صلاحية UPDATE للمدير غير مفعّلة على الجدول ده؛ شغّل ملف supabase-admin-update-policies.sql مرة واحدة في Supabase ثم دوس «💾 حفظ الآن».');
+    }
   }
+}
+async function applySyncUpserts(table,rows){
+  await verifiedUpsert(table,rows);
 }
 async function applySyncDeletes(table,ids){
   for(let i=0;i<ids.length;i+=500){
@@ -7854,8 +7882,7 @@ async function syncAssistantChanges(){
   const oldPaymentIds = new Set((assistantBaseline.payments||[]).map(p=>p.id));
   for(const p of db.payments){
     if(!oldPaymentIds.has(p.id)){
-      const {error}=await supabaseClient.from('payments').upsert({id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:normalizeDateForDb(p.date)||localDateISO()},{onConflict:'id'});
-      if(error)throw error;
+      await verifiedUpsert('payments',{id:p.id,student_id:p.studentId,amount:Number(p.amount),note:p.note||null,payment_date:normalizeDateForDb(p.date)||localDateISO()});
     }
   }
 
@@ -7867,8 +7894,7 @@ async function syncAssistantChanges(){
     const old=oldHomework.find(x=>x.id===h.id);
     if(!old || !sameRecord({...old,done:[]},{...h,done:[]})){
       const row={id:h.id,group_id:h.groupId||null,title:h.title,due_date:normalizeDateForDb(h.due),page_number:h.pageNumber||null,page_image_path:h.pageImagePath||null};
-      const {error}=await supabaseClient.from('homework').upsert(row,{onConflict:'id'});
-      if(error)throw error;
+      await verifiedUpsert('homework',row);
     }
     if(!old||JSON.stringify(old.questions||[])!==JSON.stringify(h.questions||[]))await syncHomeworkQuestionsCloud(h);
     const before=new Set(old?.done||[]), after=new Set(h.done||[]);
@@ -7894,8 +7920,7 @@ async function syncAssistantChanges(){
     for(const item of current){
       const old=oldById.get(item.id), row=toRow(item);
       if(!old || !sameRecord(old,item)){
-        const {error}=await supabaseClient.from(table).upsert(row,{onConflict:'id'});
-        if(error)throw error;
+        await verifiedUpsert(table,row);
       }
     }
     const currentIds=new Set(current.map(x=>x.id));
@@ -7963,15 +7988,9 @@ async function syncDatabase(){
   const editedHomework=changedHomework.filter(h=>!newHomework.includes(h));
   if(newHomework.length){
     const rows=newHomework.flatMap(h=>(h.questions||[]).map((q,i)=>homeworkQuestionToRow(h.id,q,i)));
-    for(let i=0;i<rows.length;i+=500){
-      const {error}=await supabaseClient.from('homework_questions').upsert(rows.slice(i,i+500),{onConflict:'id'});
-      if(error)throw error;
-    }
+    await verifiedUpsert('homework_questions',rows);
     const keys=newHomework.flatMap(h=>(h.questions||[]).filter(q=>examQuestionType(q)==='mcq'&&Number.isFinite(Number(q.correct))).map(q=>({question_id:q.id,correct_index:Number(q.correct)})));
-    for(let i=0;i<keys.length;i+=500){
-      const {error}=await supabaseClient.from('homework_question_keys').upsert(keys.slice(i,i+500),{onConflict:'question_id'});
-      if(error)throw error;
-    }
+    await verifiedUpsert('homework_question_keys',keys,'question_id','question_id');
   }
   for(const h of editedHomework)await syncHomeworkQuestionsCloud(h);
 
